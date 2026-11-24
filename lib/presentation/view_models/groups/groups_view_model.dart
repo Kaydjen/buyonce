@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,10 +9,12 @@ import '../../../data/repositories/list_repository.dart';
 import '../../../data/repositories/local_list_merger.dart';
 import '../../../data/services/identity.dart';
 import '../../../data/services/service_providers.dart';
+import '../../../domain/models/app_settings.dart';
 import '../../../domain/models/group.dart';
 import '../account/account_view_model.dart';
 import '../list/sync_state.dart';
 import '../session/session.dart';
+import '../settings/settings_view_model.dart';
 
 /// The groups of the signed-in user. Every action reloads the list and moves the
 /// selection when it has to (a new group is shown at once, a left group is not).
@@ -161,6 +164,28 @@ final activeGroupIdProvider = Provider<String?>((ref) {
   final picked = ref.watch(selectedGroupIdProvider);
   if (groups.any((g) => g.id == picked)) return picked;
   return (groups.where((g) => !g.personal).firstOrNull ?? groups.first).id;
+});
+
+/// The language of the pushes: the app's own choice, and for System the phone's
+/// language when it is Ukrainian (else English), like the app's UI.
+String pushLanguage(LanguageChoice choice, Locale phone) => switch (choice) {
+  LanguageChoice.uk => 'uk',
+  LanguageChoice.en => 'en',
+  LanguageChoice.system => phone.languageCode == 'uk' ? 'uk' : 'en',
+};
+
+/// Keeps this phone's push token and push language saved for the signed-in user
+/// (watched by the app root). Sign-out removes them first, in [AccountRepository].
+final pushRegistrationProvider = Provider<void>((ref) {
+  final push = ref.watch(realPushServiceProvider);
+  final uid = ref.watch(realUserIdProvider);
+  final choice = ref.watch(settingsProvider.select((s) => s.language));
+  if (push != null && uid != null) {
+    push.register(
+      uid,
+      pushLanguage(choice, PlatformDispatcher.instance.locale),
+    );
+  }
 });
 
 /// A tap on a push shows its group (watched by the app root). An id the user does not

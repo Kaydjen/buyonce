@@ -13,7 +13,7 @@ class _Push implements PushService {
   @override
   Stream<String> get openedGroupIds => taps.stream;
   @override
-  Future<void> register(String userId) async {}
+  Future<void> register(String userId, String language) async {}
   @override
   Future<void> unregister(String userId) async {}
 }

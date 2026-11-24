@@ -99,6 +99,15 @@ describe('users and profiles', () => {
     await assertFails(setDoc(d, { fcmToken: 'x', updatedAt: Timestamp.fromMillis(0) }));
   });
 
+  it('users/{uid} takes an optional push language, en or uk only', async () => {
+    const d = doc(as('bob'), 'users/bob');
+    await assertSucceeds(setDoc(d, { fcmToken: 'x', lang: 'uk', updatedAt: serverTimestamp() }));
+    await assertSucceeds(setDoc(d, { fcmToken: 'x', lang: 'en', updatedAt: serverTimestamp() }));
+    await assertFails(setDoc(d, { fcmToken: 'x', lang: 'de', updatedAt: serverTimestamp() }));
+    await assertFails(setDoc(d, { fcmToken: 'x', lang: 5, updatedAt: serverTimestamp() }));
+    await assertFails(setDoc(d, { fcmToken: 'x', lang: 'uk', other: 1, updatedAt: serverTimestamp() }));
+  });
+
   it('a profile is readable by get, not by list, and writable only by its user', async () => {
     await assertSucceeds(getDoc(doc(as('carol'), 'profiles/alice')));
     await assertFails(getDocs(collection(as('carol'), 'profiles')));

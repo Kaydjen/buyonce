@@ -11,17 +11,29 @@ const SHOWN = 3;
 
 const cut = (n) => (n.length > 30 ? `${n.slice(0, 29)}…` : n);
 
+/// The language of a push comes from the user's document; anything but 'uk' is English.
+export const pushLang = (lang) => (lang === 'uk' ? 'uk' : 'en');
+
+const WORDS = {
+  en: { bought: 'Bought', needs: 'Needs', more: (n) => `and ${n} more`, someone: 'Someone', g: 'g', kg: 'kg', ml: 'ml', l: 'l' },
+  uk: { bought: 'Купили', needs: 'Треба', more: (n) => `і ще ${n}`, someone: 'Хтось', g: 'г', kg: 'кг', ml: 'мл', l: 'л' },
+};
+
+/// The word for "Someone" when the sender has no name.
+export const someone = (lang) => WORDS[pushLang(lang)].someone;
+
 const whole = (v) => Number.isInteger(v) && v > 0;
 const size = (v, small, big) => (v < 1000 ? `${v} ${small}` : `${v / 1000} ${big}`);
 
 /// "x2 1.5 l" from a mark value: a bare time (no amount) or a map {at, count, g, ml}.
 /// Anything that is not a plain whole number is ignored (the rules cannot check it).
-export function amountLabel(mark) {
+export function amountLabel(mark, lang = 'en') {
+  const w = WORDS[pushLang(lang)];
   if (mark === null || typeof mark !== 'object' || mark instanceof Date) return '';
   return [
     whole(mark.count) && mark.count > 1 ? `x${mark.count}` : '',
-    whole(mark.g) ? size(mark.g, 'g', 'kg') : '',
-    whole(mark.ml) ? size(mark.ml, 'ml', 'l') : '',
+    whole(mark.g) ? size(mark.g, w.g, w.kg) : '',
+    whole(mark.ml) ? size(mark.ml, w.ml, w.l) : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -34,13 +46,14 @@ const withAmount = (item) =>
 /// The text is built here from the documents; the client only sends ids. Product names are
 /// the group's own, cut so one long name cannot fill the screen. Each item is a name or
 /// `{name, amount}` (amount from `amountLabel`).
-export function boughtText(senderName, productNames) {
+export function boughtText(senderName, productNames, lang = 'en') {
+  const w = WORDS[pushLang(lang)];
   const names = productNames.map(withAmount);
   const shown = names.slice(0, SHOWN).join(', ');
   const more = names.length - SHOWN;
   return {
     title: senderName,
-    body: more > 0 ? `Bought: ${shown} and ${more} more` : `Bought: ${shown}`,
+    body: more > 0 ? `${w.bought}: ${shown} ${w.more(more)}` : `${w.bought}: ${shown}`,
   };
 }
 
@@ -89,13 +102,14 @@ export function finalizeOps({ trip, groupPath, products, recipients, now, notice
 }
 
 /// "Ask": the products the sender planned and nobody has taken yet.
-export function neededText(senderName, productNames) {
+export function neededText(senderName, productNames, lang = 'en') {
+  const w = WORDS[pushLang(lang)];
   const names = productNames.map(cut);
   const shown = names.slice(0, SHOWN).join(', ');
   const more = names.length - SHOWN;
   return {
     title: senderName,
-    body: more > 0 ? `Needs: ${shown} and ${more} more` : `Needs: ${shown}`,
+    body: more > 0 ? `${w.needs}: ${shown} ${w.more(more)}` : `${w.needs}: ${shown}`,
   };
 }
 

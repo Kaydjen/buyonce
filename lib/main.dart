@@ -13,7 +13,6 @@ import 'data/services/firebase_list_service.dart';
 import 'data/services/firebase_push_service.dart';
 import 'data/services/firebase_user_service.dart';
 import 'data/services/http_send_worker.dart';
-import 'data/services/identity.dart';
 import 'data/services/in_memory_list_service.dart';
 import 'data/services/local_list_store.dart';
 import 'data/services/service_providers.dart';

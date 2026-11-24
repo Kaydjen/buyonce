@@ -9,7 +9,7 @@
 // api.push({token, title, body, data}) -> 'ok' | 'unregistered'
 // api.newId() -> string
 
-import { LEASE_MS, amountLabel, askOps, boughtText, finalizeOps, neededText, recipientIds } from './logic.js';
+import { LEASE_MS, amountLabel, askOps, boughtText, finalizeOps, neededText, pushLang, recipientIds, someone } from './logic.js';
 
 export async function processTrip(api, tripDoc) {
   const groupPath = tripDoc.path.split('/trips/')[0];
@@ -43,13 +43,24 @@ export async function processTrip(api, tripDoc) {
   let pushed = 0;
   if (productIds.length > 0 && recipients.length > 0) {
     const profile = (await api.getDocs([`profiles/${claimed.fields.userId}`])).get(`profiles/${claimed.fields.userId}`);
-    const text = boughtText(
-      profile?.fields.displayName || 'Someone',
-      productIds.map((id) => ({
-        name: byId.get(id).fields.name ?? '',
-        amount: amountLabel(claimed.fields.marks?.[id]),
-      })),
-    );
+    // The text is built per language (at most two variants), each once.
+    const texts = new Map();
+    const textFor = (lang) => {
+      if (!texts.has(lang)) {
+        texts.set(
+          lang,
+          boughtText(
+            profile?.fields.displayName || someone(lang),
+            productIds.map((id) => ({
+              name: byId.get(id).fields.name ?? '',
+              amount: amountLabel(claimed.fields.marks?.[id], lang),
+            })),
+            lang,
+          ),
+        );
+      }
+      return texts.get(lang);
+    };
     const users = await api.getDocs(recipients.map((u) => `users/${u}`));
     for (const uid of recipients) {
       const user = users.get(`users/${uid}`);
@@ -57,7 +68,7 @@ export async function processTrip(api, tripDoc) {
       if (!token) continue;
       // One bad token must not stop the others, nor make the trip run again.
       const result = await api
-        .push({ token, ...text, data: { kind: 'bought', groupId: groupPath.split('/')[1] } })
+        .push({ token, ...textFor(pushLang(user.fields.lang)), data: { kind: 'bought', groupId: groupPath.split('/')[1] } })
         .catch(() => 'failed');
       if (result === 'ok') pushed += 1;
       else if (result === 'unregistered') {
@@ -101,7 +112,13 @@ export async function processAsk(api, member, productIds) {
   if (mine.length === 0 || recipients.length === 0) return { status: 'sent', pushed: 0 };
 
   const profile = (await api.getDocs([`profiles/${userId}`])).get(`profiles/${userId}`);
-  const text = neededText(profile?.fields.displayName || 'Someone', mine.map((p) => p.fields.name ?? ''));
+  const texts = new Map();
+  const textFor = (lang) => {
+    if (!texts.has(lang)) {
+      texts.set(lang, neededText(profile?.fields.displayName || someone(lang), mine.map((p) => p.fields.name ?? ''), lang));
+    }
+    return texts.get(lang);
+  };
   const users = await api.getDocs(recipients.map((u) => `users/${u}`));
   let pushed = 0;
   for (const uid of recipients) {
@@ -110,7 +127,7 @@ export async function processAsk(api, member, productIds) {
     const result = await api
       .push({
         token: user.fields.fcmToken,
-        ...text,
+        ...textFor(pushLang(user.fields.lang)),
         data: { kind: 'needed', groupId: groupPath.split('/')[1] },
       })
       .catch(() => 'failed');

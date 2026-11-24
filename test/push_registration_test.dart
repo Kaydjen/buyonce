@@ -1,13 +1,16 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:buyonce/core/utils/result.dart';
 import 'package:buyonce/data/repositories/account_repository.dart';
 import 'package:buyonce/data/services/account_service.dart';
-import 'package:buyonce/data/services/identity.dart';
 import 'package:buyonce/data/services/in_memory_account_service.dart';
 import 'package:buyonce/data/services/push_service.dart';
 import 'package:buyonce/data/services/service_providers.dart';
 import 'package:buyonce/domain/models/account.dart';
+import 'package:buyonce/domain/models/app_settings.dart';
+import 'package:buyonce/presentation/view_models/groups/groups_view_model.dart';
+import 'package:buyonce/presentation/view_models/settings/settings_view_model.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -16,7 +19,8 @@ class _Push implements PushService {
   @override
   Stream<String> get openedGroupIds => const Stream.empty();
   @override
-  Future<void> register(String userId) async => calls.add('register $userId');
+  Future<void> register(String userId, String language) async =>
+      calls.add('register $userId $language');
   @override
   Future<void> unregister(String userId) async =>
       calls.add('unregister $userId');
@@ -54,12 +58,14 @@ void main() {
     addTearDown(container.dispose);
 
     container.listen(pushRegistrationProvider, (_, _) {});
-    expect(push.calls, ['register uid-1']);
+    expect(push.calls, ['register uid-1 en']);
 
     real.signedInUserId = null;
     real.changes.add(null);
     await Future<void>.delayed(Duration.zero);
-    expect(push.calls, ['register uid-1']); // nobody signed in: nothing to save
+    expect(push.calls, [
+      'register uid-1 en',
+    ]); // nobody signed in: nothing to save
   });
 
   test('without a push service nothing happens', () {
@@ -89,4 +95,39 @@ void main() {
 
     expect(push.calls, ['unregister uid-1', 'unregister uid-1']);
   });
+
+  test('the push language follows the app choice, System the phone', () {
+    const uk = Locale('uk', 'UA');
+    const de = Locale('de');
+    expect(pushLanguage(LanguageChoice.uk, de), 'uk');
+    expect(pushLanguage(LanguageChoice.en, uk), 'en');
+    expect(pushLanguage(LanguageChoice.system, uk), 'uk');
+    expect(pushLanguage(LanguageChoice.system, de), 'en');
+  });
+
+  test(
+    'a changed language setting registers again with the new language',
+    () async {
+      final push = _Push();
+      final container = ProviderContainer(
+        overrides: [
+          realAccountServiceProvider.overrideWithValue(
+            _Real()..signedInUserId = 'uid-1',
+          ),
+          realPushServiceProvider.overrideWithValue(push),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(pushRegistrationProvider, (_, _) {});
+      await Future<void>.delayed(Duration.zero); // the stored settings load
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      push.calls.clear();
+
+      await container
+          .read(settingsProvider.notifier)
+          .setLanguage(LanguageChoice.uk);
+      await Future<void>.delayed(Duration.zero);
+      expect(push.calls, ['register uid-1 uk']);
+    },
+  );
 }

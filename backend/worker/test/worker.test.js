@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { decodeDoc, decodeValue, encodeValue, opToWrite } from '../src/firestore.js';
-import { amountLabel, boughtText, finalizeOps, recipientIds } from '../src/logic.js';
+import { amountLabel, boughtText, finalizeOps, neededText, recipientIds } from '../src/logic.js';
 import { processAsk, processTrip } from '../src/process.js';
 import { handleAsk, handleSend } from '../src/index.js';
 
@@ -269,4 +269,38 @@ test('the push names the amounts: x2, 1.5 kg, both; bare marks and bad values ad
     boughtText('Anna', [{ name: 'Milk', amount: 'x2' }, { name: 'Tomatoes', amount: '1.5 kg' }, 'Bread']),
     { title: 'Anna', body: 'Bought: Milk x2, Tomatoes 1.5 kg, Bread' },
   );
+});
+
+test('texts in Ukrainian: words, "and N more", units; unknown language is English', () => {
+  assert.deepEqual(boughtText('Anna', ['Milk', 'Bread'], 'uk'), { title: 'Anna', body: 'Купили: Milk, Bread' });
+  assert.equal(boughtText('Anna', ['a', 'b', 'c', 'd', 'e'], 'uk').body, 'Купили: a, b, c і ще 2');
+  assert.equal(neededText('Anna', ['Milk'], 'uk').body, 'Треба: Milk');
+  assert.equal(neededText('Anna', ['a', 'b', 'c', 'd'], 'uk').body, 'Треба: a, b, c і ще 1');
+  assert.equal(neededText('Anna', ['a', 'b', 'c', 'd']).body, 'Needs: a, b, c and 1 more');
+  assert.equal(boughtText('Anna', ['Milk'], 'de').body, 'Bought: Milk');
+  assert.equal(boughtText('Anna', ['Milk'], undefined).body, 'Bought: Milk');
+  assert.equal(amountLabel({ count: 2, g: 1500 }, 'uk'), 'x2 1.5 кг');
+  assert.equal(amountLabel({ g: 500 }, 'uk'), '500 г');
+  assert.equal(amountLabel({ ml: 250 }, 'uk'), '250 мл');
+  assert.equal(amountLabel({ ml: 1500 }, 'uk'), '1.5 л');
+  assert.equal(amountLabel({ ml: 1500 }, 'xx'), '1.5 l');
+});
+
+test('send: each recipient gets the text in their own language', async () => {
+  const w = world();
+  w.docs.get('users/bob').fields.lang = 'uk';
+  w.docs.get('groups/g/members/carl').fields = { muted: false };
+  const r = await processTrip(w.api, w.trip());
+  assert.equal(r.pushed, 2);
+  const by = Object.fromEntries(w.log.pushes.map((p) => [p.token, p.body]));
+  assert.equal(by['token-bob'], 'Купили: Milk, Bread');
+  assert.equal(by['token-carl'], 'Bought: Milk, Bread');
+});
+
+test('ask: each recipient gets the text in their own language', async () => {
+  const w = askWorld();
+  w.docs.get('users/bob').fields.lang = 'uk';
+  const r = await processAsk(w.api, w.member, ['p1']);
+  assert.equal(r.pushed, 1);
+  assert.equal(w.log.pushes[0].body, 'Треба: Milk');
 });

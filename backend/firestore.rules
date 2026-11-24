@@ -60,12 +60,13 @@ service cloud.firestore {
       return unset(d, 'receipts') || (d.receipts is list && d.receipts.size() <= 5);
     }
 
-    // users/{uid}: private (the push token); only the owner reads and writes.
+    // users/{uid}: private (the push token and the language of the pushes, 'en' or 'uk'); only the owner reads and writes.
     match /users/{uid} {
       allow read, delete: if signedIn() && me() == uid;
       allow create, update: if signedIn() && me() == uid
-        && request.resource.data.keys().hasOnly(['fcmToken', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['fcmToken', 'updatedAt', 'lang'])
         && text(request.resource.data.fcmToken, 4096)
+        && (!('lang' in request.resource.data) || request.resource.data.lang in ['en', 'uk'])
         && request.resource.data.updatedAt == request.time;
     }
 
