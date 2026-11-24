@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/utils/photo_fit.dart';
 import '../../../core/utils/result.dart';
 import '../../../data/repositories/name_suggestion_repository.dart';
 import '../../../data/services/photo_service.dart';
@@ -30,9 +31,6 @@ class NameSuggestionState {
 /// "Name this item from a photo" on the Add products screen: camera, Gemini, chips. The
 /// photo stays in memory so a failed try can be repeated without a new shot.
 class NameSuggestionViewModel extends Notifier<NameSuggestionState> {
-  static const photoSide = 768.0;
-  static const photoQuality = 80;
-
   Uint8List? _photo;
 
   @override
@@ -46,7 +44,7 @@ class NameSuggestionViewModel extends Notifier<NameSuggestionState> {
     unawaited(ref.read(nameSuggestionRepositoryProvider).warmUp());
     final taken = await ref
         .read(photoServiceProvider)
-        .takePhoto(maxSide: photoSide, quality: photoQuality);
+        .takePhoto(maxSide: productPhotoSide, quality: productPhotoQuality);
     if (!ref.mounted) return;
     switch (taken) {
       case Ok(:final value) when value != null:
@@ -82,12 +80,23 @@ class NameSuggestionViewModel extends Notifier<NameSuggestionState> {
     );
     final result = await ref
         .read(nameSuggestionRepositoryProvider)
-        .suggest(_photo!, language: language, models: models);
+        .suggest(
+          await forNameModel(_photo!),
+          language: language,
+          models: models,
+        );
     if (!ref.mounted) return;
     state = switch (result) {
       SuggestedNames(:final names) => NameSuggestionState(names: names),
       NoSuggestions(:final outcome) => NameSuggestionState(problem: outcome),
     };
+  }
+
+  /// The photo just taken, once: the next product added keeps it as its photo.
+  Uint8List? consumePhoto() {
+    final photo = _photo;
+    _photo = null;
+    return photo;
   }
 
   /// The chips go once a name is used.

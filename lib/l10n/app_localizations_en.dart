@@ -475,6 +475,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get photoTooltip => 'Photo';
 
   @override
+  String get couldntSavePhoto => 'Couldn\'t save the photo';
+
+  @override
   String modelLimitReached(String model) {
     return '$model: limit reached';
   }

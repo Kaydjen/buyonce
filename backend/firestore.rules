@@ -185,8 +185,10 @@ service cloud.firestore {
 
         // `usage` is not in the list: only the Worker changes it.
         allow update: if isMember(gid)
-          && changed().hasOnly(['name', 'position', 'planned', 'plannedBy', 'plannedAt', 'deleted', 'deletedAt', 'need'])
+          && changed().hasOnly(['name', 'position', 'planned', 'plannedBy', 'plannedAt', 'deleted', 'deletedAt', 'need', 'photo'])
           && needOk(request.resource.data)
+          // `photo` marks a stored photo: true, or absent.
+          && request.resource.data.get('photo', true) == true
           && text(request.resource.data.name, 100)
           && request.resource.data.position is number
           && (request.resource.data.planned == true
@@ -205,6 +207,19 @@ service cloud.firestore {
             : unset(request.resource.data, 'deleted')
               && unset(request.resource.data, 'deletedAt'));
 
+        allow delete: if isMember(gid);
+      }
+
+      // The large photo of a product: the bytes of one JPEG (at most 900,000, a document
+      // may hold 1 MiB), read only when somebody opens it.
+      match /photos/{pid} {
+        allow read: if isMember(gid);
+        allow create, update: if isMember(gid)
+          && request.resource.data.keys().hasOnly(['bytes', 'at'])
+          && request.resource.data.bytes is bytes
+          && request.resource.data.bytes.size() >= 1
+          && request.resource.data.bytes.size() <= 900000
+          && request.resource.data.at == request.time;
         allow delete: if isMember(gid);
       }
 

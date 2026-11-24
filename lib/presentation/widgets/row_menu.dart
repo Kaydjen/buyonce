@@ -3,18 +3,20 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../l10n/l10n.dart';
 
-/// The small card that floats above a product row after a long press: rename, amount and delete,
-/// three icons (each has a label for screen readers and a tooltip).
+/// The small card that floats above a product row after a long press: rename, amount, photo and delete,
+/// four icons (each has a label for screen readers and a tooltip).
 class RowMenuCard extends StatelessWidget {
   const RowMenuCard({
     super.key,
     required this.onRename,
     required this.onAmount,
+    required this.onPhoto,
     required this.onDelete,
   });
 
   final VoidCallback onRename;
   final VoidCallback onAmount;
+  final VoidCallback onPhoto;
   final VoidCallback onDelete;
 
   @override
@@ -47,6 +49,12 @@ class RowMenuCard extends StatelessWidget {
                 tooltip: context.l10n.amount,
                 icon: Icon(Icons.scale_outlined, color: t.text),
                 onPressed: onAmount,
+              ),
+              IconButton(
+                key: const Key('menuPhoto'),
+                tooltip: context.l10n.photoTooltip,
+                icon: Icon(Icons.photo_camera_outlined, color: t.text),
+                onPressed: onPhoto,
               ),
               IconButton(
                 key: const Key('menuDelete'),

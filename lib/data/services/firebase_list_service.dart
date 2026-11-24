@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -44,6 +45,7 @@ Product productFromData(String groupId, String id, Doc data) => Product(
       ? _time(data['deletedAt'])
       : null,
   need: data['planned'] == true ? amountFromData(data['need']) : Amount.none,
+  hasPhoto: data['photo'] == true,
 );
 
 Trip tripFromData(String groupId, String id, Doc data) {
@@ -62,7 +64,9 @@ Trip tripFromData(String groupId, String id, Doc data) {
           // An old mark is the bare time; one with an amount is a map {at, count, g, ml}.
           markedAt: _time(e.value is Map ? (e.value as Map)['at'] : e.value),
           amount: amountFromData(e.value),
-          price: e.value is Map ? moneyFromData((e.value as Map)['price']) : null,
+          price: e.value is Map
+              ? moneyFromData((e.value as Map)['price'])
+              : null,
           discount: e.value is Map
               ? moneyFromData((e.value as Map)['discount'])
               : null,
@@ -443,6 +447,48 @@ class FirebaseListService implements ListService {
       });
 
   @override
+  Future<Result<Uint8List?>> getPhoto(String groupId, String productId) =>
+      _guard(() async {
+        final doc = _col(groupId, 'photos').doc(productId);
+        // The cache first (a photo seen or just written), the server otherwise.
+        DocumentSnapshot<Map<String, dynamic>> snap;
+        try {
+          snap = await doc.get(const GetOptions(source: Source.cache));
+          if (!snap.exists) snap = await doc.get();
+        } catch (_) {
+          snap = await doc.get();
+        }
+        final data = snap.data()?['bytes'];
+        return data is Blob ? data.bytes : null;
+      });
+
+  @override
+  Future<Result<void>> setPhoto(
+    String groupId,
+    String productId,
+    Uint8List bytes,
+  ) => _guard(() async {
+    final batch = _db.batch();
+    batch.set(_col(groupId, 'photos').doc(productId), {
+      'bytes': Blob(bytes),
+      'at': FieldValue.serverTimestamp(),
+    });
+    batch.update(_col(groupId, 'products').doc(productId), {'photo': true});
+    _report(batch.commit());
+  });
+
+  @override
+  Future<Result<void>> deletePhoto(String groupId, String productId) =>
+      _guard(() async {
+        final batch = _db.batch();
+        batch.delete(_col(groupId, 'photos').doc(productId));
+        batch.update(_col(groupId, 'products').doc(productId), {
+          'photo': FieldValue.delete(),
+        });
+        _report(batch.commit());
+      });
+
+  @override
   Future<Result<List<Plan>>> getPlans(String groupId) => _guard(
     () async => [
       for (final d in (await _local(
@@ -556,10 +602,7 @@ class FirebaseListService implements ListService {
   @override
   Future<Result<void>> updateTripMarks(Trip trip) async {
     _report(
-      _col(
-        trip.groupId,
-        'trips',
-      ).doc(trip.id).update({
+      _col(trip.groupId, 'trips').doc(trip.id).update({
         'marks': marksToData(trip.marks),
         if (trip.receipts.isNotEmpty) 'receipts': receiptsToData(trip.receipts),
       }),
@@ -657,7 +700,7 @@ class FirebaseListService implements ListService {
   /// rules show a member only their own), so those stay behind unreadable.
   @override
   Future<Result<void>> deleteGroupData(String groupId) => _guard(() async {
-    for (final name in ['products', 'trips', 'plans']) {
+    for (final name in ['products', 'trips', 'plans', 'photos']) {
       final docs = await _col(
         groupId,
         name,

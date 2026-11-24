@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../core/utils/result.dart';
 import '../../domain/models/notice.dart';
 import '../../domain/models/plan.dart';
@@ -54,6 +56,21 @@ abstract class ListService {
 
   /// Several updates in one write: all of them or none.
   Future<Result<void>> updateProducts(List<Product> products);
+
+  /// The large photo of a product (read when the user opens it, never in a stream);
+  /// `Ok(null)` when there is none.
+  Future<Result<Uint8List?>> getPhoto(String groupId, String productId);
+
+  /// Stores [bytes] as the photo of the product and sets its `hasPhoto` flag in one
+  /// write (a replacement overwrites).
+  Future<Result<void>> setPhoto(
+    String groupId,
+    String productId,
+    Uint8List bytes,
+  );
+
+  /// Removes the photo and clears the flag.
+  Future<Result<void>> deletePhoto(String groupId, String productId);
 
   Future<Result<List<Plan>>> getPlans(String groupId);
 

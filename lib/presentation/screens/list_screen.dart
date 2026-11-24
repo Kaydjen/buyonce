@@ -55,6 +55,7 @@ import 'add_products_screen.dart';
 import 'archive_screen.dart';
 import 'group_screen.dart';
 import 'history_screen.dart';
+import 'product_photo_screen.dart';
 import 'receipt_scan_flow.dart';
 import 'settings_screen.dart';
 
@@ -1121,9 +1122,7 @@ class _ListScreenState extends ConsumerState<ListScreen>
           onGroup: _switchGroup,
           onGroupLongPress: kDebugMode ? () => _debugUser(s.userId) : null,
           onAdd: shop ? null : _addProducts,
-          onScan: shop
-              ? () => startReceiptScan(context, ref)
-              : null,
+          onScan: shop ? () => startReceiptScan(context, ref) : null,
           offline: ref.watch(offlineProvider),
           menu: _menu(s, menuLabel),
         ),
@@ -1219,6 +1218,7 @@ class _ListScreenState extends ConsumerState<ListScreen>
             child: RowMenuCard(
               onRename: () => _renameProduct(p),
               onAmount: () => _editAmount(p),
+              onPhoto: () => _takePhoto(p),
               onDelete: () => _deleteProduct(p),
             ),
           ),
@@ -1269,6 +1269,23 @@ class _ListScreenState extends ConsumerState<ListScreen>
       onDone: (amount) {
         if (amount != initial) vm.setAmount(p, amount);
       },
+    );
+  }
+
+  Future<void> _takePhoto(Product p) async {
+    _closeMenu();
+    final outcome = await ref
+        .read(listViewModelProvider.notifier)
+        .takeProductPhoto(p);
+    if (mounted && outcome == PhotoOutcome.failed) {
+      showToast(context, context.l10n.couldntSavePhoto);
+    }
+  }
+
+  Future<void> _openPhoto(Product p) {
+    _closeMenu();
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => ProductPhotoScreen(product: p)),
     );
   }
 
@@ -1404,6 +1421,7 @@ class _ListScreenState extends ConsumerState<ListScreen>
             showDivider: divider,
             amount: s.amountOf(p),
             onAmountTap: mark == RowMark.partner ? null : () => _editAmount(p),
+            onPhotoTap: p.hasPhoto ? () => _openPhoto(p) : null,
             onLongPress: () => _openRowMenu(p, rowContext),
             menuLink: _menuId == p.id ? _menuLink : null,
             handle: _menuId == p.id && reorderIndex != null

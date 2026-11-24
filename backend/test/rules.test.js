@@ -7,6 +7,7 @@ import {
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
+  Bytes,
   Timestamp,
   collection,
   collectionGroup,
@@ -691,6 +692,24 @@ describe('trips as the app uses them (step 60)', () => {
     const d = doc(as('bob'), 'groups/g1/plans/p1');
     await assertSucceeds(updateDoc(d, { pinned: true }));
     await assertSucceeds(updateDoc(d, { pinned: false, createdAt: serverTimestamp() }));
+  });
+
+  it('a photo of a product: flag and bytes, size capped, members only', async () => {
+    const db = as('bob');
+    const bytes = (n) => Bytes.fromUint8Array(new Uint8Array(n));
+    const b = writeBatch(db);
+    b.set(doc(db, 'groups/g1/photos/milk'), { bytes: bytes(1000), at: serverTimestamp() });
+    b.update(doc(db, 'groups/g1/products/milk'), { photo: true });
+    await assertSucceeds(b.commit());
+    await assertSucceeds(getDoc(doc(db, 'groups/g1/photos/milk')));
+    await assertFails(getDoc(doc(as('carol'), 'groups/g1/photos/milk')));
+    await assertSucceeds(setDoc(doc(db, 'groups/g1/photos/milk'), { bytes: bytes(900000), at: serverTimestamp() }));
+    await assertFails(setDoc(doc(db, 'groups/g1/photos/milk'), { bytes: bytes(900001), at: serverTimestamp() }));
+    await assertFails(setDoc(doc(db, 'groups/g1/photos/milk'), { bytes: bytes(10), at: serverTimestamp(), extra: 1 }));
+    await assertFails(setDoc(doc(as('carol'), 'groups/g1/photos/milk'), { bytes: bytes(10), at: serverTimestamp() }));
+    await assertFails(updateDoc(doc(db, 'groups/g1/products/milk'), { photo: false }));
+    await assertSucceeds(updateDoc(doc(db, 'groups/g1/products/milk'), { photo: deleteField() }));
+    await assertSucceeds(deleteDoc(doc(db, 'groups/g1/photos/milk')));
   });
 
   it('the owner empties the group: products, trips, plans', async () => {

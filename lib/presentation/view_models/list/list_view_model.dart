@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/utils/photo_fit.dart';
 import '../../../core/utils/result.dart';
+import '../../../data/services/photo_service.dart';
 import '../../../data/repositories/list_repository.dart';
 import '../../../data/repositories/receipt_alias_repository.dart';
 import '../../../domain/models/amount.dart';
@@ -488,6 +491,45 @@ class ListViewModel extends AsyncNotifier<ListState> {
     return _apply((repo) => repo.setAmount(product, userId, amount));
   }
 
+  /// Opens the camera and keeps the shot as the photo of [product].
+  Future<PhotoOutcome> takeProductPhoto(Product product) async {
+    final taken = await ref
+        .read(photoServiceProvider)
+        .takePhoto(maxSide: productPhotoSide, quality: productPhotoQuality);
+    return switch (taken) {
+      Ok(:final value) when value != null => saveProductPhoto(product, value),
+      Ok() => PhotoOutcome.cancelled,
+      Failure() => PhotoOutcome.failed,
+    };
+  }
+
+  /// Keeps [bytes] as the photo of [product] (a replacement overwrites).
+  Future<PhotoOutcome> saveProductPhoto(
+    Product product,
+    Uint8List bytes,
+  ) async {
+    final saved = await ref
+        .read(listRepositoryProvider)
+        .setPhoto(product.id, bytes);
+    return saved is Failure ? PhotoOutcome.failed : PhotoOutcome.saved;
+  }
+
+  /// Keeps the photos of just added products, found by name.
+  Future<void> attachPhotos(Map<String, Uint8List> byName) async {
+    if (byName.isEmpty) return;
+    final repo = ref.read(listRepositoryProvider);
+    final products = await repo.getProducts();
+    if (products case Ok(:final value)) {
+      for (final p in value) {
+        final bytes = byName[p.name.trim().toLowerCase()];
+        if (bytes != null) await repo.setPhoto(p.id, bytes);
+      }
+    }
+  }
+
+  Future<void> removeProductPhoto(Product product) =>
+      _apply((repo) => repo.removePhoto(product.id));
+
   /// Takes [product] out of the lists (it goes to the archive); the user's own mark of
   /// it goes too. [undoDeleteProduct] brings it back.
   Future<void> deleteProduct(Product product) async {
@@ -704,3 +746,6 @@ class ListViewModel extends AsyncNotifier<ListState> {
 final listViewModelProvider = AsyncNotifierProvider<ListViewModel, ListState>(
   ListViewModel.new,
 );
+
+/// What came of asking for a product photo.
+enum PhotoOutcome { saved, cancelled, failed }

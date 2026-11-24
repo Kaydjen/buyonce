@@ -477,6 +477,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get photoTooltip => 'Фото';
 
   @override
+  String get couldntSavePhoto => 'Не вдалося зберегти фото';
+
+  @override
   String modelLimitReached(String model) {
     return '$model: ліміт вичерпано';
   }

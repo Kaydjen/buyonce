@@ -59,6 +59,7 @@ class ListSnapshot {
     'usage': p.usage,
     if (p.deleted) ...{'deleted': true, 'deletedAt': _time(p.deletedAt)},
     if (!p.need.isNone) 'need': amountToData(p.need),
+    if (p.hasPhoto) 'photo': true,
   };
 
   static Product _parseProduct(Map m) => Product(
@@ -73,6 +74,7 @@ class ListSnapshot {
     deleted: m['deleted'] == true,
     deletedAt: _parseTime(m['deletedAt']),
     need: amountFromData(m['need']),
+    hasPhoto: m['photo'] == true,
   );
 
   static Map<String, Object?> _plan(Plan p) => {

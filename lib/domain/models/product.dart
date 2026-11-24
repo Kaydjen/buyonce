@@ -13,6 +13,7 @@ class Product {
     this.deleted = false,
     this.deletedAt,
     this.need = Amount.none,
+    this.hasPhoto = false,
   });
 
   final String id;
@@ -47,6 +48,10 @@ class Product {
   /// sending clear it). [Amount.none] shows nothing.
   final Amount need;
 
+  /// A large photo of the product is stored (the bytes live apart, see `ListService`);
+  /// the flag lets a row show the photo icon without reading the photo.
+  final bool hasPhoto;
+
   /// Planning sets [plannedBy] and [plannedAt] (when given), un-planning clears them.
   Product copyWith({
     String? name,
@@ -58,6 +63,7 @@ class Product {
     bool? deleted,
     DateTime? deletedAt,
     Amount? need,
+    bool? hasPhoto,
   }) {
     final isPlanned = planned ?? this.planned;
     final isDeleted = deleted ?? this.deleted;
@@ -73,6 +79,7 @@ class Product {
       deleted: isDeleted,
       deletedAt: isDeleted ? deletedAt ?? this.deletedAt : null,
       need: isPlanned ? need ?? this.need : Amount.none,
+      hasPhoto: hasPhoto ?? this.hasPhoto,
     );
   }
 }

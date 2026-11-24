@@ -12,12 +12,14 @@ import '../../domain/models/trip.dart';
 import '../../domain/models/trip_mark.dart';
 import 'list_service.dart';
 import 'list_snapshot.dart';
+import 'photo_bytes_store.dart';
 
 /// Fake storage for the UX stage; replaced by a backend service later.
 class InMemoryListService implements ListService {
   /// Debug builds start with the lists of the three seeded groups; release builds
   /// start empty (a new group has no products).
-  InMemoryListService({bool? seed}) {
+  InMemoryListService({bool? seed, PhotoBytesStore? photos})
+    : _photos = photos ?? MemoryPhotoBytesStore() {
     if (!(seed ?? kDebugMode)) return;
     _seedGroup(
       defaultGroupId,
@@ -41,6 +43,8 @@ class InMemoryListService implements ListService {
       history: _workHistory,
     );
   }
+
+  final PhotoBytesStore _photos;
 
   /// Ids of the first group stay `seed0`, `plan0`...; the others get a group prefix.
   void _seedGroup(
@@ -361,6 +365,42 @@ class InMemoryListService implements ListService {
   }
 
   @override
+  Future<Result<Uint8List?>> getPhoto(String groupId, String productId) async =>
+      Ok(await _photos.read(groupId, productId));
+
+  @override
+  Future<Result<void>> setPhoto(
+    String groupId,
+    String productId,
+    Uint8List bytes,
+  ) async {
+    final product = _products[productId];
+    if (product == null || product.groupId != groupId) {
+      return Failure(StateError('No such product'));
+    }
+    await _photos.write(groupId, productId, bytes);
+    return _write(
+      groupId,
+      'products',
+      () => _products[productId] = product.copyWith(hasPhoto: true),
+    );
+  }
+
+  @override
+  Future<Result<void>> deletePhoto(String groupId, String productId) async {
+    final product = _products[productId];
+    await _photos.delete(groupId, productId);
+    if (product == null || product.groupId != groupId) {
+      return const Ok<void>(null);
+    }
+    return _write(
+      groupId,
+      'products',
+      () => _products[productId] = product.copyWith(hasPhoto: false),
+    );
+  }
+
+  @override
   Future<Result<List<Plan>>> getPlans(String groupId) async =>
       Ok(_plansOf(groupId));
 
@@ -478,6 +518,11 @@ class InMemoryListService implements ListService {
 
   @override
   Future<Result<void>> deleteGroupData(String groupId) async {
+    for (final p in _products.values.where(
+      (p) => p.groupId == groupId && p.hasPhoto,
+    )) {
+      await _photos.delete(groupId, p.id);
+    }
     _products.removeWhere((_, p) => p.groupId == groupId);
     _plans.removeWhere((_, p) => p.groupId == groupId);
     _trips.removeWhere((_, t) => t.groupId == groupId);

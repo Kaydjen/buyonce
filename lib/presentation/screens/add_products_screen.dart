@@ -132,8 +132,20 @@ class _AddProductsScreenState extends ConsumerState<AddProductsScreen> {
     super.dispose();
   }
 
+  DraftPhotos get _draftPhotos =>
+      ref.read(draftPhotosProvider(_groupId).notifier);
+
+  /// Adds the typed name as a draft; a photo just taken goes with it.
+  void _addDraft() {
+    final name = DraftsViewModel.clean(_field.text);
+    if (name.isEmpty || _drafts.has(name)) return;
+    _drafts.add(name);
+    final photo = _names.consumePhoto();
+    if (photo != null) _draftPhotos.put(name, photo);
+  }
+
   void _submit() {
-    _drafts.add(_field.text);
+    _addDraft();
     _field.clear();
     _names.clearNames();
     // Done closes the keyboard by default; the next name is typed right away.
@@ -145,16 +157,22 @@ class _AddProductsScreenState extends ConsumerState<AddProductsScreen> {
   Future<void> _commit() async {
     if (_committing) return;
     // A name typed but not confirmed with Enter is not lost.
-    _drafts.add(_field.text);
+    _addDraft();
     _field.clear();
     _names.clearNames();
     final names = ref.read(draftsViewModelProvider(_groupId));
     if (names.isEmpty) return;
     _committing = true;
-    final changed = await ref
-        .read(listViewModelProvider.notifier)
-        .addProducts(names);
+    final photos = ref.read(draftPhotosProvider(_groupId));
+    final vm = ref.read(listViewModelProvider.notifier);
+    final changed = await vm.addProducts(names);
+    await vm.attachPhotos({
+      for (final n in names)
+        if (photos[n.trim().toLowerCase()] != null)
+          n.trim().toLowerCase(): photos[n.trim().toLowerCase()]!,
+    });
     _drafts.clear();
+    _draftPhotos.clear();
     if (mounted) Navigator.of(context).pop(changed);
   }
 
@@ -232,7 +250,10 @@ class _AddProductsScreenState extends ConsumerState<AddProductsScreen> {
                   _DraftRow(
                     key: ValueKey(name),
                     name: name,
-                    onRemove: () => _drafts.remove(name),
+                    onRemove: () {
+                      _drafts.remove(name);
+                      _draftPhotos.remove(name);
+                    },
                   ),
               ],
             ),

@@ -135,6 +135,7 @@
   "archive": "Архів",
   "restore": "Відновити",
   "photoTooltip": "Фото",
+  "couldntSavePhoto": "Не вдалося зберегти фото",
   "modelLimitReached": "{model}: ліміт вичерпано",
   "@modelLimitReached": {"placeholders": {"model": {"type": "String"}}},
   "addModels": "Додати моделі",

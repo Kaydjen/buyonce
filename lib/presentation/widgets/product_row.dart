@@ -21,6 +21,7 @@ class ProductRow extends StatelessWidget {
     this.handle,
     this.amount = Amount.none,
     this.onAmountTap,
+    this.onPhotoTap,
   });
 
   final String name;
@@ -61,6 +62,9 @@ class ProductRow extends StatelessWidget {
   /// (a partner's mark) it is shown under the name instead and cannot be changed.
   final Amount amount;
   final VoidCallback? onAmountTap;
+
+  /// Set when the product has a photo: a small icon left of the amount opens it.
+  final VoidCallback? onPhotoTap;
 
   /// How far the row moves to make room for the handle.
   static const handleSlot = 40.0;
@@ -128,6 +132,17 @@ class ProductRow extends StatelessWidget {
               ],
             ),
           ),
+          if (onPhotoTap != null)
+            InkWell(
+              key: const Key('photoIcon'),
+              borderRadius: BorderRadius.circular(t.radiusButton),
+              onTap: onPhotoTap,
+              child: SizedBox(
+                width: 40,
+                height: 40,
+                child: Icon(Icons.photo_outlined, size: 20, color: t.muted),
+              ),
+            ),
           if (!amount.isNone && onAmountTap != null)
             _AmountButton(
               text: amountText(context, amount),

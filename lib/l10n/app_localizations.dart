@@ -902,6 +902,12 @@ abstract class AppLocalizations {
   /// **'Photo'**
   String get photoTooltip;
 
+  /// No description provided for @couldntSavePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the photo'**
+  String get couldntSavePhoto;
+
   /// No description provided for @modelLimitReached.
   ///
   /// In en, this message translates to:

@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/clip.dart';
 import '../../core/utils/new_id.dart';
+import '../../core/utils/photo_fit.dart';
 import '../../core/utils/result.dart';
 import '../../core/utils/result_x.dart';
 import '../../domain/models/amount.dart';
@@ -122,6 +125,21 @@ class ListRepository {
       return all;
     });
   }
+
+  /// The large photo of a product, null when there is none.
+  Future<Result<Uint8List?>> getPhoto(String productId) =>
+      _service.getPhoto(groupId, productId);
+
+  /// Keeps [bytes] as the photo of the product (a replacement overwrites). A photo too
+  /// big is made smaller first; one that cannot be read or made small fails.
+  Future<Result<void>> setPhoto(String productId, Uint8List bytes) async {
+    final fitted = await fitProductPhoto(bytes);
+    if (fitted == null) return Failure(StateError('Not a usable photo'));
+    return _service.setPhoto(groupId, productId, fitted);
+  }
+
+  Future<Result<void>> removePhoto(String productId) =>
+      _service.deletePhoto(groupId, productId);
 
   /// A new product goes before the first or after the last one; positions may go negative.
   /// [userId] is who plans the product; it matters when [planned] is true.

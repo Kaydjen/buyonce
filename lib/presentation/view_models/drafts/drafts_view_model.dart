@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Names typed on the "Add products" screen but not added yet, newest first. One list
@@ -34,4 +36,31 @@ class DraftsViewModel extends Notifier<List<String>> {
 final draftsViewModelProvider =
     NotifierProvider.family<DraftsViewModel, List<String>, String>(
       DraftsViewModel.new,
+    );
+
+/// The photos of the drafts, by name (any case): a draft made from a photo keeps it
+/// until the products are added. In memory, like the drafts.
+class DraftPhotos extends Notifier<Map<String, Uint8List>> {
+  DraftPhotos(this.groupId);
+  final String groupId;
+
+  @override
+  Map<String, Uint8List> build() => const {};
+
+  static String _key(String name) => DraftsViewModel.clean(name).toLowerCase();
+
+  void put(String name, Uint8List bytes) =>
+      state = {...state, _key(name): bytes};
+
+  void remove(String name) {
+    if (!state.containsKey(_key(name))) return;
+    state = {...state}..remove(_key(name));
+  }
+
+  void clear() => state = const {};
+}
+
+final draftPhotosProvider =
+    NotifierProvider.family<DraftPhotos, Map<String, Uint8List>, String>(
+      DraftPhotos.new,
     );

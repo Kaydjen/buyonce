@@ -7,6 +7,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'core/font_license.dart';
 import 'core/theme/app_theme.dart';
 import 'data/services/firebase_account_service.dart';
+import 'data/services/photo_bytes_store.dart';
 import 'data/services/firebase_group_service.dart';
 import 'data/services/firebase_list_service.dart';
 import 'data/services/firebase_push_service.dart';
@@ -40,7 +41,7 @@ Future<void> main() async {
   // The page runs under the system bars; the screens keep their own safe areas.
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   // The list made without an account stays on the device between starts.
-  final localList = InMemoryListService();
+  final localList = InMemoryListService(photos: FilePhotoBytesStore());
   final localListStore = LocalListStore(SettingsService());
   await localListStore.attach(localList, personalGroupId(groupUserIds.first));
   runApp(

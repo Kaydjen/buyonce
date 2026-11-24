@@ -34,20 +34,30 @@ class LocalListMerger {
       final targetId = personalGroupId(userId);
       final existing = await cloud.getProducts(targetId);
       if (existing case Failure(:final error)) return Failure(error);
+      final cloudProducts = {
+        for (final p in (existing as Ok<List<Product>>).value) _key(p.name): p,
+      };
       final known = {
-        for (final p in (existing as Ok<List<Product>>).value)
-          _key(p.name): p.position,
+        for (final e in cloudProducts.entries) e.key: e.value.position,
       };
       var next = known.values.fold<double>(0, (a, b) => a > b ? a : b);
 
       final mine = [...snapshot.products]..sort(byPosition);
       for (final p in mine) {
-        if (known.containsKey(_key(p.name))) continue;
+        final same = cloudProducts[_key(p.name)];
+        if (known.containsKey(_key(p.name))) {
+          // The account's product stays; it takes the local photo only if it has none.
+          if (p.hasPhoto && same != null && !same.hasPhoto) {
+            await _movePhoto(localId, p.id, targetId, same.id);
+          }
+          continue;
+        }
         next += 1;
         known[_key(p.name)] = next;
+        final id = newId();
         final created = await cloud.createProduct(
           Product(
-            id: newId(),
+            id: id,
             groupId: targetId,
             name: clip(p.name, maxProductNameLength),
             position: next,
@@ -57,12 +67,26 @@ class LocalListMerger {
           ),
         );
         if (created case Failure(:final error)) return Failure(error);
+        if (p.hasPhoto) await _movePhoto(localId, p.id, targetId, id);
       }
       await local.deleteGroupData(localId);
       debugPrint('local list merged into the account');
       return const Ok(true);
     } finally {
       _running = false;
+    }
+  }
+
+  /// A failed photo does not stop the merge: the product itself matters more.
+  Future<void> _movePhoto(
+    String fromGroup,
+    String fromProduct,
+    String toGroup,
+    String toProduct,
+  ) async {
+    final photo = await local.getPhoto(fromGroup, fromProduct);
+    if (photo case Ok(:final value) when value != null) {
+      await cloud.setPhoto(toGroup, toProduct, value);
     }
   }
 

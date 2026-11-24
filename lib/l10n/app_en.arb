@@ -330,6 +330,7 @@
   "archive": "Archive",
   "restore": "Restore",
   "photoTooltip": "Photo",
+  "couldntSavePhoto": "Couldn't save the photo",
   "modelLimitReached": "{model}: limit reached",
   "@modelLimitReached": {"placeholders": {"model": {"type": "String"}}},
   "addModels": "Add models",
