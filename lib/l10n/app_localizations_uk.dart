@@ -152,6 +152,14 @@ class AppLocalizationsUk extends AppLocalizations {
   String get noPurchasesYet => 'Покупок ще немає';
 
   @override
+  String get historyTotal => 'Разом';
+
+  @override
+  String historySaved(String amount) {
+    return 'Зекономлено $amount';
+  }
+
+  @override
   String get today => 'Сьогодні';
 
   @override

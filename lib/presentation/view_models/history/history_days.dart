@@ -4,9 +4,12 @@ import '../../../domain/models/purchase.dart';
 
 /// The purchases of one calendar day of the group.
 class HistoryDay {
-  const HistoryDay(this.label, this.purchases);
+  const HistoryDay(this.label, this.purchases, {this.trips = const []});
   final String label;
   final List<Purchase> purchases;
+
+  /// Store, total and saved amount of the trips that ended up on this day.
+  final List<TripSummary> trips;
 }
 
 /// "14:05" in the group's zone (24 hours in every supported language).
@@ -42,8 +45,19 @@ List<HistoryDay> groupByDay(
   }
 
   final days = <DateTime, List<Purchase>>{};
+  final trips = <DateTime, List<TripSummary>>{};
+  final seen = <String>{};
   for (final p in purchases) {
-    days.putIfAbsent(dayOf(p.markedAt), () => []).add(p);
+    final day = dayOf(p.markedAt);
+    days.putIfAbsent(day, () => []).add(p);
+    // A trip's summary sits on the day of its newest purchase, once.
+    final trip = p.trip;
+    if (trip != null && trip.hasContent && seen.add(trip.id)) {
+      trips.putIfAbsent(day, () => []).add(trip);
+    }
   }
-  return [for (final e in days.entries) HistoryDay(label(e.key), e.value)];
+  return [
+    for (final e in days.entries)
+      HistoryDay(label(e.key), e.value, trips: trips[e.key] ?? const []),
+  ];
 }

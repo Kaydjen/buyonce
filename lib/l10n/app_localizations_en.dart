@@ -152,6 +152,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noPurchasesYet => 'No purchases yet';
 
   @override
+  String get historyTotal => 'Total';
+
+  @override
+  String historySaved(String amount) {
+    return 'Saved $amount';
+  }
+
+  @override
   String get today => 'Today';
 
   @override

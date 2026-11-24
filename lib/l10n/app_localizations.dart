@@ -350,6 +350,18 @@ abstract class AppLocalizations {
   /// **'No purchases yet'**
   String get noPurchasesYet;
 
+  /// No description provided for @historyTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get historyTotal;
+
+  /// No description provided for @historySaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {amount}'**
+  String historySaved(String amount);
+
   /// No description provided for @today.
   ///
   /// In en, this message translates to:

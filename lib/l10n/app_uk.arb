@@ -42,6 +42,8 @@
   "keepGroup": "Залишити групу",
   "history": "Історія",
   "noPurchasesYet": "Покупок ще немає",
+  "historyTotal": "Разом",
+  "historySaved": "Зекономлено {amount}",
   "today": "Сьогодні",
   "yesterday": "Вчора",
   "addedCount": "Додано: {n}",

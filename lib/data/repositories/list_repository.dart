@@ -98,16 +98,27 @@ class ListRepository {
       for (final p in (products as Ok<List<Product>>).value) p.id: p.name,
     };
     return _service.getTrips(groupId, limit: historyTripLimit).map((trips) {
-      final all = [
-        for (final trip in trips)
+      final all = <Purchase>[];
+      for (final trip in trips) {
+        final shown = [
           for (final m in trip.marks)
-            if (names[m.productId] != null)
-              Purchase(
-                productName: names[m.productId]!,
-                userId: m.userId,
-                markedAt: m.markedAt,
-              ),
-      ]..sort((a, b) => b.markedAt.compareTo(a.markedAt));
+            if (names[m.productId] != null) m,
+        ];
+        final summary = summarizeTrip(trip, shown);
+        for (final m in shown) {
+          all.add(
+            Purchase(
+              productName: names[m.productId]!,
+              userId: m.userId,
+              markedAt: m.markedAt,
+              amount: m.amount,
+              price: m.price,
+              trip: summary,
+            ),
+          );
+        }
+      }
+      all.sort((a, b) => b.markedAt.compareTo(a.markedAt));
       return all;
     });
   }
