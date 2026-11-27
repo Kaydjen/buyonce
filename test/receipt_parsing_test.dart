@@ -343,7 +343,7 @@ void main() {
       expect(p, contains('Milk; Bread; Ziemniaki'));
       expect(p, contains('Never invent a match'));
       expect(p, contains('decimal strings'));
-      expect(p, contains('in the language and style of the products above'));
+      expect(p, contains('in Ukrainian, even when the receipt'));
     });
 
     test('an empty catalog: no match, new names in the app language', () {

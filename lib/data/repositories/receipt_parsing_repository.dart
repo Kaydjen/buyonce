@@ -322,7 +322,8 @@ class ReceiptParsingRepository {
       else
         'The shopping list has no products yet: "match" is always null.',
       'For an item with no match set "name" to a short name for the shopping list: '
-          '${known.isNotEmpty ? 'in the language and style of the products above' : 'in $language'}, '
+          'in $language, even when the receipt or some products of the list are in '
+          'another language, '
           'singular, normal capitalisation (not ALL CAPS), without the percent, size, '
           'price or store code, keeping a brand only when it defines the product. '
           'Other lines have no "name" and no "match".',
