@@ -310,7 +310,11 @@ void main() {
       // The doubtful Bread line is a question.
       expect(find.byKey(const Key('questionsPage')), findsOneWidget);
       expectNoOverflow(tester, 'receipt review questions');
+      // The only question answered: screen 2 opens; back shows the answer.
       await tester.tap(find.byKey(const Key('yes-r1')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('summaryPage')), findsOneWidget);
+      await tester.pageBack();
       await tester.pumpAndSettle();
       expectNoOverflow(tester, 'receipt review answered');
       await tester.tap(find.byKey(const Key('next')));

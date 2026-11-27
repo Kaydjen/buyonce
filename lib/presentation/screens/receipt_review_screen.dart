@@ -28,7 +28,8 @@ import 'receipt_photo_viewer.dart';
 /// pages of one route (so the answers live as long as the review does).
 ///
 /// Page 1 asks about the lines the app is not sure of ("Is this your Milk?": Yes, or
-/// "No, other" with a picker); it is skipped when there is nothing to ask. Page 2,
+/// "No, other" with a picker); it is skipped when there is nothing to ask, and left by
+/// itself when the last open question gets its answer. Page 2,
 /// "Found on the receipt", shows two groups ("Known products" and "New products")
 /// whose rows are ticked or not, and one button that writes what is ticked. Nothing
 /// appears, disappears or moves: a control that cannot act is disabled. Back from page 2
@@ -161,6 +162,16 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // The last open question answered (in any way): page 2 at once. Changing an answer
+    // later, after coming back, does not move on again.
+    ref.listen(receiptReviewProvider, (prev, next) {
+      if (_onQuestions &&
+          (prev?.openQuestions ?? 0) > 0 &&
+          next != null &&
+          next.openQuestions == 0) {
+        setState(() => _onQuestions = false);
+      }
+    });
     final review = ref.watch(receiptReviewProvider);
     final l10n = context.l10n;
     if (review == null) {

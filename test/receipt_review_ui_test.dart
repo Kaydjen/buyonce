@@ -329,9 +329,29 @@ void main() {
       expect(review.answerOf('r0').kind, AnswerKind.other);
       expect(review.answerOf('r1'), ReviewAnswer.yes);
       expect(review.answerOf('r2'), ReviewAnswer.yes);
+      // Nothing is open any more: screen 2 opens; back there, the button is off.
+      expect(find.byKey(const Key('summaryPage')), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       expect(buttonOn(tester, 'allYes'), isFalse);
-      // The button is still there, off.
       expect(find.byKey(const Key('allYes')), findsOneWidget);
+    });
+
+    testWidgets('the last open answer opens screen 2 at once; a changed answer '
+        'after back stays', (tester) async {
+      final rig = await openReview(tester);
+      await tapKey(tester, 'yes-r0');
+      await tapKey(tester, 'other-r1');
+      await tapKey(tester, 'pickNone');
+      expect(find.byKey(const Key('questionsPage')), findsOneWidget);
+      await tapKey(tester, 'yes-r2');
+      expect(find.byKey(const Key('summaryPage')), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('questionsPage')), findsOneWidget);
+      await tapKey(tester, 'yes-r1');
+      expect(find.byKey(const Key('questionsPage')), findsOneWidget);
+      expect(reviewOf(rig).answerOf('r1'), ReviewAnswer.yes);
     });
 
     testWidgets('All yes goes off as the open questions run out', (
