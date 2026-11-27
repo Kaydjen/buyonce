@@ -26,9 +26,8 @@ enum _Cam { opening, live, denied, unavailable }
 /// The camera for a receipt, on the page colour: the viewfinder is a raised card that
 /// fills the space between the bar and the buttons, with the picture cropped to fill it.
 /// The photos (up to five; a long receipt is shot in parts) sit in a column on a plate in
-/// the card's top-left corner and fly there from the lens or the gallery button as they
-/// are taken. The gallery, the shutter and "Read" are in a row at the bottom. What cannot
-/// be used is dimmed. Reading shows the first photo under a light veil and a pill that
+/// the card's top-left corner, each one growing in its place as it is taken. The gallery, the shutter and "Read" are in a row at the bottom. What cannot
+/// be used is dimmed. Reading shows the first photo as it is and a flat pill that
 /// slides up from the bottom of the card. Problems are centre dialogs. Photos live in the
 /// scan view model, so they outlast a trip to another screen; they are in memory only.
 class ReceiptCameraScreen extends ConsumerStatefulWidget {
@@ -459,7 +458,7 @@ class _Dim extends StatelessWidget {
 
 /// The viewfinder card: a calm placeholder, the picture fading in over it, the state of a
 /// camera that cannot be used (with its button), the photos' plate in the top-left
-/// corner, and while reading a light veil with the pill at the bottom.
+/// corner, and while reading the pill at the bottom (the photo stays as it is).
 class _Viewfinder extends StatelessWidget {
   const _Viewfinder({
     super.key,
@@ -570,15 +569,8 @@ class _Viewfinder extends StatelessWidget {
                 errorBuilder: (_, _, _) => ColoredBox(color: t.tint),
               ),
             ),
-          if (status != null)
-            Positioned.fill(
-              child: AbsorbPointer(
-                child: ColoredBox(
-                  key: const Key('cameraVeil'),
-                  color: t.surface.withValues(alpha: 0.3),
-                ),
-              ),
-            ),
+          // Nothing is tapped through to the camera while reading; no veil is drawn.
+          if (status != null) const Positioned.fill(child: AbsorbPointer()),
           Positioned.fill(
             key: const ValueKey('photoPlate'),
             child: _Plate(
@@ -599,8 +591,9 @@ class _Viewfinder extends StatelessWidget {
   }
 }
 
-/// The reading message: a pill in the style of the toast that slides up from the bottom
-/// of the viewfinder and fades in when a reading starts, and goes back down when it ends.
+/// The reading message: a flat pill in the page colour (no shadow), like the toast, that
+/// slides up from the bottom of the viewfinder and fades in when a reading starts, and
+/// goes back down when it ends.
 class _ReadingPill extends StatefulWidget {
   const _ReadingPill({required this.status});
 
@@ -672,7 +665,6 @@ class _ReadingPillState extends State<_ReadingPill>
                     decoration: BoxDecoration(
                       color: t.surface,
                       borderRadius: BorderRadius.circular(t.radiusButton),
-                      boxShadow: t.depth > 0 ? t.raised(0.6) : null,
                       border: t.depth == 0
                           ? Border.all(color: t.line, width: t.lineWidth)
                           : null,

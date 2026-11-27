@@ -397,7 +397,7 @@ void main() {
       expect(rig.container.read(receiptScanProvider).retake, isNull);
     });
 
-    testWidgets('reading: a light veil and a pill that slides up and away', (
+    testWidgets('reading: no veil, a flat pill that slides up and away', (
       tester,
     ) async {
       final gate = Completer<void>();
@@ -420,7 +420,11 @@ void main() {
       expect(card.contains(pill.topLeft), isTrue);
       expect(find.byKey(const Key('cameraBusy')), findsOneWidget);
       expect(find.byKey(const Key('cameraReadingPhoto')), findsOneWidget);
-      expect(find.byKey(const Key('cameraVeil')), findsOneWidget);
+      expect(find.byKey(const Key('cameraVeil')), findsNothing);
+      final plate = tester.widget<DecoratedBox>(
+        find.byKey(const Key('cameraPill')),
+      );
+      expect((plate.decoration as BoxDecoration).boxShadow, isNull);
       // It goes away when the reading is stopped.
       await tester.tap(find.byKey(const Key('cameraClose')));
       await tester.pump();
