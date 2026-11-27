@@ -383,8 +383,8 @@ abstract class AppLocalizations {
   /// No description provided for @markedCount.
   ///
   /// In en, this message translates to:
-  /// **'Marked: {count}'**
-  String markedCount(int count);
+  /// **'Marked: {n}'**
+  String markedCount(int n);
 
   /// No description provided for @sentCount.
   ///
@@ -938,18 +938,6 @@ abstract class AppLocalizations {
   /// **'Scan receipt'**
   String get scanReceiptTooltip;
 
-  /// No description provided for @receiptPhotosTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Photos: {count}'**
-  String receiptPhotosTitle(int count);
-
-  /// No description provided for @addPhoto.
-  ///
-  /// In en, this message translates to:
-  /// **'Add photo'**
-  String get addPhoto;
-
   /// No description provided for @readReceipt.
   ///
   /// In en, this message translates to:
@@ -1076,36 +1064,6 @@ abstract class AppLocalizations {
   /// **'Receipt'**
   String get receiptTitle;
 
-  /// No description provided for @receiptBoughtOf.
-  ///
-  /// In en, this message translates to:
-  /// **'Bought {bought} of {total}'**
-  String receiptBoughtOf(int bought, int total);
-
-  /// No description provided for @receiptCheckTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Check the name'**
-  String get receiptCheckTitle;
-
-  /// No description provided for @receiptInTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'On the receipt'**
-  String get receiptInTitle;
-
-  /// No description provided for @receiptMissingTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Not on the receipt'**
-  String get receiptMissingTitle;
-
-  /// No description provided for @receiptMoreLines.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} more receipt lines'**
-  String receiptMoreLines(int count);
-
   /// No description provided for @receiptNoneOfThese.
   ///
   /// In en, this message translates to:
@@ -1118,11 +1076,113 @@ abstract class AppLocalizations {
   /// **'Receipt photo'**
   String get receiptViewTooltip;
 
-  /// No description provided for @markCount.
+  /// No description provided for @receiptCheckItems.
   ///
   /// In en, this message translates to:
-  /// **'Check off {count}'**
-  String markCount(int count);
+  /// **'{count, plural, one{Check {count} item} other{Check {count} items}}'**
+  String receiptCheckItems(int count);
+
+  /// No description provided for @receiptIsThisYour.
+  ///
+  /// In en, this message translates to:
+  /// **'Is this your {name}?'**
+  String receiptIsThisYour(String name);
+
+  /// No description provided for @receiptNoOther.
+  ///
+  /// In en, this message translates to:
+  /// **'No, other'**
+  String get receiptNoOther;
+
+  /// No description provided for @receiptYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get receiptYes;
+
+  /// No description provided for @receiptOtherAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Other: {name}'**
+  String receiptOtherAnswer(String name);
+
+  /// No description provided for @receiptNotOnList.
+  ///
+  /// In en, this message translates to:
+  /// **'Not on the list'**
+  String get receiptNotOnList;
+
+  /// No description provided for @receiptAllYes.
+  ///
+  /// In en, this message translates to:
+  /// **'All yes'**
+  String get receiptAllYes;
+
+  /// No description provided for @receiptNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get receiptNext;
+
+  /// No description provided for @receiptLeaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave without marking?'**
+  String get receiptLeaveTitle;
+
+  /// No description provided for @receiptLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave'**
+  String get receiptLeave;
+
+  /// No description provided for @receiptFoundTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Found on the receipt'**
+  String get receiptFoundTitle;
+
+  /// No description provided for @receiptFromList.
+  ///
+  /// In en, this message translates to:
+  /// **'From the list'**
+  String get receiptFromList;
+
+  /// No description provided for @receiptNotFromList.
+  ///
+  /// In en, this message translates to:
+  /// **'Not from the list'**
+  String get receiptNotFromList;
+
+  /// No description provided for @receiptOfCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{ticked} of {total}'**
+  String receiptOfCount(int ticked, int total);
+
+  /// No description provided for @receiptNewTag.
+  ///
+  /// In en, this message translates to:
+  /// **'new'**
+  String get receiptNewTag;
+
+  /// No description provided for @markAsBought.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as bought: {count}'**
+  String markAsBought(int count);
+
+  /// No description provided for @nothingToMark.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to mark'**
+  String get nothingToMark;
+
+  /// No description provided for @couldntMark.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t mark'**
+  String get couldntMark;
 
   /// No description provided for @models.
   ///

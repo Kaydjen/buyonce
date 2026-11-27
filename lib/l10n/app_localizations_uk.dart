@@ -171,8 +171,8 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String markedCount(int count) {
-    return 'Відмічено: $count';
+  String markedCount(int n) {
+    return 'Відмічено: $n';
   }
 
   @override
@@ -497,14 +497,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String get scanReceiptTooltip => 'Сканувати чек';
 
   @override
-  String receiptPhotosTitle(int count) {
-    return 'Фото: $count';
-  }
-
-  @override
-  String get addPhoto => 'Додати фото';
-
-  @override
   String get readReceipt => 'Прочитати';
 
   @override
@@ -570,34 +562,82 @@ class AppLocalizationsUk extends AppLocalizations {
   String get receiptTitle => 'Чек';
 
   @override
-  String receiptBoughtOf(int bought, int total) {
-    return 'Куплено $bought з $total';
-  }
-
-  @override
-  String get receiptCheckTitle => 'Перевірте назву';
-
-  @override
-  String get receiptInTitle => 'У чеку';
-
-  @override
-  String get receiptMissingTitle => 'Немає в чеку';
-
-  @override
-  String receiptMoreLines(int count) {
-    return 'Ще рядків у чеку: $count';
-  }
-
-  @override
   String get receiptNoneOfThese => 'Жоден з цих';
 
   @override
   String get receiptViewTooltip => 'Фото чека';
 
   @override
-  String markCount(int count) {
-    return 'Відмітити $count';
+  String receiptCheckItems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count товару',
+      many: '$count товарів',
+      few: '$count товари',
+      one: '$count товар',
+    );
+    return 'Перевірте $_temp0';
   }
+
+  @override
+  String receiptIsThisYour(String name) {
+    return 'Це $name?';
+  }
+
+  @override
+  String get receiptNoOther => 'Ні, інше';
+
+  @override
+  String get receiptYes => 'Так';
+
+  @override
+  String receiptOtherAnswer(String name) {
+    return 'Інше: $name';
+  }
+
+  @override
+  String get receiptNotOnList => 'Немає в списку';
+
+  @override
+  String get receiptAllYes => 'Усі так';
+
+  @override
+  String get receiptNext => 'Далі';
+
+  @override
+  String get receiptLeaveTitle => 'Вийти без відмітки?';
+
+  @override
+  String get receiptLeave => 'Вийти';
+
+  @override
+  String get receiptFoundTitle => 'Знайдено в чеку';
+
+  @override
+  String get receiptFromList => 'Зі списку';
+
+  @override
+  String get receiptNotFromList => 'Не зі списку';
+
+  @override
+  String receiptOfCount(int ticked, int total) {
+    return '$ticked з $total';
+  }
+
+  @override
+  String get receiptNewTag => 'новий';
+
+  @override
+  String markAsBought(int count) {
+    return 'Відмітити купленими: $count';
+  }
+
+  @override
+  String get nothingToMark => 'Нічого відмічати';
+
+  @override
+  String get couldntMark => 'Не вдалося відмітити';
 
   @override
   String get models => 'Моделі';

@@ -307,14 +307,21 @@ void main() {
             ),
           );
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('inCard')), findsOneWidget);
-      expect(find.byKey(const Key('checkCard')), findsOneWidget);
-      expect(find.byKey(const Key('missingCard')), findsOneWidget);
-      expectNoOverflow(tester, 'receipt review');
-      await tester.scrollUntilVisible(find.byKey(const Key('moreLines')), 200);
-      await tester.tap(find.byKey(const Key('moreLines')));
+      // The doubtful Bread line is a question.
+      expect(find.byKey(const Key('questionsPage')), findsOneWidget);
+      expectNoOverflow(tester, 'receipt review questions');
+      await tester.tap(find.byKey(const Key('yes-r1')));
       await tester.pumpAndSettle();
-      expectNoOverflow(tester, 'receipt review with the spare lines');
+      expectNoOverflow(tester, 'receipt review answered');
+      await tester.tap(find.byKey(const Key('next')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('summaryPage')), findsOneWidget);
+      expectNoOverflow(tester, 'receipt review');
+      await tester.tap(find.byKey(const ValueKey('groupOpen-notFromList')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('groupTick-notFromList')));
+      await tester.pumpAndSettle();
+      expectNoOverflow(tester, 'receipt review with the new lines');
     });
 
     testWidgets('the receipt camera holds at ${scale.name}', (tester) async {

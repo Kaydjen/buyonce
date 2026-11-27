@@ -331,7 +331,7 @@ void main() {
       expect(find.text('Reading the receipt…'), findsNothing);
       gate.complete();
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('boughtHeader')), findsOneWidget);
+      expect(find.byKey(const Key('summaryPage')), findsOneWidget);
     });
 
     testWidgets('the wait before the second text can be shortened', (
@@ -369,7 +369,7 @@ void main() {
       expect(enabled(tester, 'cameraRead'), isTrue);
       gate.complete(); // the late answer is ignored
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('boughtHeader')), findsNothing);
+      expect(find.byKey(const Key('summaryPage')), findsNothing);
       expect(find.byKey(const Key('cameraShutter')), findsOneWidget);
     });
 
@@ -481,7 +481,7 @@ void main() {
       gate.complete();
       await tester.pumpAndSettle();
       await resume(tester);
-      expect(find.byKey(const Key('boughtHeader')), findsOneWidget);
+      expect(find.byKey(const Key('summaryPage')), findsOneWidget);
     });
 
     testWidgets('a problem that comes while away is waiting on return', (
@@ -693,7 +693,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(rig.camera.taken, 1);
       expect(rig.api.calls.length, greaterThanOrEqualTo(2));
-      expect(find.byKey(const Key('boughtHeader')), findsOneWidget);
+      expect(find.byKey(const Key('summaryPage')), findsOneWidget);
     });
 
     testWidgets('a reading with no items is the same dialog', (tester) async {
@@ -740,7 +740,7 @@ void main() {
       offline = false;
       await tester.tap(find.byKey(const Key('problemAction')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('boughtHeader')), findsOneWidget);
+      expect(find.byKey(const Key('summaryPage')), findsOneWidget);
       expect(rig.camera.taken, 1);
     });
 

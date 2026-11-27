@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../domain/models/amount.dart';
-import '../../../domain/models/product.dart';
 import '../../../domain/models/receipt_reading.dart';
 import '../../../domain/models/receipt_review.dart';
 import '../list/list_view_model.dart';
@@ -30,16 +29,11 @@ class ReceiptReviewViewModel extends Notifier<ReceiptReview?> {
 
   void toggle(String id) => _change((r) => r.toggle(id));
 
-  void setAllNew(bool checked) => _change((r) => r.setAllNew(checked));
-
   void setAmount(String id, Amount amount) =>
       _change((r) => r.setAmount(id, amount));
 
   /// A new product's name edited in place.
   void rename(String id, String name) => _change((r) => r.rename(id, name));
-
-  /// A row pointed at another product, or at "New product" ([product] null).
-  void pick(String id, Product? product) => _change((r) => r.pick(id, product));
 
   /// The answer to a question of screen 1.
   void answer(String id, ReviewAnswer answer) =>

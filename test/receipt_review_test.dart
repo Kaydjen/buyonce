@@ -714,50 +714,10 @@ void main() {
     );
 
     test(
-      'the headline counts planned products bought, the rest are missing',
-      () {
-        final r = of([
-          _item('MLEKO', match: 'Milk'),
-          _item('TEA', match: 'Tea'),
-        ]);
-        expect(r.listSize, 3);
-        expect(r.listBought, 1); // Milk; Tea is not planned
-        expect(r.missing.map((p) => p.name), ['Bread', 'Eggs']);
-      },
-    );
-
-    test('what I or the partner already ticked is bought and not missing', () {
-      final r = of(const [], mine: {'bread'}, partner: {'eggs'});
-      expect(r.listBought, 2);
-      expect(r.missing.map((p) => p.name), ['Milk']);
-    });
-
-    test(
-      'unchecking a match lowers the count, a candidate is not "missing"',
-      () {
-        final r = of([
-          ReceiptLine(
-            raw: 'X',
-            kind: ReceiptLineKind.item,
-            match: 'Bread',
-            tier: MatchTier.check,
-          ),
-          _item('MLEKO', match: 'Milk'),
-        ]);
-        expect(r.listBought, 1); // the candidate is not ticked
-        expect(r.missing.map((p) => p.name), ['Eggs']); // Bread has a candidate
-        expect(r.toggle(r.toCheck.single.id).listBought, 2);
-        expect(r.toggle(r.confirmed.single.id).listBought, 0);
-      },
-    );
-
-    test(
-      'pointing a spare line at a missing product moves it out of missing',
+      'pointing a spare line at a planned product makes it a ticked match',
       () {
         final r = of([_item('JAJA SCIOL', name: 'Jaja')]);
-        expect(r.missing.map((p) => p.name), contains('Eggs'));
         final linked = r.pick(r.fresh.single.id, planned);
-        expect(linked.missing.map((p) => p.name), isNot(contains('Eggs')));
         expect(linked.confirmed.single.product!.name, 'Eggs');
         expect(linked.confirmed.single.checked, isTrue);
         expect(linked.fresh, isEmpty);
@@ -775,7 +735,7 @@ void main() {
         _item('MLEKO', match: 'Milk'),
         _item('KOMIN', name: 'Komin'),
       ]);
-      expect(r.toCheck.map((x) => x.name), ['Bread']);
+      expect(r.questions.map((q) => q.candidate.name), ['Bread']);
       expect(r.confirmed.map((x) => x.name), ['Milk']);
       expect(r.fresh.map((x) => x.name), ['Komin']);
     });

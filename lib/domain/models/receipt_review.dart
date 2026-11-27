@@ -306,59 +306,11 @@ class ReceiptReview {
       if (r.isNew && !r.hidden) r,
   ];
 
-  /// Matches the app is not sure of and the user has not answered.
-  List<ReviewRow> get toCheck => [
-    for (final r in found)
-      if (r.doubtful) r,
-  ];
-
   /// Matches both readers (or the user's earlier confirmation) stand behind.
   List<ReviewRow> get confirmed => [
     for (final r in found)
       if (!r.doubtful) r,
   ];
-
-  /// What the list wants now: planned products.
-  List<Product> get plannedProducts => [
-    for (final p in products)
-      if (p.planned) p,
-  ];
-
-  /// Planned products the receipt does not show and nobody has ticked: the "did I
-  /// forget something" part. A product that only a candidate points at is not here (it
-  /// is in the rows).
-  List<Product> get missing {
-    final inRows = {
-      for (final r in rows)
-        if (r.product != null && answerOf(r.id).kind != AnswerKind.notOnList)
-          r.product!.id,
-    };
-    return [
-      for (final p in plannedProducts)
-        if (!inRows.contains(p.id) &&
-            !myMarkIds.contains(p.id) &&
-            !partnerMarkIds.contains(p.id))
-          p,
-    ];
-  }
-
-  /// How many planned products are bought: ticked by anybody already, or checked here.
-  int get listBought {
-    final here = {
-      for (final r in rows)
-        if (r.product != null && r.checked && !r.hidden) r.product!.id,
-    };
-    return plannedProducts
-        .where(
-          (p) =>
-              myMarkIds.contains(p.id) ||
-              partnerMarkIds.contains(p.id) ||
-              here.contains(p.id),
-        )
-        .length;
-  }
-
-  int get listSize => plannedProducts.length;
 
   /// Exactly what "Mark N" writes: the checked rows that are not the partner's, rows of
   /// one product merged into one (so the count is the number of marks written).

@@ -15,6 +15,7 @@ import 'receipt_fixtures.dart';
 import 'package:buyonce/presentation/view_models/receipt/receipt_scan_view_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 final jpeg = Uint8List.fromList([9, 8, 7]);
@@ -58,6 +59,7 @@ Future<Rig> openShop(
   bool withKey = true,
   ScriptedCameraPermission? permission,
   Duration? slowAfter,
+  List<Override> overrides = const [],
 }) async {
   if (withKey) await GeminiKeyService().write('key-1');
   final camera = ScriptedReceiptCamera(
@@ -82,6 +84,7 @@ Future<Rig> openShop(
         cameraPermissionProvider.overrideWithValue(perm),
         if (slowAfter != null)
           readingSlowAfterProvider.overrideWithValue(slowAfter),
+        ...overrides,
       ],
       child: const BuyOnceApp(),
     ),

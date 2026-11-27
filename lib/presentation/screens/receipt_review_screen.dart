@@ -11,6 +11,8 @@ import '../view_models/list/list_view_model.dart';
 import '../view_models/receipt/receipt_review_view_model.dart';
 import '../view_models/receipt/receipt_scan_view_model.dart';
 import '../widgets/accent_button.dart';
+import '../widgets/accent_dot.dart';
+import '../widgets/amount_text.dart';
 import '../widgets/card_dialog.dart';
 import '../widgets/card_sheet.dart';
 import '../widgets/card_title.dart';
@@ -18,17 +20,19 @@ import '../widgets/group_dialogs.dart';
 import '../widgets/groove.dart';
 import '../widgets/inset.dart';
 import '../widgets/panel.dart';
+import '../widgets/plain_button.dart';
+import '../widgets/problem_dialog.dart';
 import 'receipt_photo_viewer.dart';
 
-/// What a scanned receipt says about the user's LIST, before anything is written.
+/// What a scanned receipt says about the user's list, before anything is written, in two
+/// pages of one route (so the answers live as long as the review does).
 ///
-/// The question it answers is "what did I buy from my list?": a headline ("Bought 6 of
-/// 9"), the matches the app is not sure of ("Check these", unticked, each with the
-/// printed line and its reading beside it), the matches it is sure of ("On the
-/// receipt", ticked), the planned products the receipt does not show ("Not on the
-/// receipt", so a forgotten one is seen), and the other lines of the receipt folded
-/// into one row. The photo of the receipt is one tap away for checking against it.
-/// Back writes nothing; the button ticks the checked rows and closes with how many.
+/// Page 1 asks about the lines the app is not sure of ("Is this your Milk?": Yes, or
+/// "No, other" with a picker); it is skipped when there is nothing to ask. Page 2,
+/// "Found on the receipt", shows two groups ("From the list" and "Not from the list")
+/// whose rows are ticked or not, and one button that writes what is ticked. Nothing
+/// appears, disappears or moves: a control that cannot act is disabled. Back from page 2
+/// returns to page 1 with the answers; back from the first page asks before leaving.
 class ReceiptReviewScreen extends ConsumerStatefulWidget {
   const ReceiptReviewScreen({super.key});
 
@@ -38,18 +42,58 @@ class ReceiptReviewScreen extends ConsumerStatefulWidget {
 }
 
 class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
+  late bool _onQuestions;
   bool _marking = false;
-  bool _showOthers = false;
+  final _open = {ReviewGroup.fromList: true, ReviewGroup.notFromList: false};
 
   ReceiptReviewViewModel get _vm => ref.read(receiptReviewProvider.notifier);
 
-  Future<void> _mark(ReceiptReview review) async {
+  @override
+  void initState() {
+    super.initState();
+    // The question list is fixed when the review starts, so this is decided once.
+    _onQuestions =
+        ref.read(receiptReviewProvider)?.questionIds.isNotEmpty ?? false;
+  }
+
+  Future<void> _back() async {
     if (_marking) return;
+    final review = ref.read(receiptReviewProvider);
+    if (!_onQuestions && (review?.questionIds.isNotEmpty ?? false)) {
+      setState(() => _onQuestions = true);
+      return;
+    }
+    final l10n = context.l10n;
+    final leave = await showProblemDialog(
+      context,
+      icon: Icons.delete_outline,
+      title: l10n.receiptLeaveTitle,
+      action: l10n.receiptLeave,
+    );
+    if (leave && mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _mark() async {
+    final review = ref.read(receiptReviewProvider);
+    if (_marking || review == null) return;
     setState(() => _marking = true);
     final n = await ref
         .read(listViewModelProvider.notifier)
         .applyReceipt(review);
-    if (mounted) Navigator.of(context).pop(n);
+    if (!mounted) return;
+    if (n != null) {
+      Navigator.of(context).pop(n);
+      return;
+    }
+    setState(() => _marking = false);
+    final l10n = context.l10n;
+    final again = await showProblemDialog(
+      context,
+      icon: Icons.warning_amber_outlined,
+      title: l10n.couldntMark,
+      action: l10n.tryAgain,
+    );
+    if (again && mounted) await _mark();
   }
 
   void _openPhotos() => Navigator.of(context).push<void>(
@@ -80,51 +124,41 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
     );
   }
 
-  /// A match that is wrong: another product of the list, or "None of these".
-  Future<void> _pickProduct(ReviewRow row) async {
-    final products =
-        ref.read(listViewModelProvider).value?.products ?? const [];
-    await showCardSheet<void>(
-      context,
-      builder: (_) => _ProductPicker(
-        products: products,
-        current: row.product,
-        onPick: (p) {
-          Navigator.of(context).pop();
-          _vm.pick(row.id, p);
-        },
-      ),
-    );
-  }
+  /// "No, other": the products this line could be, or "None of these".
+  Future<void> _pickAnswer(ReceiptReview review, ReviewQuestion q) =>
+      showCardSheet<void>(
+        context,
+        builder: (_) => _ProductPicker(
+          products: review.pickableFor(q.id),
+          current: q.answer.kind == AnswerKind.other ? q.answer.product : null,
+          onPick: (p) => _vm.answer(
+            q.id,
+            p == null
+                ? ReviewAnswer.notOnList
+                : p.id == q.candidate.id
+                ? ReviewAnswer.yes
+                : ReviewAnswer.other(p),
+          ),
+        ),
+      );
 
-  /// A product the receipt does not show: which printed line is it after all?
-  Future<void> _linkLine(Product product, List<ReviewRow> lines) async {
-    await showCardSheet<void>(
-      context,
-      builder: (_) => SheetCard(
-        children: [
-          for (final line in lines)
-            ListTile(
-              key: ValueKey('link-${line.id}'),
-              title: Text(
-                line.raws.join(' · '),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              onTap: () {
-                Navigator.of(context).pop();
-                _vm.pick(line.id, product);
-              },
-            ),
-        ],
-      ),
-    );
+  /// A tap on a row of page 2. Ticking a line that was asked about says yes to it.
+  void _toggleRow(ReceiptReview review, ReviewRow row) {
+    if (_marking) return;
+    final asked = review.questionIds.contains(row.id);
+    final kind = review.answerOf(row.id).kind;
+    if (asked &&
+        !row.checked &&
+        (kind == AnswerKind.none || kind == AnswerKind.notOnList)) {
+      _vm.answer(row.id, ReviewAnswer.yes);
+    } else {
+      _vm.toggle(row.id);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final review = ref.watch(receiptReviewProvider);
-    final t = context.tokens;
     final l10n = context.l10n;
     if (review == null) {
       // The review was dropped (the screen is leaving): nothing to show.
@@ -133,290 +167,525 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
     final hasPhotos = ref.watch(
       receiptScanProvider.select((s) => s.photos > 0),
     );
-    final others = review.fresh;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(review.store ?? l10n.receiptTitle),
-        actions: [
-          if (hasPhotos)
-            IconButton(
-              key: const Key('viewReceipt'),
-              tooltip: l10n.receiptViewTooltip,
-              onPressed: _openPhotos,
-              icon: const Icon(Icons.receipt_long_outlined),
-            ),
-        ],
-      ),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(t.gutter, 8, t.gutter, 120),
-        children: [
-          if (review.listSize > 0)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
-              child: Text(
-                l10n.receiptBoughtOf(review.listBought, review.listSize),
-                key: const Key('boughtHeader'),
-                style: Theme.of(context).textTheme.titleLarge,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(review.store ?? l10n.receiptTitle),
+          actions: [
+            if (hasPhotos)
+              IconButton(
+                key: const Key('viewReceipt'),
+                tooltip: l10n.receiptViewTooltip,
+                onPressed: _openPhotos,
+                icon: const Icon(Icons.receipt_long_outlined),
               ),
-            ),
-          if (review.toCheck.isNotEmpty)
-            _card(
-              key: const Key('checkCard'),
-              title: l10n.receiptCheckTitle,
-              rows: review.toCheck,
-            ),
-          if (review.confirmed.isNotEmpty) ...[
-            if (review.toCheck.isNotEmpty) const SizedBox(height: 16),
-            _card(
-              key: const Key('inCard'),
-              title: l10n.receiptInTitle,
-              rows: review.confirmed,
-            ),
           ],
-          if (review.missing.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            _missingCard(review.missing, others),
+        ),
+        body: Column(
+          children: [
+            Expanded(
+              child: _onQuestions
+                  ? _questionsPage(review)
+                  : _summaryPage(review),
+            ),
+            _onQuestions ? _questionsBar(review) : _summaryBar(review),
           ],
-          if (others.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            _othersCard(others),
-          ],
-        ],
-      ),
-      floatingActionButton: AccentButton(
-        buttonKey: const Key('markReceipt'),
-        label: l10n.markCount(review.checkedCount),
-        onPressed: review.checkedCount == 0 || _marking
-            ? null
-            : () => _mark(review),
+        ),
       ),
     );
   }
 
-  Widget _card({
-    required Key key,
-    required String title,
-    required List<ReviewRow> rows,
-  }) => Panel(
-    key: key,
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        CardTitle(title),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16),
-          child: Groove(tight: true),
-        ),
-        for (var i = 0; i < rows.length; i++)
-          _RowTile(
-            key: ValueKey('row-${rows[i].id}'),
-            row: rows[i],
-            showDivider: i < rows.length - 1,
-            onToggle: () => _vm.toggle(rows[i].id),
-            onName: () => _pickProduct(rows[i]),
-          ),
-      ],
-    ),
-  );
+  // ---- page 1: the questions ------------------------------------------------------
 
-  Widget _missingCard(List<Product> missing, List<ReviewRow> lines) => Panel(
-    key: const Key('missingCard'),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
+  Widget _questionsPage(ReceiptReview review) {
+    final t = context.tokens;
+    final questions = review.questions;
+    return ListView(
+      key: const Key('questionsPage'),
+      padding: EdgeInsets.fromLTRB(t.gutter, 8, t.gutter, 16),
       children: [
-        CardTitle(context.l10n.receiptMissingTitle),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16),
-          child: Groove(tight: true),
-        ),
-        for (var i = 0; i < missing.length; i++)
-          _MissingTile(
-            key: ValueKey('missing-${missing[i].id}'),
-            product: missing[i],
-            showDivider: i < missing.length - 1,
-            // A printed line can be pointed at only when the receipt has spare ones.
-            onTap: lines.isEmpty ? null : () => _linkLine(missing[i], lines),
+        Panel(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _DotTitle(context.l10n.receiptCheckItems(questions.length)),
+              const _CardGroove(),
+              for (var i = 0; i < questions.length; i++) ...[
+                if (i > 0) const _CardGroove(),
+                _QuestionTile(
+                  key: ValueKey('question-${questions[i].id}'),
+                  question: questions[i],
+                  onYes: () => _vm.answer(questions[i].id, ReviewAnswer.yes),
+                  onOther: () => _pickAnswer(review, questions[i]),
+                ),
+              ],
+            ],
           ),
+        ),
       ],
-    ),
-  );
+    );
+  }
 
-  /// The lines that are not on the list, folded: nothing happens to them unless the
-  /// user opens the row and ticks one (it then becomes a new product and is marked).
-  Widget _othersCard(List<ReviewRow> others) => Panel(
-    key: const Key('othersCard'),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
+  Widget _questionsBar(ReceiptReview review) {
+    final l10n = context.l10n;
+    return _BottomBar(
+      child: Row(
+        children: [
+          Expanded(
+            child: PlainButton(
+              key: const Key('allYes'),
+              label: l10n.receiptAllYes,
+              onPressed: review.openQuestions < 2 ? null : _vm.answerAllYes,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: PlainButton(
+              key: const Key('next'),
+              raised: true,
+              label: l10n.receiptNext,
+              onPressed: () => setState(() => _onQuestions = false),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---- page 2: found on the receipt -----------------------------------------------
+
+  Widget _summaryPage(ReceiptReview review) {
+    final t = context.tokens;
+    final l10n = context.l10n;
+    return ListView(
+      key: const Key('summaryPage'),
+      padding: EdgeInsets.fromLTRB(t.gutter, 8, t.gutter, 16),
       children: [
-        InkWell(
-          key: const Key('moreLines'),
-          onTap: () => setState(() => _showOthers = !_showOthers),
-          child: SizedBox(
-            height: 56,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      context.l10n.receiptMoreLines(others.length),
-                      style: Theme.of(context).textTheme.bodyLarge!
-                          .copyWith(color: context.tokens.muted),
-                    ),
-                  ),
-                  Icon(
-                    _showOthers ? Icons.expand_less : Icons.expand_more,
-                    color: context.tokens.muted,
-                  ),
-                ],
+        Panel(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CardTitle(l10n.receiptFoundTitle),
+              const _CardGroove(),
+              ..._group(review, ReviewGroup.fromList, l10n.receiptFromList),
+              const _CardGroove(),
+              ..._group(
+                review,
+                ReviewGroup.notFromList,
+                l10n.receiptNotFromList,
               ),
-            ),
+            ],
           ),
         ),
-        if (_showOthers)
-          for (var i = 0; i < others.length; i++)
-            _RowTile(
-              key: ValueKey('row-${others[i].id}'),
-              row: others[i],
-              showDivider: i < others.length - 1,
-              onToggle: () => _vm.toggle(others[i].id),
-              onName: () => _rename(others[i]),
-            ),
       ],
+    );
+  }
+
+  List<Widget> _group(ReceiptReview review, ReviewGroup group, String name) {
+    final rows = review.groupRows(group);
+    final open = _open[group]!;
+    final ticked = review.groupTicked(group);
+    final total = review.groupTotal(group);
+    final changeable = rows.any((r) => !r.locked);
+    return [
+      _GroupRow(
+        key: ValueKey('group-${group.name}'),
+        group: group,
+        name: name,
+        open: open,
+        count: ticked == total
+            ? '$total'
+            : context.l10n.receiptOfCount(ticked, total),
+        tick: review.groupTick(group),
+        onOpen: () => setState(() => _open[group] = !open),
+        onTick: changeable && !_marking ? () => _vm.toggleGroup(group) : null,
+      ),
+      if (open)
+        for (final row in rows)
+          _ItemRow(
+            key: ValueKey('row-${row.id}'),
+            row: row,
+            onTap: row.locked ? null : () => _toggleRow(review, row),
+            onLongPress: row.isNew && !row.locked && !_marking
+                ? () => _rename(row)
+                : null,
+          ),
+    ];
+  }
+
+  Widget _summaryBar(ReceiptReview review) {
+    final l10n = context.l10n;
+    final n = review.checkedCount;
+    return _BottomBar(
+      child: SizedBox(
+        width: double.infinity,
+        child: AccentButton(
+          buttonKey: const Key('markReceipt'),
+          label: n == 0 ? l10n.nothingToMark : l10n.markAsBought(n),
+          dot: n > 0 && !_marking,
+          onPressed: n == 0 || _marking ? null : _mark,
+        ),
+      ),
+    );
+  }
+}
+
+/// The hairline under a card title and between its blocks.
+class _CardGroove extends StatelessWidget {
+  const _CardGroove();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.symmetric(horizontal: 16),
+    child: Groove(tight: true),
+  );
+}
+
+/// The buttons at the foot of a page: fixed, above the system bar.
+class _BottomBar extends StatelessWidget {
+  const _BottomBar({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: Padding(
+      padding: EdgeInsets.fromLTRB(
+        context.tokens.gutter,
+        8,
+        context.tokens.gutter,
+        16,
+      ),
+      child: child,
     ),
   );
 }
 
-/// One match: check, the product, the printed text under it, and for a candidate the
-/// reader's reading of that text.
-class _RowTile extends StatelessWidget {
-  const _RowTile({
+/// A card title that carries the screen's one accent dot.
+class _DotTitle extends StatelessWidget {
+  const _DotTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return SizedBox(
+      height: 56,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const AccentDot(size: 9),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                t.capsTitles ? text.toUpperCase() : text,
+                key: const Key('questionsTitle'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleMedium!
+                    .copyWith(color: t.muted, letterSpacing: t.captionSpacing),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One question: the printed line, "Is this your Milk?", and the two answers.
+class _QuestionTile extends StatelessWidget {
+  const _QuestionTile({
     super.key,
-    required this.row,
-    required this.showDivider,
-    required this.onToggle,
-    required this.onName,
+    required this.question,
+    required this.onYes,
+    required this.onOther,
   });
 
-  final ReviewRow row;
-  final bool showDivider;
-  final VoidCallback onToggle;
-  final VoidCallback onName;
+  final ReviewQuestion question;
+  final VoidCallback onYes;
+  final VoidCallback onOther;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final l10n = context.l10n;
+    final theme = Theme.of(context).textTheme;
+    final answer = question.answer;
+    final id = question.id;
+    final otherLabel = switch (answer.kind) {
+      AnswerKind.other => l10n.receiptOtherAnswer(answer.product!.name),
+      AnswerKind.notOnList => l10n.receiptNotOnList,
+      _ => l10n.receiptNoOther,
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            question.raws.join(' · '),
+            key: ValueKey('printed-$id'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.bodySmall!.copyWith(color: t.muted),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            l10n.receiptIsThisYour(question.candidate.name),
+            key: ValueKey('ask-$id'),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.bodyLarge,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: PlainButton(
+                  key: ValueKey('other-$id'),
+                  compact: true,
+                  raised:
+                      answer.kind == AnswerKind.other ||
+                      answer.kind == AnswerKind.notOnList,
+                  label: otherLabel,
+                  onPressed: onOther,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: PlainButton(
+                  key: ValueKey('yes-$id'),
+                  compact: true,
+                  raised: answer.kind == AnswerKind.yes,
+                  label: l10n.receiptYes,
+                  onPressed: onYes,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The header of a group: chevron, name, how many are ticked, the group's checkbox.
+class _GroupRow extends StatelessWidget {
+  const _GroupRow({
+    super.key,
+    required this.group,
+    required this.name,
+    required this.open,
+    required this.count,
+    required this.tick,
+    required this.onOpen,
+    required this.onTick,
+  });
+
+  final ReviewGroup group;
+  final String name;
+  final bool open;
+  final String count;
+  final GroupTick tick;
+  final VoidCallback onOpen;
+  final VoidCallback? onTick;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final theme = Theme.of(context).textTheme;
-    final locked = row.locked;
-    final muted = theme.bodySmall!.copyWith(color: t.muted);
-    return Opacity(
-      opacity: locked ? 0.5 : 1,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 64),
-        decoration: BoxDecoration(
-          border: showDivider
-              ? Border(bottom: BorderSide(color: t.line))
-              : null,
-        ),
-        child: Row(
-          children: [
-            IconButton(
-              key: ValueKey('check-${row.id}'),
-              onPressed: locked ? null : onToggle,
-              icon: Icon(
-                row.checked ? Icons.check_box : Icons.check_box_outline_blank,
-                color: row.checked ? t.text : t.muted,
+    return Row(
+      children: [
+        Expanded(
+          child: InkWell(
+            key: ValueKey('groupOpen-${group.name}'),
+            onTap: onOpen,
+            child: SizedBox(
+              height: 56,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 12),
+                child: Row(
+                  children: [
+                    Icon(
+                      open ? Icons.expand_more : Icons.chevron_right,
+                      color: t.muted,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.titleMedium,
+                      ),
+                    ),
+                    Text(
+                      count,
+                      key: ValueKey('count-${group.name}'),
+                      style: theme.bodyMedium!.copyWith(color: t.muted),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                ),
               ),
             ),
-            Expanded(
-              child: InkWell(
-                key: ValueKey('name-${row.id}'),
-                onTap: locked ? null : onName,
+          ),
+        ),
+        _TickBox(
+          key: ValueKey('groupTick-${group.name}'),
+          tick: tick,
+          onTap: onTick,
+        ),
+      ],
+    );
+  }
+}
+
+/// One line of the receipt: its name, the printed text, the amount, the checkbox. The
+/// whole row toggles; a long press on a new line renames it.
+class _ItemRow extends StatelessWidget {
+  const _ItemRow({
+    super.key,
+    required this.row,
+    required this.onTap,
+    required this.onLongPress,
+  });
+
+  final ReviewRow row;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final theme = Theme.of(context).textTheme;
+    final amount = amountText(context, row.amount);
+    return Opacity(
+      opacity: row.locked ? 0.5 : 1,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 64),
+          padding: const EdgeInsets.only(left: 20),
+          child: Row(
+            children: [
+              Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        // A guess is a question until the user ticks it.
-                        row.doubtful && !row.checked
-                            ? '${row.name}?'
-                            : row.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.bodyLarge,
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              row.name,
+                              key: ValueKey('name-${row.id}'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.bodyLarge,
+                            ),
+                          ),
+                          if (row.isNew && row.checked) ...[
+                            const SizedBox(width: 8),
+                            Text(
+                              context.l10n.receiptNewTag,
+                              key: ValueKey('new-${row.id}'),
+                              style: theme.bodySmall!.copyWith(color: t.muted),
+                            ),
+                          ],
+                        ],
                       ),
                       Text(
                         row.raws.join(' · '),
                         key: ValueKey('printed-${row.id}'),
-                        maxLines: 2,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: muted,
+                        style: theme.bodySmall!.copyWith(color: t.muted),
                       ),
-                      if (row.doubtful && row.meaning != null)
-                        Text(
-                          row.meaning!,
-                          key: ValueKey('meaning-${row.id}'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: muted,
-                        ),
                     ],
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
-          ],
+              if (amount.isNotEmpty) ...[
+                const SizedBox(width: 12),
+                Text(
+                  amount,
+                  key: ValueKey('amount-${row.id}'),
+                  style: theme.bodyMedium!.copyWith(color: t.muted),
+                ),
+              ],
+              _TickBox(
+                key: ValueKey('check-${row.id}'),
+                tick: row.checked ? GroupTick.all : GroupTick.none,
+                onTap: null,
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// A planned product the receipt does not show.
-class _MissingTile extends StatelessWidget {
-  const _MissingTile({
-    super.key,
-    required this.product,
-    required this.showDivider,
-    required this.onTap,
-  });
+/// A round checkbox: empty, a minus (some) or a check (all). With [onTap] it takes the
+/// tap itself (a group's box); without, the row around it does.
+class _TickBox extends StatelessWidget {
+  const _TickBox({super.key, required this.tick, required this.onTap});
 
-  final Product product;
-  final bool showDivider;
+  final GroupTick tick;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 56),
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        decoration: BoxDecoration(
-          border: showDivider
-              ? Border(bottom: BorderSide(color: t.line))
-              : null,
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                product.name,
-                style: Theme.of(context).textTheme.bodyLarge,
+    final on = tick != GroupTick.none;
+    final box = Container(
+      width: 24,
+      height: 24,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: on ? t.tint : null,
+        border: Border.all(color: on ? t.text : t.muted, width: 1.5),
+      ),
+      child: on
+          ? Icon(
+              tick == GroupTick.all ? Icons.check : Icons.remove,
+              size: 16,
+              color: t.text,
+            )
+          : null,
+    );
+    return Semantics(
+      checked: tick == GroupTick.all,
+      mixed: tick == GroupTick.some,
+      child: SizedBox(
+        width: 56,
+        height: 56,
+        child: onTap == null
+            ? Center(child: box)
+            : InkResponse(
+                onTap: onTap,
+                radius: 28,
+                child: Center(child: box),
               ),
-            ),
-            if (onTap != null) Icon(Icons.chevron_right, color: t.muted),
-          ],
-        ),
       ),
     );
   }
 }
 
-/// The list to point a match at; the last row sends the line back to "other lines".
+/// The list to point a question at: search, the products offered (planned first), and
+/// last "None of these".
 class _ProductPicker extends StatefulWidget {
   const _ProductPicker({
     required this.products,
@@ -426,6 +695,8 @@ class _ProductPicker extends StatefulWidget {
 
   final List<Product> products;
   final Product? current;
+
+  /// The chosen product, or null for "None of these".
   final ValueChanged<Product?> onPick;
 
   @override
@@ -435,6 +706,11 @@ class _ProductPicker extends StatefulWidget {
 class _ProductPickerState extends State<_ProductPicker> {
   String _query = '';
 
+  void _pick(Product? product) {
+    Navigator.of(context).pop();
+    widget.onPick(product);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
@@ -443,43 +719,47 @@ class _ProductPickerState extends State<_ProductPicker> {
       for (final p in widget.products)
         if (q.isEmpty || p.name.toLowerCase().contains(q)) p,
     ];
-    final height = MediaQuery.sizeOf(context).height * 0.45;
-    return SheetCard(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: SoftField(
-            child: TextField(
-              key: const Key('pickerSearch'),
-              autofocus: true,
-              decoration: InputDecoration(hintText: context.l10n.search),
-              onChanged: (v) => setState(() => _query = v),
+    final media = MediaQuery.of(context);
+    final height = (media.size.height - media.viewInsets.bottom) * 0.4;
+    return Padding(
+      padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+      child: SheetCard(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: SoftField(
+              child: TextField(
+                key: const Key('pickerSearch'),
+                autofocus: true,
+                decoration: InputDecoration(hintText: context.l10n.search),
+                onChanged: (v) => setState(() => _query = v),
+              ),
             ),
           ),
-        ),
-        ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: height),
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              for (final p in shown)
-                ListTile(
-                  key: ValueKey('pick-${p.id}'),
-                  title: Text(p.name),
-                  trailing: p.id == widget.current?.id
-                      ? Icon(Icons.check, color: t.text)
-                      : null,
-                  onTap: () => widget.onPick(p),
-                ),
-            ],
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: height),
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final p in shown)
+                  ListTile(
+                    key: ValueKey('pick-${p.id}'),
+                    title: Text(p.name),
+                    trailing: p.id == widget.current?.id
+                        ? Icon(Icons.check, color: t.text)
+                        : null,
+                    onTap: () => _pick(p),
+                  ),
+              ],
+            ),
           ),
-        ),
-        ListTile(
-          key: const Key('pickNone'),
-          title: Text(context.l10n.receiptNoneOfThese),
-          onTap: () => widget.onPick(null),
-        ),
-      ],
+          ListTile(
+            key: const Key('pickNone'),
+            title: Text(context.l10n.receiptNoneOfThese),
+            onTap: () => _pick(null),
+          ),
+        ],
+      ),
     );
   }
 }

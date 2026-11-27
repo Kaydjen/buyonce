@@ -171,8 +171,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String markedCount(int count) {
-    return 'Marked: $count';
+  String markedCount(int n) {
+    return 'Marked: $n';
   }
 
   @override
@@ -495,14 +495,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scanReceiptTooltip => 'Scan receipt';
 
   @override
-  String receiptPhotosTitle(int count) {
-    return 'Photos: $count';
-  }
-
-  @override
-  String get addPhoto => 'Add photo';
-
-  @override
   String get readReceipt => 'Read';
 
   @override
@@ -568,34 +560,80 @@ class AppLocalizationsEn extends AppLocalizations {
   String get receiptTitle => 'Receipt';
 
   @override
-  String receiptBoughtOf(int bought, int total) {
-    return 'Bought $bought of $total';
-  }
-
-  @override
-  String get receiptCheckTitle => 'Check the name';
-
-  @override
-  String get receiptInTitle => 'On the receipt';
-
-  @override
-  String get receiptMissingTitle => 'Not on the receipt';
-
-  @override
-  String receiptMoreLines(int count) {
-    return '$count more receipt lines';
-  }
-
-  @override
   String get receiptNoneOfThese => 'None of these';
 
   @override
   String get receiptViewTooltip => 'Receipt photo';
 
   @override
-  String markCount(int count) {
-    return 'Check off $count';
+  String receiptCheckItems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Check $count items',
+      one: 'Check $count item',
+    );
+    return '$_temp0';
   }
+
+  @override
+  String receiptIsThisYour(String name) {
+    return 'Is this your $name?';
+  }
+
+  @override
+  String get receiptNoOther => 'No, other';
+
+  @override
+  String get receiptYes => 'Yes';
+
+  @override
+  String receiptOtherAnswer(String name) {
+    return 'Other: $name';
+  }
+
+  @override
+  String get receiptNotOnList => 'Not on the list';
+
+  @override
+  String get receiptAllYes => 'All yes';
+
+  @override
+  String get receiptNext => 'Next';
+
+  @override
+  String get receiptLeaveTitle => 'Leave without marking?';
+
+  @override
+  String get receiptLeave => 'Leave';
+
+  @override
+  String get receiptFoundTitle => 'Found on the receipt';
+
+  @override
+  String get receiptFromList => 'From the list';
+
+  @override
+  String get receiptNotFromList => 'Not from the list';
+
+  @override
+  String receiptOfCount(int ticked, int total) {
+    return '$ticked of $total';
+  }
+
+  @override
+  String get receiptNewTag => 'new';
+
+  @override
+  String markAsBought(int count) {
+    return 'Mark as bought: $count';
+  }
+
+  @override
+  String get nothingToMark => 'Nothing to mark';
+
+  @override
+  String get couldntMark => 'Couldn\'t mark';
 
   @override
   String get models => 'Models';

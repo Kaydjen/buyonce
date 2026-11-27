@@ -258,13 +258,14 @@ class ListViewModel extends AsyncNotifier<ListState> {
     Future<Result<Object?>> Function(ListRepository repo) action, {
     String? Function()? flashId,
     String? pendingFlashId,
+    bool reportFailure = true,
   }) async {
     final repo = ref.read(listRepositoryProvider);
     // The write is applied locally when the call returns and shows through the live
     // lists; nothing here waits for the server. A refusal comes later, see `build`.
     final result = await action(repo);
     if (result case Failure()) {
-      ref.read(writeFailuresProvider.notifier).report();
+      if (reportFailure) ref.read(writeFailuresProvider.notifier).report();
       return;
     }
     if (!ref.mounted || !state.hasValue) return;
@@ -392,10 +393,11 @@ class ListViewModel extends AsyncNotifier<ListState> {
 
   /// "Mark N" of a scanned receipt: the checked rows become my marks (new products are
   /// created) and the receipt joins my open trip. A mark restarts the auto-send timer
-  /// like any other. Returns how many products were marked.
-  Future<int> applyReceipt(ReceiptReview review) async {
+  /// like any other. Returns how many products were marked, or null when the write
+  /// failed (nothing was marked; the caller may try again).
+  Future<int?> applyReceipt(ReceiptReview review) async {
     final userId = ref.read(currentUserIdProvider);
-    var marked = 0;
+    int? marked;
     await _apply((repo) async {
       final result = await repo.applyReceipt(
         review.chosen,
@@ -404,8 +406,10 @@ class ListViewModel extends AsyncNotifier<ListState> {
       );
       if (result case Ok(:final value)) marked = value;
       return result;
-    });
-    if (marked > 0) {
+      // The review shows its own "Couldn't mark" dialog.
+    }, reportFailure: false);
+    final n = marked;
+    if (n != null && n > 0) {
       _restartIdleTimer(userId, hasMarks: true);
       await _learnReceiptPairs(review);
     }
