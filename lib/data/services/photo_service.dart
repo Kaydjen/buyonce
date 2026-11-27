@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:image_picker_android/image_picker_android.dart';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 
 import '../../core/utils/result.dart';
 
@@ -29,7 +31,12 @@ abstract interface class PhotoService {
 
 class ImagePickerPhotoService implements PhotoService {
   ImagePickerPhotoService([ImagePicker? picker])
-    : _picker = picker ?? ImagePicker();
+    : _picker = picker ?? ImagePicker() {
+    // The system photo picker keeps to the limit; the gallery app of some phones lets
+    // the user choose more.
+    final platform = ImagePickerPlatform.instance;
+    if (platform is ImagePickerAndroid) platform.useAndroidPhotoPicker = true;
+  }
   final ImagePicker _picker;
 
   @override
