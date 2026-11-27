@@ -130,7 +130,9 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
         context,
         builder: (_) => _ProductPicker(
           products: review.pickableFor(q.id),
+          all: review.products,
           current: q.answer.kind == AnswerKind.other ? q.answer.product : null,
+          onAdd: (name) => _vm.answerName(q.id, name),
           onPick: (p) => _vm.answer(
             q.id,
             p == null
@@ -142,14 +144,13 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
         ),
       );
 
-  /// A tap on a row of page 2. Ticking a line that was asked about says yes to it.
+  /// A tap on a row of page 2. Ticking an open question says yes to it; a line answered
+  /// "None of these" is a new line and only ticks.
   void _toggleRow(ReceiptReview review, ReviewRow row) {
     if (_marking) return;
     final asked = review.questionIds.contains(row.id);
     final kind = review.answerOf(row.id).kind;
-    if (asked &&
-        !row.checked &&
-        (kind == AnswerKind.none || kind == AnswerKind.notOnList)) {
+    if (asked && !row.checked && kind == AnswerKind.none) {
       _vm.answer(row.id, ReviewAnswer.yes);
     } else {
       _vm.toggle(row.id);
@@ -423,6 +424,7 @@ class _QuestionTile extends StatelessWidget {
     final id = question.id;
     final otherLabel = switch (answer.kind) {
       AnswerKind.other => l10n.receiptOtherAnswer(answer.product!.name),
+      AnswerKind.newName => l10n.receiptOtherAnswer(answer.name!),
       AnswerKind.notOnList => l10n.receiptNotOnList,
       _ => l10n.receiptNoOther,
     };
@@ -684,20 +686,29 @@ class _TickBox extends StatelessWidget {
   }
 }
 
-/// The list to point a question at: search, the products offered (planned first), and
-/// last "None of these".
+/// The list to point a question at: search (it is also the name of a new product, as in
+/// Plan: "Add «text»" comes first when no product has that name), the products offered
+/// (planned first), and last "None of these".
 class _ProductPicker extends StatefulWidget {
   const _ProductPicker({
     required this.products,
+    required this.all,
     required this.current,
     required this.onPick,
+    required this.onAdd,
   });
 
   final List<Product> products;
+
+  /// Every product of the list: a typed name equal to one of them is not offered as new.
+  final List<Product> all;
   final Product? current;
 
   /// The chosen product, or null for "None of these".
   final ValueChanged<Product?> onPick;
+
+  /// A new product named by the user.
+  final ValueChanged<String> onAdd;
 
   @override
   State<_ProductPicker> createState() => _ProductPickerState();
@@ -711,14 +722,23 @@ class _ProductPickerState extends State<_ProductPicker> {
     widget.onPick(product);
   }
 
+  void _add(String name) {
+    Navigator.of(context).pop();
+    widget.onAdd(name);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final q = _query.trim().toLowerCase();
+    final typed = ProductNames.normalize(_query);
+    final q = typed.toLowerCase();
     final shown = [
       for (final p in widget.products)
         if (q.isEmpty || p.name.toLowerCase().contains(q)) p,
     ];
+    final canAdd =
+        typed.isNotEmpty &&
+        !widget.all.any((p) => ProductNames.same(p.name, typed));
     final media = MediaQuery.of(context);
     final height = (media.size.height - media.viewInsets.bottom) * 0.4;
     return Padding(
@@ -732,7 +752,18 @@ class _ProductPickerState extends State<_ProductPicker> {
                 key: const Key('pickerSearch'),
                 autofocus: true,
                 decoration: InputDecoration(hintText: context.l10n.search),
+                maxLength: maxProductNameLength,
+                buildCounter: (
+                  _, {
+                  required currentLength,
+                  required isFocused,
+                  maxLength,
+                }) => null,
+                textInputAction: TextInputAction.done,
                 onChanged: (v) => setState(() => _query = v),
+                onSubmitted: (_) {
+                  if (canAdd) _add(typed);
+                },
               ),
             ),
           ),
@@ -741,6 +772,13 @@ class _ProductPickerState extends State<_ProductPicker> {
             child: ListView(
               shrinkWrap: true,
               children: [
+                if (canAdd)
+                  ListTile(
+                    key: const Key('pickAdd'),
+                    leading: Icon(Icons.add, color: t.text),
+                    title: Text(context.l10n.addQuery(typed)),
+                    onTap: () => _add(typed),
+                  ),
                 for (final p in shown)
                   ListTile(
                     key: ValueKey('pick-${p.id}'),

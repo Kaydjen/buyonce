@@ -296,6 +296,27 @@ void main() {
       expect(ticked(tester, 'r1'), isFalse);
     });
 
+    testWidgets('the picker adds a typed name as a new product', (
+      tester,
+    ) async {
+      final rig = await openReview(tester);
+      await tapKey(tester, 'other-r1');
+      expect(find.byKey(const Key('pickAdd')), findsNothing);
+      // A name of the list is no new product.
+      await tester.enterText(find.byKey(const Key('pickerSearch')), 'eggs');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('pickAdd')), findsNothing);
+      await tester.enterText(find.byKey(const Key('pickerSearch')), 'Halva');
+      await tester.pumpAndSettle();
+      expect(find.text('Add "Halva"'), findsOneWidget);
+      await tapKey(tester, const Key('pickAdd'));
+      expect(reviewOf(rig).answerOf('r1'), const ReviewAnswer.newName('Halva'));
+      expect(labelOf(tester, 'other-r1'), 'Other: Halva');
+      await next(tester);
+      expect(reviewOf(rig).row('r1')!.isNew, isTrue);
+      expect(reviewOf(rig).row('r1')!.checked, isTrue);
+    });
+
     testWidgets('All yes: off with fewer than two open, keeps other answers', (
       tester,
     ) async {
@@ -486,8 +507,8 @@ void main() {
       expect(find.text('new'), findsNothing);
     });
 
-    testWidgets('ticking a question line says yes; a line already answered '
-        '"not on the list" can be ticked back', (tester) async {
+    testWidgets('ticking a question line says yes; a line answered "not on the '
+        'list" becomes a new line', (tester) async {
       final rig = await openReview(tester);
       await next(tester);
       await tester.tap(find.byKey(const ValueKey('name-r0')));
@@ -503,9 +524,15 @@ void main() {
       await tapKey(tester, 'other-r1');
       await tapKey(tester, 'pickNone');
       await next(tester);
+      // "None of these" made it a new line: not under the rejected name, and a tick
+      // adds it as new instead of saying yes.
+      final r1 = reviewOf(rig).row('r1')!;
+      expect(r1.isNew, isTrue);
+      expect(reviewOf(rig).found.any((r) => r.id == 'r1'), isFalse);
+      await tapKey(tester, const ValueKey('groupOpen-notFromList'));
       await tester.tap(find.byKey(const ValueKey('name-r1')));
       await tester.pumpAndSettle();
-      expect(reviewOf(rig).answerOf('r1'), ReviewAnswer.yes);
+      expect(reviewOf(rig).answerOf('r1'), ReviewAnswer.notOnList);
       expect(ticked(tester, 'r1'), isTrue);
     });
 

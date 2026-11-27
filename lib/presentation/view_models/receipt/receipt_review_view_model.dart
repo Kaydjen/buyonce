@@ -39,6 +39,10 @@ class ReceiptReviewViewModel extends Notifier<ReceiptReview?> {
   void answer(String id, ReviewAnswer answer) =>
       _change((r) => r.answer(id, answer));
 
+  /// "No, other" with a name typed in the picker (a new product unless it is one).
+  void answerName(String id, String name) =>
+      _change((r) => r.answerName(id, name));
+
   /// "All yes" on screen 1.
   void answerAllYes() => _change((r) => r.answerAllYes());
 

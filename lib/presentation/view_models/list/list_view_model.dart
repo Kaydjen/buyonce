@@ -423,7 +423,17 @@ class ListViewModel extends AsyncNotifier<ListState> {
     final listId = ref.read(activeGroupIdProvider);
     if (listId == null) return;
     final learning = review.learning;
-    await aliases.learn(listId, learning.learn);
+    // Products named on the questions screen exist only now: their ids by name.
+    final products = state.value?.products ?? const <Product>[];
+    final created = {
+      for (final e in learning.learnNames.entries)
+        if (products
+                .where((p) => ProductNames.same(p.name, e.value))
+                .firstOrNull
+            case final p?)
+          e.key: p.id,
+    };
+    await aliases.learn(listId, {...learning.learn, ...created});
     await aliases.forget(listId, learning.forget);
   }
 

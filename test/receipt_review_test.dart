@@ -413,6 +413,35 @@ void main() {
       expect(r.row('r0')!.checked, isTrue);
     });
 
+    test('not-on-list makes a new line without the rejected name', () {
+      final r = two().answer('r0', ReviewAnswer.notOnList);
+      final row = r.row('r0')!;
+      expect(row.isNew, isTrue);
+      expect(row.name, isNot(r.questions.first.candidate.name));
+      expect(r.found.any((x) => x.id == 'r0'), isFalse);
+      expect(r.fresh.any((x) => x.id == 'r0'), isTrue);
+      expect(r.questions.length, 2); // still a question on screen 1
+      // Ticked on screen 2 it is written as a new product under that name.
+      final ticked = r.toggle('r0');
+      expect(ticked.chosen.where((x) => x.id == 'r0').single.isNew, isTrue);
+    });
+
+    test('a typed name: a new product, ticked; a known name is "other"', () {
+      var r = two().answerName('r0', 'Kefir');
+      expect(r.answerOf('r0').kind, AnswerKind.newName);
+      expect(r.row('r0')!.isNew, isTrue);
+      expect(r.row('r0')!.name, 'Kefir');
+      expect(r.row('r0')!.checked, isTrue);
+      r = r.answerName('r0', _eggs.name);
+      expect(r.answerOf('r0'), ReviewAnswer.other(_eggs));
+      r = r.answerName('r0', '   ');
+      expect(r.answerOf('r0'), ReviewAnswer.other(_eggs));
+      // A rename on screen 2 changes the typed name and keeps the tick.
+      r = r.answerName('r0', 'Kefir').rename('r0', 'Kefir 2%');
+      expect(r.row('r0')!.name, 'Kefir 2%');
+      expect(r.row('r0')!.checked, isTrue);
+    });
+
     test('answering a row that is not a question changes nothing', () {
       final r = two();
       expect(r.answer('r2', ReviewAnswer.yes), same(r));
@@ -609,6 +638,18 @@ void main() {
             .toggleGroup(ReviewGroup.fromList);
         expect(r.learning.learn, isEmpty);
         expect(r.learning.forget, isEmpty);
+      },
+    );
+
+    test(
+      'a typed name teaches the line -> that new product, only when ticked',
+      () {
+        var r = base().answerName('r1', ' Rye  bread ');
+        expect(r.answerOf('r1'), const ReviewAnswer.newName('Rye bread'));
+        expect(r.learning.learnNames, {printedKey('CHLEB Y'): 'Rye bread'});
+        expect(r.learning.learn, isEmpty);
+        r = r.toggle('r1');
+        expect(r.learning.learnNames, isEmpty);
       },
     );
 

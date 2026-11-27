@@ -111,13 +111,18 @@ class ReviewRow {
 }
 
 /// What the user said to one question of screen 1.
-enum AnswerKind { none, yes, other, notOnList }
+enum AnswerKind { none, yes, other, newName, notOnList }
 
 /// The answer to a question: none yet, "yes, it is [ReviewQuestion.candidate]", "other"
-/// (it is [product]) or "not on the list".
+/// (it is [product]), a new product the user named ([name]) or "not on the list".
 class ReviewAnswer {
-  const ReviewAnswer._(this.kind, this.product);
-  const ReviewAnswer.other(Product this.product) : kind = AnswerKind.other;
+  const ReviewAnswer._(this.kind, this.product) : name = null;
+  const ReviewAnswer.other(Product this.product)
+    : kind = AnswerKind.other,
+      name = null;
+  const ReviewAnswer.newName(String this.name)
+    : kind = AnswerKind.newName,
+      product = null;
 
   static const none = ReviewAnswer._(AnswerKind.none, null);
   static const yes = ReviewAnswer._(AnswerKind.yes, null);
@@ -128,16 +133,20 @@ class ReviewAnswer {
   /// Only for [AnswerKind.other].
   final Product? product;
 
+  /// Only for [AnswerKind.newName].
+  final String? name;
+
   bool get isOpen => kind == AnswerKind.none;
 
   @override
   bool operator ==(Object other) =>
       other is ReviewAnswer &&
       other.kind == kind &&
-      other.product?.id == product?.id;
+      other.product?.id == product?.id &&
+      other.name == name;
 
   @override
-  int get hashCode => Object.hash(kind, product?.id);
+  int get hashCode => Object.hash(kind, product?.id, name);
 }
 
 /// One doubtful line of screen 1: "Is this your [candidate]?". The list of questions is
@@ -177,11 +186,17 @@ enum ReviewGroup {
 /// The state of a group's checkbox over its toggleable rows.
 enum GroupTick { none, some, all }
 
-/// What an explicit answer teaches: printed key -> product id to remember, and printed
-/// keys to forget.
+/// What an explicit answer teaches: printed key -> product id to remember, printed key
+/// -> name of a product created by this receipt (its id is known only after the write),
+/// and printed keys to forget.
 class ReceiptLearning {
-  const ReceiptLearning({this.learn = const {}, this.forget = const []});
+  const ReceiptLearning({
+    this.learn = const {},
+    this.learnNames = const {},
+    this.forget = const [],
+  });
   final Map<String, String> learn;
+  final Map<String, String> learnNames;
   final List<String> forget;
 }
 
@@ -355,15 +370,35 @@ class ReceiptReview {
       if (answerOf(id).isOpen) id,
   ].length;
 
-  /// Sets the answer of a question (replacing an earlier one). "yes" and "other" tick
-  /// the row, "not on the list" and "none" untick it. Not a question: nothing changes.
+  /// Sets the answer of a question (replacing an earlier one). "yes", "other" and a new
+  /// name tick the row, "not on the list" and "none" untick it. Not a question: nothing
+  /// changes.
   ReceiptReview answer(String id, ReviewAnswer answer) {
     if (!questionIds.contains(id)) return this;
     final tick =
-        answer.kind == AnswerKind.yes || answer.kind == AnswerKind.other;
+        answer.kind == AnswerKind.yes ||
+        answer.kind == AnswerKind.other ||
+        answer.kind == AnswerKind.newName;
     return _copy(
       [for (final r in _base) r.id == id ? r.copyWith(checked: tick) : r],
       answers: {...answers, id: answer},
+    );
+  }
+
+  /// "No, other" with a typed name: a catalog product of that name is the answer
+  /// "other" (or "yes" for the candidate itself), any other name is a new product that
+  /// "Mark" creates. Empty text changes nothing.
+  ReceiptReview answerName(String id, String raw) {
+    final name = ProductNames.normalize(raw);
+    if (name.isEmpty) return this;
+    final product = _productNamed(name);
+    if (product == null) return answer(id, ReviewAnswer.newName(name));
+    final candidate = _baseRow(id)?.product;
+    return answer(
+      id,
+      product.id == candidate?.id
+          ? ReviewAnswer.yes
+          : ReviewAnswer.other(product),
     );
   }
 
@@ -402,10 +437,13 @@ class ReceiptReview {
   }
 
   /// What the answers teach, to be remembered after a successful write: "yes" and
-  /// "other" teach the printed lines -> that product, "not on the list" forgets them.
-  /// An open question, an untouched row and a group untick teach and forget nothing.
+  /// "other" teach the printed lines -> that product, a new name teaches them -> the
+  /// product created under it (only when its row is ticked, so it is created), "not on
+  /// the list" forgets them. An open question, an untouched row and a group untick teach
+  /// and forget nothing.
   ReceiptLearning get learning {
     final learn = <String, String>{};
+    final learnNames = <String, String>{};
     final forget = <String>[];
     for (final id in questionIds) {
       final answer = answerOf(id);
@@ -417,6 +455,11 @@ class ReceiptReview {
       ];
       if (answer.kind == AnswerKind.notOnList) {
         forget.addAll(keys);
+      } else if (answer.kind == AnswerKind.newName) {
+        if (!current.checked) continue;
+        for (final key in keys) {
+          learnNames[key] = current.name;
+        }
       } else if (current.product != null) {
         for (final key in keys) {
           learn[key] = current.product!.id;
@@ -425,9 +468,10 @@ class ReceiptReview {
     }
     return ReceiptLearning(
       learn: learn,
+      learnNames: learnNames,
       forget: [
         for (final k in forget)
-          if (!learn.containsKey(k)) k,
+          if (!learn.containsKey(k) && !learnNames.containsKey(k)) k,
       ],
     );
   }
@@ -517,6 +561,14 @@ class ReceiptReview {
   ReceiptReview rename(String id, String raw) {
     final current = row(id);
     if (current == null || !current.isNew) return this;
+    // A question that became a new line keeps its name in the answer.
+    if (questionIds.contains(id)) {
+      final named = answerName(id, raw);
+      // Renaming does not tick the row; only the name changes.
+      return named.answerOf(id).kind == AnswerKind.newName
+          ? named._replace(id, (r) => r.copyWith(checked: current.checked))
+          : named;
+    }
     final name = ProductNames.normalize(raw);
     if (name.isEmpty) return this;
     final product = _productNamed(name);
@@ -600,11 +652,23 @@ class ReceiptReview {
     return null;
   }
 
-  /// A question row with its answer applied: "other" stands for that product, an open
-  /// question is doubtful, an answered one is not.
+  /// A question row with its answer applied: "other" stands for that product, a new
+  /// name and "not on the list" make it a new line (the rejected guess is never shown
+  /// for it again), an open question is doubtful, an answered one is not.
   ReviewRow _applied(ReviewRow b) {
     if (!questionIds.contains(b.id)) return b;
     final answer = answerOf(b.id);
+    if (answer.kind == AnswerKind.newName ||
+        answer.kind == AnswerKind.notOnList) {
+      final guess = b.product!.name;
+      final name =
+          answer.name ??
+          (ProductNames.same(b.proposed, guess) ? b.raws.first : b.proposed);
+      return _stateFor(
+        b.copyWith(clearProduct: true, name: name, doubtful: false),
+        checked: b.checked,
+      );
+    }
     final product = answer.kind == AnswerKind.other
         ? answer.product!
         : b.product!;
