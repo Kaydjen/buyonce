@@ -531,7 +531,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get couldntOpenPhoto => 'Couldn\'t open the photo';
 
   @override
-  String get readingReceipt => 'Reading the receipt…';
+  String readingReceipt(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Reading the receipts…',
+      one: 'Reading the receipt…',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get stillReading => 'Still reading, please wait';
@@ -612,6 +620,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get receiptAlreadyMarked => 'Already marked as bought';
+
+  @override
+  String get receiptAddsNew => 'New products go to the list';
 
   @override
   String get receiptFromList => 'Known products';

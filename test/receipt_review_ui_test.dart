@@ -162,10 +162,12 @@ bool markOn(WidgetTester tester) =>
 
 String markLabel(WidgetTester tester) => tester
     .widget<Text>(
-      find.descendant(
-        of: find.byKey(const Key('markReceipt')),
-        matching: find.byType(Text),
-      ),
+      find
+          .descendant(
+            of: find.byKey(const Key('markReceipt')),
+            matching: find.byType(Text),
+          )
+          .first,
     )
     .data!;
 
@@ -768,6 +770,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('name-r4')));
       await tester.pumpAndSettle();
       expect(markLabel(tester), 'Mark as bought: 3'); // Milk, Cheese, Komin
+      expect(find.text('New products go to the list'), findsOneWidget);
       await tapKey(tester, 'markReceipt');
       expect(find.byKey(const Key('summaryPage')), findsNothing);
       expect(find.text('Marked: 3'), findsOneWidget);

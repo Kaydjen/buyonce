@@ -1013,8 +1013,8 @@ abstract class AppLocalizations {
   /// No description provided for @readingReceipt.
   ///
   /// In en, this message translates to:
-  /// **'Reading the receipt…'**
-  String get readingReceipt;
+  /// **'{count, plural, =1{Reading the receipt…} other{Reading the receipts…}}'**
+  String readingReceipt(int count);
 
   /// No description provided for @stillReading.
   ///
@@ -1147,6 +1147,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Already marked as bought'**
   String get receiptAlreadyMarked;
+
+  /// No description provided for @receiptAddsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New products go to the list'**
+  String get receiptAddsNew;
 
   /// No description provided for @receiptFromList.
   ///

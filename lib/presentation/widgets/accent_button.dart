@@ -14,7 +14,11 @@ class AccentButton extends StatelessWidget {
     this.buttonKey,
     this.done = false,
     this.dot = true,
+    this.note,
   });
+
+  /// A small second line under the label (what else the press does), or null.
+  final String? note;
 
   final String label;
   final VoidCallback? onPressed;
@@ -66,12 +70,24 @@ class AccentButton extends StatelessWidget {
                     const SizedBox(width: 9, height: 9),
                   const SizedBox(width: 10),
                 ],
-                Text(
-                  label,
-                  style: t.controlStyle(
-                    Theme.of(context).textTheme.titleMedium!
-                        .copyWith(color: t.accentAsText ? t.ink : t.text),
-                  ),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      label,
+                      style: t.controlStyle(
+                        Theme.of(context).textTheme.titleMedium!
+                            .copyWith(color: t.accentAsText ? t.ink : t.text),
+                      ),
+                    ),
+                    if (note case final note?)
+                      Text(
+                        note,
+                        key: const Key('accentNote'),
+                        style: Theme.of(context).textTheme.bodySmall!
+                            .copyWith(color: t.muted),
+                      ),
+                  ],
                 ),
               ],
             ),

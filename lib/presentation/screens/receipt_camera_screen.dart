@@ -345,7 +345,7 @@ class _ReceiptCameraScreenState extends ConsumerState<ReceiptCameraScreen>
                         status: scan.busy
                             ? (scan.slow
                                   ? l10n.stillReading
-                                  : l10n.readingReceipt)
+                                  : l10n.readingReceipt(photos.length))
                             : null,
                         photos: photos,
                         retake: scan.retake,

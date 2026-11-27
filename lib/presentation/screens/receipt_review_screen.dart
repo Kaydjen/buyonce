@@ -363,6 +363,8 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
           buttonKey: const Key('markReceipt'),
           label: n == 0 ? l10n.nothingToMark : l10n.markAsBought(n),
           dot: n > 0 && !_marking,
+          // Ticked new lines also become products of the list.
+          note: review.chosen.any((r) => r.isNew) ? l10n.receiptAddsNew : null,
           // Nothing new ticked: the button closes the review; products I already
           // marked still take the receipt's prices on the way.
           onPressed: _marking

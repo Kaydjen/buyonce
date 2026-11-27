@@ -533,7 +533,15 @@ class AppLocalizationsUk extends AppLocalizations {
   String get couldntOpenPhoto => 'Не вдалося відкрити фото';
 
   @override
-  String get readingReceipt => 'Читаю чек…';
+  String readingReceipt(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Читаю чеки…',
+      one: 'Читаю чек…',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get stillReading => 'Ще читаю, зачекайте';
@@ -616,6 +624,9 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get receiptAlreadyMarked => 'Вже відмічено купленими';
+
+  @override
+  String get receiptAddsNew => 'Нові товари додадуться до списку';
 
   @override
   String get receiptFromList => 'Знайомі товари';
