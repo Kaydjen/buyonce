@@ -177,7 +177,7 @@ void main() {
   });
 
   test(
-    'removing a photo shifts the later ones left and the retake with them',
+    'removing a photo leaves its place empty; the next shot fills it',
     () async {
       final (c, _, _) = await _rig();
       final vm = c.read(receiptScanProvider.notifier);
@@ -186,11 +186,13 @@ void main() {
       }
       vm.startRetake(2);
       vm.removePhoto(0);
-      expect(vm.photos.map((p) => p.single), [2, 3]);
-      expect(c.read(receiptScanProvider).retake, 1);
-      vm.removePhoto(1); // the retaken one: the retake ends with it
+      expect(vm.slots.map((p) => p?.single), [null, 2, 3]);
+      expect(c.read(receiptScanProvider).retake, 2);
+      vm.removePhoto(2); // the retaken one: the retake ends with it
       expect(c.read(receiptScanProvider).retake, isNull);
       expect(vm.photos.map((p) => p.single), [2]);
+      vm.addShot(Uint8List.fromList([9]));
+      expect(vm.slots.map((p) => p?.single), [9, 2, null]);
     },
   );
 

@@ -45,7 +45,7 @@ class ReceiptScanState {
   /// The reading succeeded and [receiptReviewProvider] holds the review.
   final bool reviewReady;
 
-  /// The photo the next shot or gallery pick replaces (an index), or null.
+  /// The place whose photo the next shot or gallery pick replaces, or null.
   final int? retake;
 
   bool get canAddPhoto =>
@@ -60,8 +60,14 @@ class ReceiptScanViewModel extends Notifier<ReceiptScanState> {
   static const photoSide = 2048.0;
   static const photoQuality = 85;
 
-  final List<Uint8List> _photos = [];
+  /// The fixed places of the photos; null = empty.
+  final List<Uint8List?> _slots = List.filled(
+    ReceiptParsingRepository.maxPhotos,
+    null,
+  );
   int? _retake;
+
+  int get _photoCount => _slots.where((p) => p != null).length;
   int _readToken = 0;
   Timer? _slowTimer;
 
@@ -79,7 +85,7 @@ class ReceiptScanViewModel extends Notifier<ReceiptScanState> {
     bool reviewReady = false,
   }) {
     state = ReceiptScanState(
-      photos: _photos.length,
+      photos: _photoCount,
       busy: busy,
       slow: slow,
       problem: problem,
@@ -94,8 +100,9 @@ class ReceiptScanViewModel extends Notifier<ReceiptScanState> {
   void warmUp() =>
       unawaited(ref.read(receiptParsingRepositoryProvider).warmUp());
 
-  /// Keeps a shot of the camera screen; with a retake pending it replaces that photo.
-  /// False when the limit is reached or a photo is being read.
+  /// Keeps a shot of the camera screen: over the retake target when there is one,
+  /// else in the first empty place. False when no place is free or a photo is being
+  /// read.
   bool addShot(Uint8List jpeg) {
     if (!state.canAddPhoto) return false;
     _put([jpeg]);
@@ -103,27 +110,41 @@ class ReceiptScanViewModel extends Notifier<ReceiptScanState> {
     return true;
   }
 
-  /// Puts photos in: over the retake target when there is one, else at the end.
-  void _put(List<Uint8List> picked) {
+  int? get _firstEmpty {
+    final i = _slots.indexOf(null);
+    return i < 0 ? null : i;
+  }
+
+  /// The empty places, [from] first, then the ones after it, then the ones before.
+  List<int> _emptyFrom(int from) => [
+    for (var k = 0; k < _slots.length; k++)
+      if (_slots[(from + k) % _slots.length] == null)
+        (from + k) % _slots.length,
+  ];
+
+  /// Puts photos in: over the retake target when there is one, else into the empty
+  /// places starting at [from] (default: the first empty one).
+  void _put(List<Uint8List> picked, {int? from}) {
     final target = _retake;
-    if (target != null && target < _photos.length) {
-      _photos[target] = picked.first;
+    if (target != null && _slots[target] != null) {
+      _slots[target] = picked.first;
     } else {
-      _photos.addAll(
-        picked.take(ReceiptParsingRepository.maxPhotos - _photos.length),
-      );
+      final free = _emptyFrom(from ?? _firstEmpty ?? 0);
+      for (var k = 0; k < picked.length && k < free.length; k++) {
+        _slots[free[k]] = picked[k];
+      }
     }
     _retake = null;
   }
 
-  /// Opens the gallery for as many photos as still fit (at most [limit]; one while a
-  /// retake is pending) and keeps what was chosen. Returns how many were added.
-  Future<int> addFromGallery({int? limit}) async {
+  /// Opens the gallery for as many photos as there are empty places (one while a
+  /// retake is pending) and keeps what was chosen; the first goes into place [into]
+  /// when it is empty, the rest into the next empty places. Returns how many were
+  /// added.
+  Future<int> addFromGallery({int? into}) async {
     if (!state.canAddPhoto) return 0;
-    final room = _retake != null
-        ? 1
-        : ReceiptParsingRepository.maxPhotos - _photos.length;
-    final count = limit == null || limit > room ? room : limit;
+    final count = _retake != null ? 1 : _slots.where((p) => p == null).length;
+    if (count == 0) return 0;
     final picked = await ref
         .read(photoServiceProvider)
         .pickFromGallery(
@@ -136,26 +157,29 @@ class ReceiptScanViewModel extends Notifier<ReceiptScanState> {
       case Ok(:final value):
         final chosen = value.take(count).toList();
         if (chosen.isEmpty || !state.canAddPhoto) return 0;
-        _put(chosen);
+        final from = into != null && _slots[into] == null ? into : null;
+        final before = _photoCount;
+        final retaking = _retake != null;
+        _put(chosen, from: from);
         _emit();
-        return chosen.length;
+        return retaking ? 1 : _photoCount - before;
       case Failure():
         _emit(pickFailed: true);
         return 0;
     }
   }
 
-  /// Replaces photo [index] by one chosen from the gallery.
+  /// Replaces the photo in place [index] by one chosen from the gallery.
   Future<void> replaceFromGallery(int index) async {
-    if (state.busy || index < 0 || index >= _photos.length) return;
+    if (state.busy || !_filled(index)) return;
     final picked = await ref
         .read(photoServiceProvider)
         .pickFromGallery(maxSide: photoSide, quality: photoQuality, limit: 1);
-    if (!ref.mounted || state.busy || index >= _photos.length) return;
+    if (!ref.mounted || state.busy || !_filled(index)) return;
     switch (picked) {
       case Ok(:final value):
         if (value.isEmpty) return;
-        _photos[index] = value.first;
+        _slots[index] = value.first;
         _retake = null;
         _emit();
       case Failure():
@@ -163,22 +187,20 @@ class ReceiptScanViewModel extends Notifier<ReceiptScanState> {
     }
   }
 
-  /// The user took a photo away; the later ones move left.
+  bool _filled(int index) =>
+      index >= 0 && index < _slots.length && _slots[index] != null;
+
+  /// The user took a photo away; its place stays empty (nothing moves).
   void removePhoto(int index) {
-    if (state.busy || index < 0 || index >= _photos.length) return;
-    _photos.removeAt(index);
-    final target = _retake;
-    if (target == index) {
-      _retake = null;
-    } else if (target != null && target > index) {
-      _retake = target - 1;
-    }
+    if (state.busy || !_filled(index)) return;
+    _slots[index] = null;
+    if (_retake == index) _retake = null;
     _emit();
   }
 
-  /// The next shot or gallery pick replaces photo [index].
+  /// The next shot or gallery pick replaces the photo in place [index].
   void startRetake(int index) {
-    if (state.busy || index < 0 || index >= _photos.length) return;
+    if (state.busy || !_filled(index)) return;
     _retake = index;
     _emit();
   }
@@ -197,7 +219,7 @@ class ReceiptScanViewModel extends Notifier<ReceiptScanState> {
     required String language,
     required String fallbackCurrency,
   }) async {
-    if (state.busy || _photos.isEmpty) return;
+    if (state.busy || _photoCount == 0) return;
     final list = ref.read(listViewModelProvider).value;
     if (list == null) return;
     _retake = null;
@@ -218,7 +240,7 @@ class ReceiptScanViewModel extends Notifier<ReceiptScanState> {
     final result = await ref
         .read(receiptParsingRepositoryProvider)
         .read(
-          List.of(_photos),
+          photos,
           language: language,
           models: models,
           knownNames: namesByImportance(list),
@@ -291,14 +313,18 @@ class ReceiptScanViewModel extends Notifier<ReceiptScanState> {
     _emit(busy: state.busy, slow: state.slow);
   }
 
-  /// The photos of the receipt being read or reviewed (memory only).
-  List<Uint8List> get photos => List.unmodifiable(_photos);
+  /// The photos of the receipt being read or reviewed, in the order of their places
+  /// (memory only).
+  List<Uint8List> get photos => List.unmodifiable([for (final p in _slots) ?p]);
+
+  /// The places as the camera shows them (null = empty).
+  List<Uint8List?> get slots => List.unmodifiable(_slots);
 
   /// Drops the photos (the user gave up, or the review is closed).
   void reset() {
     _readToken++;
     _slowTimer?.cancel();
-    _photos.clear();
+    _slots.fillRange(0, _slots.length, null);
     _retake = null;
     state = const ReceiptScanState();
   }

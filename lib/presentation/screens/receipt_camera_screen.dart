@@ -11,7 +11,7 @@ import '../../data/services/receipt_camera.dart';
 import '../../domain/models/gemini_outcome.dart';
 import '../../l10n/l10n.dart';
 import '../view_models/receipt/receipt_scan_view_model.dart';
-import '../widgets/accent_button.dart';
+import '../widgets/accent_dot.dart';
 import '../widgets/inset.dart';
 import '../widgets/panel.dart';
 import '../widgets/plain_button.dart';
@@ -182,10 +182,10 @@ class _ReceiptCameraScreenState extends ConsumerState<ReceiptCameraScreen>
     return _scan.addFromGallery();
   }
 
-  /// The empty place that is next: one photo.
-  Future<void> _galleryOne() {
-    _lastPick = _galleryOne;
-    return _scan.addFromGallery(limit: 1);
+  /// An empty place: photos from the gallery, the first into that place.
+  Future<void> _galleryInto(int slot) {
+    _lastPick = () => _galleryInto(slot);
+    return _scan.addFromGallery(into: slot);
   }
 
   Future<void> _read() => _scan.read(
@@ -265,8 +265,10 @@ class _ReceiptCameraScreenState extends ConsumerState<ReceiptCameraScreen>
     ref.listen(receiptScanProvider.select((s) => s.pickFailed), (_, failed) {
       if (failed) _onPickFailed();
     });
-    final photos = _scan.photos;
-    final canRead = photos.isNotEmpty && !scan.busy && !_dialogOpen;
+    final slots = _scan.slots;
+    final canRead = scan.photos > 0 && !scan.busy && !_dialogOpen;
+    // While reading, the viewfinder shows the first photo instead of the live picture.
+    final reading = scan.busy ? _scan.photos.firstOrNull : null;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -318,6 +320,7 @@ class _ReceiptCameraScreenState extends ConsumerState<ReceiptCameraScreen>
                           child: _Viewfinder(
                             key: const Key('cameraViewfinder'),
                             session: _session,
+                            reading: reading,
                             cam: _cam,
                             fade: _fade,
                             status: scan.busy
@@ -333,7 +336,7 @@ class _ReceiptCameraScreenState extends ConsumerState<ReceiptCameraScreen>
                     ),
                   ),
                   _Slots(
-                    photos: photos,
+                    slots: slots,
                     retake: scan.retake,
                     busy: scan.busy,
                     onFilled: (i) {
@@ -343,7 +346,7 @@ class _ReceiptCameraScreenState extends ConsumerState<ReceiptCameraScreen>
                         setState(() => _viewer = i);
                       }
                     },
-                    onNext: scan.canAddPhoto ? _galleryOne : null,
+                    onEmpty: scan.canAddPhoto ? _galleryInto : null,
                   ),
                   Padding(
                     padding: EdgeInsets.fromLTRB(t.gutter, 4, t.gutter, 16),
@@ -356,6 +359,7 @@ class _ReceiptCameraScreenState extends ConsumerState<ReceiptCameraScreen>
                               dim: !scan.canAddPhoto,
                               child: RaisedIcon(
                                 key: const Key('cameraGallery'),
+                                size: _ReadButton.size,
                                 label: l10n.cameraGallery,
                                 onPressed: scan.canAddPhoto ? _gallery : null,
                                 child: const Icon(Icons.photo_library_outlined),
@@ -374,11 +378,13 @@ class _ReceiptCameraScreenState extends ConsumerState<ReceiptCameraScreen>
                         Expanded(
                           child: Align(
                             alignment: Alignment.centerRight,
-                            child: AccentButton(
-                              buttonKey: const Key('cameraRead'),
-                              label: l10n.readReceipt,
-                              dot: canRead,
-                              onPressed: canRead ? _read : null,
+                            child: _Dim(
+                              dim: !canRead,
+                              child: _ReadButton(
+                                key: const Key('cameraRead'),
+                                label: l10n.readReceipt,
+                                onPressed: canRead ? _read : null,
+                              ),
                             ),
                           ),
                         ),
@@ -388,12 +394,12 @@ class _ReceiptCameraScreenState extends ConsumerState<ReceiptCameraScreen>
                 ],
               ),
             ),
-            if (_viewer != null && _viewer! < photos.length)
+            if (_viewer case final i? when slots[i] != null)
               Positioned.fill(
                 child: _PhotoViewer(
                   key: const Key('photoViewer'),
-                  photos: photos,
-                  index: _viewer!,
+                  photo: slots[i]!,
+                  index: i,
                   onClose: _close,
                   onDelete: () {
                     final i = _viewer!;
@@ -438,6 +444,7 @@ class _Viewfinder extends StatelessWidget {
   const _Viewfinder({
     super.key,
     required this.session,
+    required this.reading,
     required this.cam,
     required this.fade,
     required this.status,
@@ -446,6 +453,9 @@ class _Viewfinder extends StatelessWidget {
   });
 
   final CameraSession? session;
+
+  /// The photo being read: it takes the place of the live picture meanwhile.
+  final Uint8List? reading;
   final _Cam cam;
   final Duration fade;
 
@@ -521,6 +531,15 @@ class _Viewfinder extends StatelessWidget {
                     child: session!.preview(onFocus: onFocus),
                   ),
           ),
+          if (reading case final photo?)
+            Positioned.fill(
+              child: Image.memory(
+                photo,
+                key: const Key('cameraReadingPhoto'),
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => ColoredBox(color: t.tint),
+              ),
+            ),
           if (status != null)
             Positioned.fill(
               child: AbsorbPointer(
@@ -551,6 +570,43 @@ class _Viewfinder extends StatelessWidget {
                   ),
                 ),
               ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Read": a raised round plate of the gallery's size with an arrow in it, and the
+/// screen's accent dot in its corner while it can be used.
+class _ReadButton extends StatelessWidget {
+  const _ReadButton({super.key, required this.label, required this.onPressed});
+
+  static const double size = 56;
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      label: label,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          RaisedIcon(
+            label: label,
+            size: size,
+            onPressed: onPressed,
+            child: const Icon(Icons.arrow_forward),
+          ),
+          if (onPressed != null)
+            const Positioned(
+              top: 8,
+              right: 8,
+              child: AccentDot(key: Key('cameraReadDot'), size: 9),
             ),
         ],
       ),
@@ -606,22 +662,24 @@ class _Shutter extends StatelessWidget {
   }
 }
 
-/// The three fixed places for the photos. A filled place opens its photo, the next empty
-/// one picks one photo from the gallery; the place being retaken is outlined.
+/// The three fixed places for the photos. A filled place opens its photo, an empty one
+/// picks photos from the gallery (the first lands in it); the place being retaken is
+/// outlined.
 class _Slots extends StatelessWidget {
   const _Slots({
-    required this.photos,
+    required this.slots,
     required this.retake,
     required this.busy,
     required this.onFilled,
-    required this.onNext,
+    required this.onEmpty,
   });
 
-  final List<Uint8List> photos;
+  /// The photos by place (null = empty).
+  final List<Uint8List?> slots;
   final int? retake;
   final bool busy;
   final ValueChanged<int> onFilled;
-  final VoidCallback? onNext;
+  final ValueChanged<int>? onEmpty;
 
   @override
   Widget build(BuildContext context) {
@@ -632,7 +690,7 @@ class _Slots extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          for (var i = 0; i < ReceiptParsingRepository.maxPhotos; i++)
+          for (var i = 0; i < slots.length; i++)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6),
               child: _Dim(
@@ -645,11 +703,11 @@ class _Slots extends StatelessWidget {
                     behavior: HitTestBehavior.opaque,
                     onTap: busy
                         ? null
-                        : i < photos.length
+                        : slots[i] != null
                         ? () => onFilled(i)
-                        : i == photos.length
-                        ? onNext
-                        : null,
+                        : onEmpty == null
+                        ? null
+                        : () => onEmpty!(i),
                     child: DecoratedBox(
                       key: ValueKey('slotFrame-$i'),
                       decoration: BoxDecoration(
@@ -666,8 +724,8 @@ class _Slots extends StatelessWidget {
                         child: SizedBox(
                           width: 54,
                           height: 54,
-                          child: i < photos.length
-                              ? _Thumb(bytes: photos[i])
+                          child: slots[i] != null
+                              ? _Thumb(bytes: slots[i]!)
                               : Inset(
                                   radius: t.radiusRow,
                                   child: Center(
@@ -722,7 +780,7 @@ class _Thumb extends StatelessWidget {
 class _PhotoViewer extends StatelessWidget {
   const _PhotoViewer({
     super.key,
-    required this.photos,
+    required this.photo,
     required this.index,
     required this.onClose,
     required this.onDelete,
@@ -730,7 +788,9 @@ class _PhotoViewer extends StatelessWidget {
     required this.onRetake,
   });
 
-  final List<Uint8List> photos;
+  final Uint8List photo;
+
+  /// The place of the photo.
   final int index;
   final VoidCallback onClose;
   final VoidCallback onDelete;
@@ -758,7 +818,7 @@ class _PhotoViewer extends StatelessWidget {
                   ),
                   Expanded(
                     child: Text(
-                      '${index + 1} / ${photos.length}',
+                      '${index + 1} / ${ReceiptParsingRepository.maxPhotos}',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.titleMedium!
                           .copyWith(color: t.muted),
@@ -783,7 +843,7 @@ class _PhotoViewer extends StatelessWidget {
                       maxScale: 6,
                       child: SizedBox.expand(
                         child: Image.memory(
-                          photos[index],
+                          photo,
                           key: const Key('viewerPhoto'),
                           fit: BoxFit.contain,
                           errorBuilder: (_, _, _) =>

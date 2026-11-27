@@ -75,8 +75,10 @@ Future<void> tapSlot(WidgetTester tester, int i) async {
   await tester.pumpAndSettle();
 }
 
-bool enabled(WidgetTester tester, String key) =>
-    tester.widget<FilledButton>(find.byKey(Key(key))).onPressed != null;
+/// Read is a round plate whose accent dot shows only while it can be used.
+bool enabled(WidgetTester tester, String key) => key == 'cameraRead'
+    ? find.byKey(const Key('cameraReadDot')).evaluate().isNotEmpty
+    : tester.widget<FilledButton>(find.byKey(Key(key))).onPressed != null;
 
 Future<void> pause(WidgetTester tester) async {
   final b = tester.binding;
@@ -167,7 +169,7 @@ void main() {
       expect(rig.api.calls, isNotEmpty);
     });
 
-    testWidgets('the next empty place picks ONE photo; the others do nothing', (
+    testWidgets('any empty place picks photos; the first lands in it', (
       tester,
     ) async {
       final rig = await openCamera(
@@ -177,13 +179,13 @@ void main() {
           [photo(9)],
         ],
       );
-      await tapSlot(tester, 2); // not the next one
-      expect(rig.gallery.galleryOpened, 0);
-      await tapSlot(tester, 0);
+      await tapSlot(tester, 2);
       expect(rig.gallery.galleryOpened, 1);
-      expect(bytesOf(rig), [7]); // one photo although two were offered
-      await tapKey(tester, 'cameraGallery'); // the gallery button: several
-      expect(bytesOf(rig), [7, 9]);
+      // 7 in place 3, 8 in the next empty one (place 1); place 2 stays empty.
+      expect(scanOf(rig).slots.map((p) => p?.single), [8, null, 7]);
+      await tapKey(tester, 'cameraGallery'); // fills the empty place
+      expect(scanOf(rig).slots.map((p) => p?.single), [8, 9, 7]);
+      expect(bytesOf(rig), [8, 9, 7]); // read in the order of the places
     });
 
     testWidgets('the gallery button takes as many as fit', (tester) async {
@@ -198,7 +200,7 @@ void main() {
       expect(bytesOf(rig), [1, 7, 8]);
     });
 
-    testWidgets('a filled place opens its photo; Delete shifts the rest left', (
+    testWidgets('a filled place opens its photo; Delete leaves it empty', (
       tester,
     ) async {
       final rig = await openCamera(tester);
@@ -213,10 +215,10 @@ void main() {
       expect(find.text('Retake'), findsOneWidget);
       await tapKey(tester, 'viewerDelete');
       expect(find.byKey(const Key('photoViewer')), findsNothing);
-      expect(bytesOf(rig), [2, 3]);
-      // The shutter is on again: a place is free.
+      expect(scanOf(rig).slots.map((p) => p?.single), [null, 2, 3]);
+      // The shutter is on again and fills the free place.
       await tapKey(tester, 'cameraShutter');
-      expect(bytesOf(rig), [2, 3, 4]);
+      expect(bytesOf(rig), [4, 2, 3]);
     });
 
     testWidgets('the viewer: Gallery replaces with one photo', (tester) async {
