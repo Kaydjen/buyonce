@@ -42,7 +42,7 @@ Future<Rig> openCamera(
   addTearDown(tester.view.reset);
   final rig = await openShop(
     tester,
-    shots: shots ?? [photo(1), photo(2), photo(3), photo(4)],
+    shots: shots ?? [for (var i = 1; i <= 7; i++) photo(i)],
     pickable: pickable,
     cameraError: cameraError,
     galleryError: galleryError,
@@ -69,6 +69,23 @@ Future<void> tapKey(WidgetTester tester, String key) async {
   await tester.tap(find.byKey(Key(key)));
   await tester.pumpAndSettle();
 }
+
+Future<void> shootN(WidgetTester tester, int n) async {
+  for (var i = 0; i < n; i++) {
+    await tapKey(tester, 'cameraShutter');
+  }
+}
+
+/// How visible the thumbnail [i] is (it fades in when its photo arrives).
+double thumbOpacity(WidgetTester tester, int i) => tester
+    .widgetList<Opacity>(
+      find.ancestor(
+        of: find.byKey(ValueKey('slot-$i')),
+        matching: find.byType(Opacity),
+      ),
+    )
+    .map((o) => o.opacity)
+    .reduce((a, b) => a * b);
 
 Future<void> tapSlot(WidgetTester tester, int i) async {
   await tester.tap(find.byKey(ValueKey('slot-$i')));
@@ -121,47 +138,79 @@ void main() {
   });
 
   group('camera screen', () {
-    testWidgets('three fixed places, Read off with no photo, no dot then', (
+    testWidgets(
+      'no photo: no plate, Read off, no dot; the card fills the rest',
+      (tester) async {
+        final rig = await openCamera(tester);
+        expect(rig.camera.opened, 1);
+        expect(rig.api.warmUps, 1);
+        expect(find.byKey(const ValueKey('slot-0')), findsNothing);
+        expect(tester.getSize(find.byKey(const Key('cameraPlate'))), Size.zero);
+        expect(find.byKey(const Key('fakePreview')), findsOneWidget);
+        expect(enabled(tester, 'cameraRead'), isFalse);
+        expect(find.byType(AccentDot), findsNothing);
+        // The viewfinder runs from under the bar to above the buttons, full width.
+        final card = tester.getRect(find.byKey(const Key('cameraViewfinder')));
+        expect(card.left, greaterThan(0));
+        expect(412 - card.right, card.left); // full width, the screen's gutters
+        expect(
+          card.top,
+          greaterThan(
+            tester.getRect(find.byKey(const Key('cameraClose'))).bottom,
+          ),
+        );
+        expect(
+          card.bottom,
+          lessThan(tester.getRect(find.byKey(const Key('cameraGallery'))).top),
+        );
+        expect(card.height / card.width, greaterThan(1.4)); // not a fixed 3:4
+        final shutter = tester.getCenter(
+          find.byKey(const Key('cameraShutter')),
+        );
+        expect(shutter.dx, closeTo(206, 2));
+        expect(
+          tester.getCenter(find.byKey(const Key('cameraGallery'))).dx,
+          lessThan(shutter.dx),
+        );
+        expect(
+          tester.getCenter(find.byKey(const Key('cameraRead'))).dx,
+          greaterThan(shutter.dx),
+        );
+        // The lamp works while the camera is live.
+        await tapKey(tester, 'cameraTorch');
+        expect(rig.camera.torch, isTrue);
+      },
+    );
+
+    testWidgets('photos appear in a column in the top-left corner, in order', (
       tester,
     ) async {
-      final rig = await openCamera(tester);
-      expect(rig.camera.opened, 1);
-      expect(rig.api.warmUps, 1);
+      await openCamera(tester);
+      await shootN(tester, 3);
+      final card = tester.getRect(find.byKey(const Key('cameraViewfinder')));
+      final plate = tester.getRect(find.byKey(const Key('cameraPlate')));
+      expect(plate.topLeft, card.topLeft);
+      expect(plate.height, greaterThan(3 * 58));
+      Rect thumb(int i) => tester.getRect(find.byKey(ValueKey('slot-$i')));
       for (var i = 0; i < 3; i++) {
-        expect(find.byKey(ValueKey('slot-$i')), findsOneWidget);
+        expect(thumb(i).left, card.left + 8);
+        expect(thumb(i).size, const Size(44, 58));
+        expect(plate.contains(thumb(i).topLeft), isTrue);
+        expect(plate.contains(thumb(i).bottomRight), isTrue);
+        if (i > 0) expect(thumb(i).top - thumb(i - 1).bottom, 8);
       }
-      expect(find.byKey(const Key('fakePreview')), findsOneWidget);
-      expect(enabled(tester, 'cameraRead'), isFalse);
-      expect(find.byType(AccentDot), findsNothing);
-      // The viewfinder is 3:4 and the controls sit where they stay.
-      final card = tester.getSize(find.byKey(const Key('cameraViewfinder')));
-      expect(card.width / card.height, closeTo(0.75, 0.01));
-      final shutter = tester.getCenter(find.byKey(const Key('cameraShutter')));
-      expect(shutter.dx, closeTo(206, 2));
-      expect(
-        tester.getCenter(find.byKey(const Key('cameraGallery'))).dx,
-        lessThan(shutter.dx),
-      );
-      expect(
-        tester.getCenter(find.byKey(const Key('cameraRead'))).dx,
-        greaterThan(shutter.dx),
-      );
-      // The lamp works while the camera is live.
-      await tapKey(tester, 'cameraTorch');
-      expect(rig.camera.torch, isTrue);
+      expect(find.byKey(const ValueKey('slot-3')), findsNothing);
     });
 
-    testWidgets('the third photo does not start the reading', (tester) async {
+    testWidgets('the fifth photo does not start the reading', (tester) async {
       final rig = await openCamera(tester);
-      for (var i = 0; i < 3; i++) {
-        await tapKey(tester, 'cameraShutter');
-      }
+      await shootN(tester, 5);
       expect(rig.api.calls, isEmpty);
-      expect(bytesOf(rig), [1, 2, 3]);
+      expect(bytesOf(rig), [1, 2, 3, 4, 5]);
       // Full: the shutter and the gallery are off, Read is on with the one dot.
       await tapKey(tester, 'cameraShutter');
       await tapKey(tester, 'cameraGallery');
-      expect(rig.camera.taken, 3);
+      expect(rig.camera.taken, 5);
       expect(rig.gallery.galleryOpened, 0);
       expect(enabled(tester, 'cameraRead'), isTrue);
       expect(find.byType(AccentDot), findsOneWidget);
@@ -169,44 +218,69 @@ void main() {
       expect(rig.api.calls, isNotEmpty);
     });
 
-    testWidgets('any empty place picks photos; the first lands in it', (
+    testWidgets('the gallery button appends as many as fit, in order', (
       tester,
     ) async {
-      final rig = await openCamera(
-        tester,
-        pickable: [
-          [photo(7), photo(8)],
-          [photo(9)],
-        ],
-      );
-      await tapSlot(tester, 2);
-      expect(rig.gallery.galleryOpened, 1);
-      // 7 in place 3, 8 in the next empty one (place 1); place 2 stays empty.
-      expect(scanOf(rig).slots.map((p) => p?.single), [8, null, 7]);
-      await tapKey(tester, 'cameraGallery'); // fills the empty place
-      expect(scanOf(rig).slots.map((p) => p?.single), [8, 9, 7]);
-      expect(bytesOf(rig), [8, 9, 7]); // read in the order of the places
-    });
-
-    testWidgets('the gallery button takes as many as fit', (tester) async {
       final rig = await openCamera(
         tester,
         pickable: [
           [photo(7), photo(8), photo(9), photo(6)],
+          [photo(5)],
         ],
       );
-      await tapKey(tester, 'cameraShutter');
+      await shootN(tester, 2);
       await tapKey(tester, 'cameraGallery');
-      expect(bytesOf(rig), [1, 7, 8]);
+      expect(bytesOf(rig), [1, 2, 7, 8, 9]);
+      expect(rig.gallery.galleryOpened, 1);
+      expect(find.byKey(const ValueKey('slot-4')), findsOneWidget);
     });
 
-    testWidgets('a filled place opens its photo; Delete leaves it empty', (
+    testWidgets('a new photo grows into its place; nothing flies over the '
+        'picture', (tester) async {
+      await openCamera(tester);
+      await tester.tap(find.byKey(const Key('cameraShutter')));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      final early = thumbOpacity(tester, 0);
+      expect(early, greaterThan(0));
+      expect(early, lessThan(1));
+      final card = tester.getRect(find.byKey(const Key('cameraViewfinder')));
+      expect(
+        tester.getRect(find.byKey(const ValueKey('slot-0'))).width,
+        lessThan(card.width / 4),
+      );
+      await tester.pumpAndSettle();
+      expect(thumbOpacity(tester, 0), 1);
+    });
+
+    testWidgets('gallery picks grow into their places; the others stay', (
+      tester,
+    ) async {
+      await openCamera(
+        tester,
+        pickable: [
+          [photo(7), photo(8)],
+        ],
+      );
+      await shootN(tester, 1);
+      await tester.tap(find.byKey(const Key('cameraGallery')));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(thumbOpacity(tester, 0), 1);
+      expect(thumbOpacity(tester, 1), lessThan(1));
+      expect(thumbOpacity(tester, 2), lessThan(1));
+      await tester.pumpAndSettle();
+      expect(thumbOpacity(tester, 1), 1);
+      expect(thumbOpacity(tester, 2), 1);
+    });
+
+    testWidgets('a thumbnail opens its photo; Delete moves the rest up', (
       tester,
     ) async {
       final rig = await openCamera(tester);
-      for (var i = 0; i < 3; i++) {
-        await tapKey(tester, 'cameraShutter');
-      }
+      await shootN(tester, 3);
       await tapSlot(tester, 0);
       expect(find.byKey(const Key('photoViewer')), findsOneWidget);
       expect(find.text('1 / 3'), findsOneWidget);
@@ -215,10 +289,32 @@ void main() {
       expect(find.text('Retake'), findsOneWidget);
       await tapKey(tester, 'viewerDelete');
       expect(find.byKey(const Key('photoViewer')), findsNothing);
-      expect(scanOf(rig).slots.map((p) => p?.single), [null, 2, 3]);
-      // The shutter is on again and fills the free place.
+      expect(bytesOf(rig), [2, 3]);
+      expect(find.byKey(const ValueKey('slot-1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('slot-2')), findsNothing);
+      // The shutter appends after the last.
       await tapKey(tester, 'cameraShutter');
-      expect(bytesOf(rig), [4, 2, 3]);
+      expect(bytesOf(rig), [2, 3, 4]);
+      // Deleting from the middle of five.
+      await shootN(tester, 2);
+      await tapSlot(tester, 2);
+      expect(find.text('3 / 5'), findsOneWidget);
+      await tapKey(tester, 'viewerDelete');
+      expect(bytesOf(rig), [2, 3, 5, 6]);
+    });
+
+    testWidgets('deleting the last photo takes the plate away', (tester) async {
+      final rig = await openCamera(tester);
+      await tapKey(tester, 'cameraShutter');
+      expect(
+        tester.getSize(find.byKey(const Key('cameraPlate'))).height,
+        greaterThan(0),
+      );
+      await tapSlot(tester, 0);
+      await tapKey(tester, 'viewerDelete');
+      expect(bytesOf(rig), isEmpty);
+      expect(tester.getSize(find.byKey(const Key('cameraPlate'))), Size.zero);
+      expect(enabled(tester, 'cameraRead'), isFalse);
     });
 
     testWidgets('the viewer: Gallery replaces with one photo', (tester) async {
@@ -236,24 +332,25 @@ void main() {
       expect(bytesOf(rig), [1, 9]);
     });
 
-    testWidgets('Retake: the place is outlined, the next shot replaces it', (
-      tester,
-    ) async {
-      final rig = await openCamera(tester);
-      for (var i = 0; i < 3; i++) {
+    testWidgets(
+      'Retake: the thumbnail is outlined, the next shot replaces it',
+      (tester) async {
+        final rig = await openCamera(tester);
+        await shootN(tester, 5);
+        final plain = slotRim(tester, 0);
+        await tapSlot(tester, 1);
+        await tapKey(tester, 'viewerRetake');
+        expect(slotRim(tester, 1), isNot(plain));
+        expect(slotRim(tester, 0), plain);
+        // Full, yet the shutter works for the retake.
         await tapKey(tester, 'cameraShutter');
-      }
-      final plain = slotRim(tester, 0);
-      await tapSlot(tester, 1);
-      await tapKey(tester, 'viewerRetake');
-      expect(slotRim(tester, 1), isNot(plain));
-      expect(slotRim(tester, 0), plain);
-      // Full, yet the shutter works for the retake.
-      await tapKey(tester, 'cameraShutter');
-      expect(bytesOf(rig), [1, 4, 3]);
-      expect(slotRim(tester, 1), plain);
-      expect(rig.camera.taken, 4);
-    });
+        expect(bytesOf(rig), [1, 6, 3, 4, 5]);
+        expect(slotRim(tester, 1), plain);
+        expect(rig.camera.taken, 6);
+        // The replacement flew to the same thumbnail.
+        expect(thumbOpacity(tester, 1), 1);
+      },
+    );
 
     testWidgets('Retake by the gallery button replaces one photo', (
       tester,
@@ -264,22 +361,18 @@ void main() {
           [photo(9), photo(8)],
         ],
       );
-      for (var i = 0; i < 3; i++) {
-        await tapKey(tester, 'cameraShutter');
-      }
+      await shootN(tester, 3);
       await tapSlot(tester, 2);
       await tapKey(tester, 'viewerRetake');
       await tapKey(tester, 'cameraGallery');
       expect(bytesOf(rig), [1, 2, 9]);
     });
 
-    testWidgets('tapping the retake place again cancels the retake', (
+    testWidgets('tapping the retake thumbnail again cancels the retake', (
       tester,
     ) async {
       final rig = await openCamera(tester);
-      for (var i = 0; i < 3; i++) {
-        await tapKey(tester, 'cameraShutter');
-      }
+      await shootN(tester, 5);
       final plain = slotRim(tester, 0);
       await tapSlot(tester, 0);
       await tapKey(tester, 'viewerRetake');
@@ -287,8 +380,8 @@ void main() {
       expect(find.byKey(const Key('photoViewer')), findsNothing);
       expect(slotRim(tester, 0), plain);
       await tapKey(tester, 'cameraShutter'); // full again: nothing taken
-      expect(rig.camera.taken, 3);
-      expect(bytesOf(rig), [1, 2, 3]);
+      expect(rig.camera.taken, 5);
+      expect(bytesOf(rig), [1, 2, 3, 4, 5]);
     });
 
     testWidgets('Read cancels a retake and reads the photos as they are', (
@@ -302,6 +395,42 @@ void main() {
       expect(rig.api.calls, isNotEmpty);
       expect(bytesOf(rig), [1]);
       expect(rig.container.read(receiptScanProvider).retake, isNull);
+    });
+
+    testWidgets('reading: a light veil and a pill that slides up and away', (
+      tester,
+    ) async {
+      final gate = Completer<void>();
+      final rig = await openCamera(tester);
+      rig.api.gate = gate.future;
+      await tapKey(tester, 'cameraShutter');
+      expect(find.byKey(const Key('cameraPill')), findsNothing);
+      expect(find.byKey(const Key('cameraVeil')), findsNothing);
+      await tester.tap(find.byKey(const Key('cameraRead')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 20));
+      await tester.pump(const Duration(milliseconds: 60));
+      // On its way up: below its place, not fully there.
+      final card = tester.getRect(find.byKey(const Key('cameraViewfinder')));
+      final rising = tester.getRect(find.byKey(const Key('cameraPill')));
+      await tester.pump(const Duration(milliseconds: 300));
+      final pill = tester.getRect(find.byKey(const Key('cameraPill')));
+      expect(rising.top, greaterThan(pill.top));
+      expect(pill.bottom, closeTo(card.bottom - 12, 1));
+      expect(card.contains(pill.topLeft), isTrue);
+      expect(find.byKey(const Key('cameraBusy')), findsOneWidget);
+      expect(find.byKey(const Key('cameraReadingPhoto')), findsOneWidget);
+      expect(find.byKey(const Key('cameraVeil')), findsOneWidget);
+      // It goes away when the reading is stopped.
+      await tester.tap(find.byKey(const Key('cameraClose')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const Key('cameraPill')), findsOneWidget); // sliding
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('cameraPill')), findsNothing);
+      expect(find.byKey(const Key('cameraVeil')), findsNothing);
+      gate.complete();
+      await tester.pumpAndSettle();
     });
 
     testWidgets('reading dims the viewfinder, and says it is still going', (
@@ -365,6 +494,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       await tester.tap(find.byKey(const Key('cameraClose')));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const Key('cameraStatus')), findsNothing);
       expect(find.byKey(const Key('cameraShutter')), findsOneWidget);
       expect(bytesOf(rig), [1, 2]);
@@ -384,6 +514,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       await tester.binding.handlePopRoute();
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const Key('cameraStatus')), findsNothing);
       expect(bytesOf(rig), [1]);
       gate.complete();
@@ -848,10 +979,23 @@ void main() {
             expectInside(tester, key);
           }
           expect(find.byType(AccentDot), findsNothing);
-          // Three photos and a retake outline.
-          for (var i = 0; i < 3; i++) {
-            await tapKey(tester, 'cameraShutter');
+          // 0, 1 and 5 photos: the thumbnails stay inside the card and take at most
+          // 70% of its height.
+          final card = tester.getRect(
+            find.byKey(const Key('cameraViewfinder')),
+          );
+          for (final n in [1, 4]) {
+            await shootN(tester, n);
+            expect(tester.takeException(), isNull);
+            final last = tester.getRect(
+              find.byKey(ValueKey('slot-${n == 1 ? 0 : 4}')),
+            );
+            expect(card.contains(last.bottomRight), isTrue);
+            final plate = tester.getRect(find.byKey(const Key('cameraPlate')));
+            expect(plate.height, lessThanOrEqualTo(card.height * 0.7 + 1));
+            expect(plate.bottom, lessThan(card.bottom));
           }
+          // A retake outline.
           await tapSlot(tester, 1);
           expect(tester.takeException(), isNull);
           await tapKey(tester, 'viewerRetake');
@@ -872,9 +1016,17 @@ void main() {
           // Reading.
           rig.api.gate = gate.future;
           await tester.tap(find.byKey(const Key('cameraRead')));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
           await tester.pump(const Duration(seconds: 21));
           expect(find.text('Still reading, please wait'), findsOneWidget);
           expect(tester.takeException(), isNull);
+          expectInside(tester, 'cameraPill');
+          final pill = tester.getRect(find.byKey(const Key('cameraPill')));
+          expect(
+            card.contains(pill.topLeft) && card.contains(pill.bottomRight),
+            isTrue,
+          );
           expect(find.byType(AccentDot), findsNothing);
           gate.complete();
           await tester.pumpAndSettle();

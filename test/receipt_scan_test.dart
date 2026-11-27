@@ -24,7 +24,15 @@ const _answer = {
   'currency': 'PLN',
   'total': '35,00',
   'lines': [
-    {'raw': 'MLEKO', 'kind': 'item', 'match': 'Milk', 'price': '10,00'},
+    {
+      'raw': 'MLEKO',
+      'kind': 'item',
+      'evidence': 'MLEKO',
+      'meaning': 'mleko = milk',
+      'match': 'Milk',
+      'confidence': 'high',
+      'price': '10,00',
+    },
     {'raw': 'KOMIN', 'kind': 'item', 'name': 'Komin', 'price': '25,00'},
   ],
 };
@@ -72,33 +80,33 @@ Future<void> _read(ProviderContainer c) => c
     .read(language: 'English', fallbackCurrency: 'PLN');
 
 void main() {
-  test('photos are counted, at most three; reading opens the review', () async {
+  test('photos are counted, at most five; reading opens the review', () async {
     final (c, _, api) = await _rig();
     final vm = c.read(receiptScanProvider.notifier);
     expect(c.read(receiptScanProvider).photos, 0);
-    expect(vm.addShot(_jpeg), isTrue);
-    expect(vm.addShot(_jpeg), isTrue);
-    expect(vm.addShot(_jpeg), isTrue);
+    for (var i = 0; i < 5; i++) {
+      expect(vm.addShot(Uint8List.fromList([i])), isTrue);
+    }
     expect(c.read(receiptScanProvider).canAddPhoto, isFalse);
     expect(vm.addShot(_jpeg), isFalse); // the limit
-    expect(vm.photos.length, 3);
+    expect(vm.photos.map((p) => p.single), [0, 1, 2, 3, 4]); // in order taken
 
     await _read(c);
     final scan = c.read(receiptScanProvider);
     expect(scan.reviewReady, isTrue);
-    expect(scan.photos, 3); // kept in memory for the review to show
+    expect(scan.photos, 5); // kept in memory for the review to show
     expect(scan.problem, isNull);
     final parts =
         ((api.calls.first.body['contents'] as List).single as Map)['parts']
             as List;
-    expect(parts.length, 4); // prompt + 3 photos
+    expect(parts.length, 6); // prompt + 5 photos
     final review = c.read(receiptReviewProvider)!;
     expect(review.found.single.product!.name, 'Milk');
     expect(review.fresh.single.name, 'Komin');
 
     vm.reviewShown();
     expect(c.read(receiptScanProvider).reviewReady, isFalse);
-    expect(vm.photos.length, 3);
+    expect(vm.photos.length, 5);
   });
 
   test('the gallery fills the room that is left, never more', () async {
@@ -110,8 +118,10 @@ void main() {
     );
     final vm = c.read(receiptScanProvider.notifier);
     vm.addShot(_jpeg);
+    vm.addShot(_jpeg);
+    vm.addShot(_jpeg);
     expect(await vm.addFromGallery(), 2); // room for two of the three
-    expect(c.read(receiptScanProvider).photos, 3);
+    expect(c.read(receiptScanProvider).photos, 5);
     expect(await vm.addFromGallery(), 0); // full: the gallery is not opened
     expect(photos.galleryOpened, 1);
   });
@@ -130,16 +140,17 @@ void main() {
     expect(c2.read(receiptScanProvider).pickFailed, isFalse);
   });
 
-  test('a shot can be taken back', () async {
+  test('a shot can be taken back; the rest move up', () async {
     final (c, _, _) = await _rig();
     final vm = c.read(receiptScanProvider.notifier);
-    vm.addShot(_jpeg);
-    vm.addShot(Uint8List.fromList([9]));
+    for (final n in [1, 2, 3]) {
+      vm.addShot(Uint8List.fromList([n]));
+    }
     vm.removePhoto(0);
-    expect(vm.photos.single, [9]);
-    expect(c.read(receiptScanProvider).photos, 1);
+    expect(vm.photos.map((p) => p.single), [2, 3]);
+    expect(c.read(receiptScanProvider).photos, 2);
     vm.removePhoto(5); // out of range: nothing happens
-    expect(c.read(receiptScanProvider).photos, 1);
+    expect(c.read(receiptScanProvider).photos, 2);
   });
 
   test('reading without photos does nothing', () async {
@@ -176,46 +187,57 @@ void main() {
     expect(c.read(receiptScanProvider).photos, 0);
   });
 
-  test(
-    'removing a photo leaves its place empty; the next shot fills it',
-    () async {
-      final (c, _, _) = await _rig();
-      final vm = c.read(receiptScanProvider.notifier);
-      for (final n in [1, 2, 3]) {
-        vm.addShot(Uint8List.fromList([n]));
-      }
-      vm.startRetake(2);
-      vm.removePhoto(0);
-      expect(vm.slots.map((p) => p?.single), [null, 2, 3]);
-      expect(c.read(receiptScanProvider).retake, 2);
-      vm.removePhoto(2); // the retaken one: the retake ends with it
-      expect(c.read(receiptScanProvider).retake, isNull);
-      expect(vm.photos.map((p) => p.single), [2]);
-      vm.addShot(Uint8List.fromList([9]));
-      expect(vm.slots.map((p) => p?.single), [9, 2, null]);
-    },
-  );
+  test('removing a photo keeps the retake on the same photo', () async {
+    final (c, _, _) = await _rig();
+    final vm = c.read(receiptScanProvider.notifier);
+    for (final n in [1, 2, 3]) {
+      vm.addShot(Uint8List.fromList([n]));
+    }
+    vm.startRetake(2);
+    vm.removePhoto(0);
+    expect(vm.photos.map((p) => p.single), [2, 3]);
+    expect(c.read(receiptScanProvider).retake, 1); // still the photo 3
+    vm.removePhoto(1); // the retaken one: the retake ends with it
+    expect(c.read(receiptScanProvider).retake, isNull);
+    expect(vm.photos.map((p) => p.single), [2]);
+    vm.addShot(Uint8List.fromList([9]));
+    expect(vm.photos.map((p) => p.single), [2, 9]); // appended, no holes
+  });
 
-  test(
-    'a retake: the next shot replaces that photo, even with three',
-    () async {
-      final (c, _, _) = await _rig();
-      final vm = c.read(receiptScanProvider.notifier);
-      for (final n in [1, 2, 3]) {
-        vm.addShot(Uint8List.fromList([n]));
-      }
-      expect(vm.addShot(Uint8List.fromList([9])), isFalse); // full
-      vm.startRetake(1);
-      expect(c.read(receiptScanProvider).canAddPhoto, isTrue);
-      expect(vm.addShot(Uint8List.fromList([9])), isTrue);
-      expect(vm.photos.map((p) => p.single), [1, 9, 3]);
-      expect(c.read(receiptScanProvider).retake, isNull);
-      vm.startRetake(0);
-      vm.cancelRetake();
-      expect(c.read(receiptScanProvider).retake, isNull);
-      expect(c.read(receiptScanProvider).canAddPhoto, isFalse);
-    },
-  );
+  test('a retake: the next shot replaces that photo, even with five', () async {
+    final (c, _, _) = await _rig();
+    final vm = c.read(receiptScanProvider.notifier);
+    for (final n in [1, 2, 3, 4, 5]) {
+      vm.addShot(Uint8List.fromList([n]));
+    }
+    expect(vm.addShot(Uint8List.fromList([9])), isFalse); // full
+    vm.startRetake(1);
+    expect(c.read(receiptScanProvider).canAddPhoto, isTrue);
+    expect(vm.addShot(Uint8List.fromList([9])), isTrue);
+    expect(vm.photos.map((p) => p.single), [1, 9, 3, 4, 5]);
+    expect(c.read(receiptScanProvider).retake, isNull);
+    vm.startRetake(0);
+    vm.cancelRetake();
+    expect(c.read(receiptScanProvider).retake, isNull);
+    expect(c.read(receiptScanProvider).canAddPhoto, isFalse);
+  });
+
+  test('the gallery takes only the room that is left, in order', () async {
+    final (c, photos, _) = await _rig(
+      gallery: [
+        [
+          for (final n in [7, 8, 9, 6]) Uint8List.fromList([n]),
+        ],
+      ],
+    );
+    final vm = c.read(receiptScanProvider.notifier);
+    for (final n in [1, 2, 3]) {
+      vm.addShot(Uint8List.fromList([n]));
+    }
+    expect(await vm.addFromGallery(), 2);
+    expect(vm.photos.map((p) => p.single), [1, 2, 3, 7, 8]);
+    expect(photos.galleryOpened, 1);
+  });
 
   test('a retake takes one photo from the gallery, in its place', () async {
     final (c, photos, _) = await _rig(
@@ -237,7 +259,7 @@ void main() {
     expect(await vm.addFromGallery(), 1);
     expect(vm.photos.map((p) => p.single), [1, 2, 7]);
     // The viewer's "Gallery" replaces one photo too.
-    await vm.replaceFromGallery(0);
+    expect(await vm.replaceFromGallery(0), isTrue);
     expect(vm.photos.map((p) => p.single), [5, 2, 7]);
     expect(photos.galleryOpened, 2);
   });

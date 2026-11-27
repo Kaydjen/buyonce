@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -12,7 +13,6 @@ import '../../domain/models/gemini_outcome.dart';
 import '../../l10n/l10n.dart';
 import '../view_models/receipt/receipt_scan_view_model.dart';
 import '../widgets/accent_dot.dart';
-import '../widgets/inset.dart';
 import '../widgets/panel.dart';
 import '../widgets/plain_button.dart';
 import '../widgets/problem_dialog.dart';
@@ -23,12 +23,14 @@ import 'receipt_scan_format.dart';
 /// What the viewfinder shows.
 enum _Cam { opening, live, denied, unavailable }
 
-/// The camera for a receipt, on the page colour: the viewfinder is a raised card with
-/// the picture cropped to fill it, three fixed places for the photos under it (a long
-/// receipt is shot in parts), and the gallery, the shutter and "Read" in a row at the
-/// bottom. Nothing appears, disappears or moves: what cannot be used is dimmed. Reading
-/// dims only the viewfinder. Problems are centre dialogs. Photos live in the scan view
-/// model, so they outlast a trip to another screen; they are in memory only.
+/// The camera for a receipt, on the page colour: the viewfinder is a raised card that
+/// fills the space between the bar and the buttons, with the picture cropped to fill it.
+/// The photos (up to five; a long receipt is shot in parts) sit in a column on a plate in
+/// the card's top-left corner and fly there from the lens or the gallery button as they
+/// are taken. The gallery, the shutter and "Read" are in a row at the bottom. What cannot
+/// be used is dimmed. Reading shows the first photo under a light veil and a pill that
+/// slides up from the bottom of the card. Problems are centre dialogs. Photos live in the
+/// scan view model, so they outlast a trip to another screen; they are in memory only.
 class ReceiptCameraScreen extends ConsumerStatefulWidget {
   const ReceiptCameraScreen({super.key});
 
@@ -54,6 +56,10 @@ class _ReceiptCameraScreenState extends ConsumerState<ReceiptCameraScreen>
   int? _viewer;
   bool _dialogOpen = false;
   VoidCallback? _lastPick;
+
+  /// How many times a photo arrived at each place: a new number plays the thumbnail's
+  /// arrival again (a new shot, a gallery pick, a replacement).
+  final Map<int, int> _arrivals = {};
 
   ReceiptScanViewModel get _scan => ref.read(receiptScanProvider.notifier);
 
@@ -173,20 +179,40 @@ class _ReceiptCameraScreenState extends ConsumerState<ReceiptCameraScreen>
     final shot = await session.capture();
     if (!mounted) return;
     setState(() => _shooting = false);
-    if (shot case Ok(:final value)) _scan.addShot(value);
+    if (shot case Ok(:final value)) {
+      final retake = ref.read(receiptScanProvider).retake;
+      if (_scan.addShot(value)) {
+        _arrive([retake ?? _scan.photos.length - 1]);
+      }
+    }
   }
 
   /// Several photos from the gallery, as many as there is room for.
-  Future<void> _gallery() {
+  Future<void> _gallery() async {
     _lastPick = _gallery;
-    return _scan.addFromGallery();
+    final retake = ref.read(receiptScanProvider).retake;
+    final added = await _scan.addFromGallery();
+    if (!mounted || added == 0) return;
+    final end = _scan.photos.length;
+    _arrive(
+      retake != null ? [retake] : [for (var i = end - added; i < end; i++) i],
+    );
   }
 
-  /// An empty place: photos from the gallery, the first into that place.
-  Future<void> _galleryInto(int slot) {
-    _lastPick = () => _galleryInto(slot);
-    return _scan.addFromGallery(into: slot);
+  /// The viewer's Gallery: one photo replaces the photo at [index].
+  Future<void> _replace(int index) async {
+    _lastPick = () => _replace(index);
+    if (await _scan.replaceFromGallery(index) && mounted) {
+      _arrive([index]);
+    }
   }
+
+  /// The photos at [indices] (new, or replaced) arrive in their places.
+  void _arrive(List<int> indices) => setState(() {
+    for (final i in indices) {
+      _arrivals[i] = (_arrivals[i] ?? 0) + 1;
+    }
+  });
 
   Future<void> _read() => _scan.read(
     language: receiptLanguage(context),
@@ -265,10 +291,10 @@ class _ReceiptCameraScreenState extends ConsumerState<ReceiptCameraScreen>
     ref.listen(receiptScanProvider.select((s) => s.pickFailed), (_, failed) {
       if (failed) _onPickFailed();
     });
-    final slots = _scan.slots;
+    final photos = scan.photos == 0 ? const <Uint8List>[] : _scan.photos;
     final canRead = scan.photos > 0 && !scan.busy && !_dialogOpen;
     // While reading, the viewfinder shows the first photo instead of the live picture.
-    final reading = scan.busy ? _scan.photos.firstOrNull : null;
+    final reading = scan.busy ? photos.firstOrNull : null;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -310,43 +336,33 @@ class _ReceiptCameraScreenState extends ConsumerState<ReceiptCameraScreen>
                   ),
                   Expanded(
                     child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: t.gutter,
-                        vertical: 4,
-                      ),
-                      child: Center(
-                        child: AspectRatio(
-                          aspectRatio: 3 / 4,
-                          child: _Viewfinder(
-                            key: const Key('cameraViewfinder'),
-                            session: _session,
-                            reading: reading,
-                            cam: _cam,
-                            fade: _fade,
-                            status: scan.busy
-                                ? (scan.slow
-                                      ? l10n.stillReading
-                                      : l10n.readingReceipt)
-                                : null,
-                            onAction: _cameraAction,
-                            onFocus: (_) {},
-                          ),
-                        ),
+                      padding: EdgeInsets.fromLTRB(t.gutter, 4, t.gutter, 8),
+                      child: _Viewfinder(
+                        key: const Key('cameraViewfinder'),
+                        session: _session,
+                        reading: reading,
+                        cam: _cam,
+                        fade: _fade,
+                        status: scan.busy
+                            ? (scan.slow
+                                  ? l10n.stillReading
+                                  : l10n.readingReceipt)
+                            : null,
+                        photos: photos,
+                        retake: scan.retake,
+                        busy: scan.busy,
+                        arrivals: _arrivals,
+                        onThumb: (i) {
+                          if (scan.retake == i) {
+                            _scan.cancelRetake();
+                          } else {
+                            setState(() => _viewer = i);
+                          }
+                        },
+                        onAction: _cameraAction,
+                        onFocus: (_) {},
                       ),
                     ),
-                  ),
-                  _Slots(
-                    slots: slots,
-                    retake: scan.retake,
-                    busy: scan.busy,
-                    onFilled: (i) {
-                      if (scan.retake == i) {
-                        _scan.cancelRetake();
-                      } else {
-                        setState(() => _viewer = i);
-                      }
-                    },
-                    onEmpty: scan.canAddPhoto ? _galleryInto : null,
                   ),
                   Padding(
                     padding: EdgeInsets.fromLTRB(t.gutter, 4, t.gutter, 16),
@@ -394,23 +410,26 @@ class _ReceiptCameraScreenState extends ConsumerState<ReceiptCameraScreen>
                 ],
               ),
             ),
-            if (_viewer case final i? when slots[i] != null)
+            if (_viewer case final i? when i < photos.length)
               Positioned.fill(
                 child: _PhotoViewer(
                   key: const Key('photoViewer'),
-                  photo: slots[i]!,
+                  photo: photos[i],
                   index: i,
+                  count: photos.length,
                   onClose: _close,
                   onDelete: () {
                     final i = _viewer!;
-                    setState(() => _viewer = null);
+                    setState(() {
+                      _viewer = null;
+                      _arrivals.clear();
+                    });
                     _scan.removePhoto(i);
                   },
                   onGallery: () {
                     final i = _viewer!;
                     setState(() => _viewer = null);
-                    _lastPick = () => _scan.replaceFromGallery(i);
-                    _scan.replaceFromGallery(i);
+                    _replace(i);
                   },
                   onRetake: () {
                     final i = _viewer!;
@@ -439,7 +458,8 @@ class _Dim extends StatelessWidget {
 }
 
 /// The viewfinder card: a calm placeholder, the picture fading in over it, the state of a
-/// camera that cannot be used (with its button), and the reading veil.
+/// camera that cannot be used (with its button), the photos' plate in the top-left
+/// corner, and while reading a light veil with the pill at the bottom.
 class _Viewfinder extends StatelessWidget {
   const _Viewfinder({
     super.key,
@@ -448,6 +468,11 @@ class _Viewfinder extends StatelessWidget {
     required this.cam,
     required this.fade,
     required this.status,
+    required this.photos,
+    required this.retake,
+    required this.busy,
+    required this.arrivals,
+    required this.onThumb,
     required this.onAction,
     required this.onFocus,
   });
@@ -461,6 +486,11 @@ class _Viewfinder extends StatelessWidget {
 
   /// The reading text, or null when nothing is being read.
   final String? status;
+  final List<Uint8List> photos;
+  final int? retake;
+  final bool busy;
+  final Map<int, int> arrivals;
+  final ValueChanged<int> onThumb;
   final VoidCallback onAction;
   final void Function(Offset) onFocus;
 
@@ -544,24 +574,134 @@ class _Viewfinder extends StatelessWidget {
             Positioned.fill(
               child: AbsorbPointer(
                 child: ColoredBox(
-                  color: t.surface.withValues(alpha: 0.8),
-                  child: Center(
+                  key: const Key('cameraVeil'),
+                  color: t.surface.withValues(alpha: 0.3),
+                ),
+              ),
+            ),
+          Positioned.fill(
+            key: const ValueKey('photoPlate'),
+            child: _Plate(
+              photos: photos,
+              retake: retake,
+              busy: busy,
+              arrivals: arrivals,
+              onTap: onThumb,
+            ),
+          ),
+          Positioned.fill(
+            key: const ValueKey('readingPill'),
+            child: _ReadingPill(status: status),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The reading message: a pill in the style of the toast that slides up from the bottom
+/// of the viewfinder and fades in when a reading starts, and goes back down when it ends.
+class _ReadingPill extends StatefulWidget {
+  const _ReadingPill({required this.status});
+
+  /// The text, or null when nothing is being read.
+  final String? status;
+
+  @override
+  State<_ReadingPill> createState() => _ReadingPillState();
+}
+
+class _ReadingPillState extends State<_ReadingPill>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 250),
+  );
+
+  /// The last text, kept while the pill slides away.
+  String? _text;
+
+  @override
+  void initState() {
+    super.initState();
+    _text = widget.status;
+    if (_text != null) _controller.forward();
+  }
+
+  @override
+  void didUpdateWidget(_ReadingPill old) {
+    super.didUpdateWidget(old);
+    if (widget.status != null) {
+      _text = widget.status;
+      _controller.forward();
+    } else {
+      _controller.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final theme = Theme.of(context);
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) {
+          final text = _text;
+          if (text == null ||
+              (_controller.isDismissed && widget.status == null)) {
+            return const SizedBox.shrink();
+          }
+          final v = Curves.easeOutCubic.transform(_controller.value);
+          return Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: FractionalTranslation(
+                translation: Offset(0, (1 - v) * 2),
+                child: Opacity(
+                  opacity: v,
+                  child: DecoratedBox(
+                    key: const Key('cameraPill'),
+                    decoration: BoxDecoration(
+                      color: t.surface,
+                      borderRadius: BorderRadius.circular(t.radiusButton),
+                      boxShadow: t.depth > 0 ? t.raised(0.6) : null,
+                      border: t.depth == 0
+                          ? Border.all(color: t.line, width: t.lineWidth)
+                          : null,
+                    ),
                     child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 12,
+                      ),
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          CircularProgressIndicator(
-                            key: const Key('cameraBusy'),
-                            color: t.text,
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            status!,
-                            key: const Key('cameraStatus'),
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.titleMedium!.copyWith(
+                          SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              key: const Key('cameraBusy'),
+                              strokeWidth: 2,
                               color: t.text,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Flexible(
+                            child: Text(
+                              text,
+                              key: const Key('cameraStatus'),
+                              style: theme.textTheme.bodyMedium!.copyWith(
+                                color: t.text,
+                              ),
                             ),
                           ),
                         ],
@@ -571,7 +711,8 @@ class _Viewfinder extends StatelessWidget {
                 ),
               ),
             ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -662,93 +803,158 @@ class _Shutter extends StatelessWidget {
   }
 }
 
-/// The three fixed places for the photos. A filled place opens its photo, an empty one
-/// picks photos from the gallery (the first lands in it); the place being retaken is
-/// outlined.
-class _Slots extends StatelessWidget {
-  const _Slots({
-    required this.slots,
+/// The photos' plate in the top-left corner of the viewfinder: a surface that shares the
+/// card's corner and flows into the page colour, with the thumbnails in a column on it,
+/// top to bottom. It grows and shrinks with the number of photos; no photo, no plate.
+/// The thumbnails are scaled down so that five of them never take more than 70% of the
+/// card's height.
+class _Plate extends StatelessWidget {
+  const _Plate({
+    required this.photos,
     required this.retake,
     required this.busy,
-    required this.onFilled,
-    required this.onEmpty,
+    required this.arrivals,
+    required this.onTap,
   });
 
-  /// The photos by place (null = empty).
-  final List<Uint8List?> slots;
+  static const double thumbWidth = 44;
+  static const double thumbHeight = 58;
+  static const double gap = 8;
+  static const double padding = 8;
+
+  /// The outline around a thumbnail (inside its box), clear except for a retake.
+  static const double rim = 2.5;
+
+  final List<Uint8List> photos;
   final int? retake;
   final bool busy;
-  final ValueChanged<int> onFilled;
-  final ValueChanged<int>? onEmpty;
+
+  /// How many times a photo arrived at each place (see the screen's `_arrivals`).
+  final Map<int, int> arrivals;
+  final ValueChanged<int> onTap;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final l10n = context.l10n;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          for (var i = 0; i < slots.length; i++)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: _Dim(
-                dim: busy,
-                child: Semantics(
-                  button: true,
-                  label: l10n.receiptPhotoSlot(i + 1),
-                  child: GestureDetector(
-                    key: ValueKey('slot-$i'),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: busy
-                        ? null
-                        : slots[i] != null
-                        ? () => onFilled(i)
-                        : onEmpty == null
-                        ? null
-                        : () => onEmpty!(i),
-                    child: DecoratedBox(
-                      key: ValueKey('slotFrame-$i'),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(t.radiusRow + 4),
-                        border: Border.all(
-                          color: retake == i
-                              ? t.text.withValues(alpha: 0.55)
-                              : t.background,
-                          width: 2.5,
-                        ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(4),
-                        child: SizedBox(
-                          width: 54,
-                          height: 54,
-                          child: slots[i] != null
-                              ? _Thumb(bytes: slots[i]!)
-                              : Inset(
-                                  radius: t.radiusRow,
-                                  child: Center(
-                                    child: Text(
-                                      '${i + 1}',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodyMedium!
-                                          .copyWith(color: t.muted),
-                                    ),
-                                  ),
-                                ),
+    const most = ReceiptParsingRepository.maxPhotos;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final room = box.maxHeight * 0.7 - 2 * padding - (most - 1) * gap;
+        final scale = (room / (most * thumbHeight)).clamp(0.4, 1.0);
+        final w = thumbWidth * scale;
+        final h = thumbHeight * scale;
+        final n = photos.length;
+        final target = n == 0
+            ? Size.zero
+            : Size(w + 2 * padding, n * h + (n - 1) * gap + 2 * padding);
+        return Stack(
+          children: [
+            Positioned(
+              left: 0,
+              top: 0,
+              child: TweenAnimationBuilder<Size?>(
+                tween: SizeTween(end: target),
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOut,
+                builder: (_, size, _) => CustomPaint(
+                  key: const Key('cameraPlate'),
+                  size: size ?? Size.zero,
+                  painter: _PlatePainter(
+                    color: t.surface,
+                    radius: t.radiusCard,
+                    fillet: t.radiusCard / 2,
+                  ),
+                ),
+              ),
+            ),
+            for (var i = 0; i < n; i++)
+              Positioned(
+                left: padding,
+                top: padding + i * (h + gap),
+                width: w,
+                height: h,
+                child: _Arrival(
+                  key: ValueKey('arrival-$i-${arrivals[i] ?? 0}'),
+                  child: Opacity(
+                    opacity: busy ? 0.5 : 1,
+                    child: Semantics(
+                      button: true,
+                      label: l10n.receiptPhotoSlot(i + 1),
+                      child: GestureDetector(
+                        key: ValueKey('slot-$i'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: busy ? null : () => onTap(i),
+                        child: DecoratedBox(
+                          key: ValueKey('slotFrame-$i'),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(
+                              _Thumb.radius(t) + rim,
+                            ),
+                            border: Border.all(
+                              color: retake == i
+                                  ? t.text.withValues(alpha: 0.55)
+                                  : t.surface.withValues(alpha: 0),
+                              width: rim,
+                            ),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(rim),
+                            child: _Thumb(bytes: photos[i]),
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
+}
+
+/// The plate's outline: the card's corner, a rounded free corner at the bottom right,
+/// and a concave fillet at each of the two junctions with the card's edges, so that the
+/// plate reads as the page flowing into the viewfinder.
+class _PlatePainter extends CustomPainter {
+  const _PlatePainter({
+    required this.color,
+    required this.radius,
+    required this.fillet,
+  });
+
+  final Color color;
+  final double radius;
+  final double fillet;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final w = size.width;
+    final h = size.height;
+    final r = math.min(radius, math.min(w, h) / 2);
+    final f = math.min(fillet, math.min(w, h) - r);
+    final path = Path()
+      ..moveTo(0, 0)
+      ..lineTo(w + f, 0)
+      ..arcToPoint(Offset(w, f), radius: Radius.circular(f), clockwise: false)
+      ..lineTo(w, h - r)
+      ..arcToPoint(Offset(w - r, h), radius: Radius.circular(r))
+      ..lineTo(f, h)
+      ..arcToPoint(
+        Offset(0, h + f),
+        radius: Radius.circular(f),
+        clockwise: false,
+      )
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_PlatePainter old) =>
+      color != old.color || radius != old.radius || fillet != old.fillet;
 }
 
 class _Thumb extends StatelessWidget {
@@ -756,24 +962,50 @@ class _Thumb extends StatelessWidget {
 
   final Uint8List bytes;
 
+  /// The rounding of a thumbnail.
+  static double radius(AppTokens t) => t.radiusCard / 2;
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(t.radiusRow),
+        borderRadius: BorderRadius.circular(radius(t)),
         boxShadow: t.raised(0.5),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(t.radiusRow),
-        child: Image.memory(
-          bytes,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => ColoredBox(color: t.tint),
+        borderRadius: BorderRadius.circular(radius(t)),
+        child: SizedBox.expand(
+          child: Image.memory(
+            bytes,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => ColoredBox(color: t.tint),
+          ),
         ),
       ),
     );
   }
+}
+
+/// A thumbnail arriving in its place: it grows from a little smaller and fades in.
+class _Arrival extends StatelessWidget {
+  const _Arrival({super.key, required this.child});
+
+  static const duration = Duration(milliseconds: 220);
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: duration,
+    curve: Curves.easeOutCubic,
+    builder: (_, v, child) => Opacity(
+      opacity: v,
+      child: Transform.scale(scale: 0.7 + 0.3 * v, child: child),
+    ),
+    child: child,
+  );
 }
 
 /// One photo at full size, with what can be done to it.
@@ -782,6 +1014,7 @@ class _PhotoViewer extends StatelessWidget {
     super.key,
     required this.photo,
     required this.index,
+    required this.count,
     required this.onClose,
     required this.onDelete,
     required this.onGallery,
@@ -790,8 +1023,9 @@ class _PhotoViewer extends StatelessWidget {
 
   final Uint8List photo;
 
-  /// The place of the photo.
+  /// The place of the photo in the list, and how many photos there are.
   final int index;
+  final int count;
   final VoidCallback onClose;
   final VoidCallback onDelete;
   final VoidCallback onGallery;
@@ -818,7 +1052,7 @@ class _PhotoViewer extends StatelessWidget {
                   ),
                   Expanded(
                     child: Text(
-                      '${index + 1} / ${ReceiptParsingRepository.maxPhotos}',
+                      '${index + 1} / $count',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.titleMedium!
                           .copyWith(color: t.muted),

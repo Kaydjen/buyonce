@@ -44,7 +44,7 @@ class ReceiptParsingRepository {
   final GeminiClient _client;
 
   /// A long receipt is photographed in parts; more parts than this are not sent.
-  static const maxPhotos = 3;
+  static const maxPhotos = 5;
 
   /// Most catalog names a prompt carries (the same cut as for one item photo).
   static const maxKnownNames = NameSuggestionRepository.maxKnownNames;
