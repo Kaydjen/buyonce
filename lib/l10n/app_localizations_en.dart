@@ -611,18 +611,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get receiptFoundTitle => 'Found on the receipt';
 
   @override
-  String get receiptFromList => 'From the list';
+  String get receiptFromList => 'Known products';
 
   @override
-  String get receiptNotFromList => 'Not from the list';
+  String get receiptNotFromList => 'New products';
 
   @override
   String receiptOfCount(int ticked, int total) {
     return '$ticked of $total';
   }
-
-  @override
-  String get receiptNewTag => 'new';
 
   @override
   String markAsBought(int count) {

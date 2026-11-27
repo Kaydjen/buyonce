@@ -1145,13 +1145,13 @@ abstract class AppLocalizations {
   /// No description provided for @receiptFromList.
   ///
   /// In en, this message translates to:
-  /// **'From the list'**
+  /// **'Known products'**
   String get receiptFromList;
 
   /// No description provided for @receiptNotFromList.
   ///
   /// In en, this message translates to:
-  /// **'Not from the list'**
+  /// **'New products'**
   String get receiptNotFromList;
 
   /// No description provided for @receiptOfCount.
@@ -1159,12 +1159,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{ticked} of {total}'**
   String receiptOfCount(int ticked, int total);
-
-  /// No description provided for @receiptNewTag.
-  ///
-  /// In en, this message translates to:
-  /// **'new'**
-  String get receiptNewTag;
 
   /// No description provided for @markAsBought.
   ///

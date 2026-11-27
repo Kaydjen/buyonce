@@ -29,7 +29,7 @@ import 'receipt_photo_viewer.dart';
 ///
 /// Page 1 asks about the lines the app is not sure of ("Is this your Milk?": Yes, or
 /// "No, other" with a picker); it is skipped when there is nothing to ask. Page 2,
-/// "Found on the receipt", shows two groups ("From the list" and "Not from the list")
+/// "Found on the receipt", shows two groups ("Known products" and "New products")
 /// whose rows are ticked or not, and one button that writes what is ticked. Nothing
 /// appears, disappears or moves: a control that cannot act is disabled. Back from page 2
 /// returns to page 1 with the answers; back from the first page asks before leaving.
@@ -44,7 +44,9 @@ class ReceiptReviewScreen extends ConsumerStatefulWidget {
 class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
   late bool _onQuestions;
   bool _marking = false;
-  final _open = {ReviewGroup.fromList: true, ReviewGroup.notFromList: false};
+
+  /// The groups the user opened or closed; the others follow [_openByDefault].
+  final _open = <ReviewGroup, bool>{};
 
   ReceiptReviewViewModel get _vm => ref.read(receiptReviewProvider.notifier);
 
@@ -271,14 +273,15 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               CardTitle(l10n.receiptFoundTitle),
-              const _CardGroove(),
-              ..._group(review, ReviewGroup.fromList, l10n.receiptFromList),
-              const _CardGroove(),
-              ..._group(
-                review,
-                ReviewGroup.notFromList,
-                l10n.receiptNotFromList,
-              ),
+              // An empty group is not shown.
+              for (final (group, name) in [
+                (ReviewGroup.fromList, l10n.receiptFromList),
+                (ReviewGroup.notFromList, l10n.receiptNotFromList),
+              ])
+                if (review.groupRows(group).isNotEmpty) ...[
+                  const _CardGroove(),
+                  ..._group(review, group, name),
+                ],
             ],
           ),
         ),
@@ -286,9 +289,14 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
     );
   }
 
+  /// The known products are open; the new ones too when they are the only group.
+  bool _openByDefault(ReceiptReview review, ReviewGroup group) =>
+      group == ReviewGroup.fromList ||
+      review.groupRows(ReviewGroup.fromList).isEmpty;
+
   List<Widget> _group(ReceiptReview review, ReviewGroup group, String name) {
     final rows = review.groupRows(group);
-    final open = _open[group]!;
+    final open = _open[group] ?? _openByDefault(review, group);
     final ticked = review.groupTicked(group);
     final total = review.groupTotal(group);
     final changeable = rows.any((r) => !r.locked);
@@ -603,14 +611,6 @@ class _ItemRow extends StatelessWidget {
                               style: theme.bodyLarge,
                             ),
                           ),
-                          if (row.isNew && row.checked) ...[
-                            const SizedBox(width: 8),
-                            Text(
-                              context.l10n.receiptNewTag,
-                              key: ValueKey('new-${row.id}'),
-                              style: theme.bodySmall!.copyWith(color: t.muted),
-                            ),
-                          ],
                         ],
                       ),
                       Text(

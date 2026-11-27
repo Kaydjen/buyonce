@@ -392,14 +392,14 @@ void main() {
   });
 
   group('screen 2, found on the receipt', () {
-    testWidgets('"From the list" is open, "Not from the list" is closed', (
+    testWidgets('"Known products" is open, "New products" is closed', (
       tester,
     ) async {
       await openReview(tester);
       await next(tester);
       expect(find.text('FOUND ON THE RECEIPT'), findsOneWidget);
-      expect(find.text('From the list'), findsOneWidget);
-      expect(find.text('Not from the list'), findsOneWidget);
+      expect(find.text('Known products'), findsOneWidget);
+      expect(find.text('New products'), findsOneWidget);
       for (final id in ['r0', 'r1', 'r2', 'r3']) {
         expect(find.byKey(ValueKey('row-$id')), findsOneWidget);
       }
@@ -486,7 +486,7 @@ void main() {
       expect(markLabel(tester), 'Mark as bought: 2');
     });
 
-    testWidgets('a whole row toggles; a ticked new line says "new"', (
+    testWidgets('a whole row toggles; a new line has no "new" tag', (
       tester,
     ) async {
       await openReview(tester);
@@ -496,8 +496,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('name-r4')));
       await tester.pumpAndSettle();
       expect(ticked(tester, 'r4'), isTrue);
-      expect(find.byKey(const ValueKey('new-r4')), findsOneWidget);
-      expect(find.text('new'), findsOneWidget);
+      expect(find.text('new'), findsNothing);
       expect(countOf(tester, 'notFromList'), '1 of 2');
       expect(markLabel(tester), 'Mark as bought: 2');
       expect(inside('groupTick-notFromList', Icons.remove), findsOneWidget);
@@ -592,6 +591,59 @@ void main() {
       await tester.longPress(find.byKey(const ValueKey('name-r3')));
       await tester.pumpAndSettle();
       expect(find.byType(TextField), findsNothing);
+    });
+
+    testWidgets('an empty group is not shown; a single group is open', (
+      tester,
+    ) async {
+      // Only new lines: one group, open.
+      await openReview(
+        tester,
+        reading: jsonEncode({
+          'currency': 'PLN',
+          'total': '30,00',
+          'lines': [
+            {'raw': 'KOMIN', 'kind': 'item', 'name': 'Komin', 'price': '25,00'},
+            {'raw': 'SOK', 'kind': 'item', 'name': 'Juice', 'price': '5,00'},
+          ],
+        }),
+        matcher: jsonEncode({'matches': []}),
+      );
+      expect(find.byKey(const Key('summaryPage')), findsOneWidget);
+      expect(find.text('Known products'), findsNothing);
+      expect(find.byKey(const ValueKey('groupOpen-fromList')), findsNothing);
+      expect(find.text('New products'), findsOneWidget);
+      expect(find.byKey(const ValueKey('row-r0')), findsOneWidget);
+      expect(find.byKey(const ValueKey('row-r1')), findsOneWidget);
+    });
+
+    testWidgets('no new lines: "New products" is not shown', (tester) async {
+      await openReview(
+        tester,
+        reading: jsonEncode({
+          'currency': 'PLN',
+          'total': '3,50',
+          'lines': [
+            {
+              'raw': 'MLEKO',
+              'kind': 'item',
+              'evidence': 'MLEKO',
+              'meaning': 'MLEKO = Milk',
+              'match': 'Milk',
+              'confidence': 'high',
+              'price': '3,50',
+            },
+          ],
+        }),
+        matcher: jsonEncode({
+          'matches': [
+            {'index': 0, 'evidence': 'MLEKO', 'match': 'Milk'},
+          ],
+        }),
+      );
+      expect(find.text('Known products'), findsOneWidget);
+      expect(find.text('New products'), findsNothing);
+      expect(find.byKey(const ValueKey('row-r0')), findsOneWidget);
     });
 
     testWidgets('the button says what is written: N, one dot; "Nothing to '

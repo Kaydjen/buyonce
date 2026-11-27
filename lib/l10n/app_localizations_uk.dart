@@ -615,18 +615,15 @@ class AppLocalizationsUk extends AppLocalizations {
   String get receiptFoundTitle => 'Знайдено в чеку';
 
   @override
-  String get receiptFromList => 'Зі списку';
+  String get receiptFromList => 'Знайомі товари';
 
   @override
-  String get receiptNotFromList => 'Не зі списку';
+  String get receiptNotFromList => 'Нові товари';
 
   @override
   String receiptOfCount(int ticked, int total) {
     return '$ticked з $total';
   }
-
-  @override
-  String get receiptNewTag => 'новий';
 
   @override
   String markAsBought(int count) {
