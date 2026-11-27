@@ -684,7 +684,9 @@ void main() {
       expect(find.byKey(const ValueKey('row-r1')), findsOneWidget);
     });
 
-    testWidgets('no new lines: "New products" is not shown', (tester) async {
+    testWidgets('only known products: no group header, the rows stand alone', (
+      tester,
+    ) async {
       await openReview(
         tester,
         reading: jsonEncode({
@@ -708,9 +710,14 @@ void main() {
           ],
         }),
       );
-      expect(find.text('Known products'), findsOneWidget);
+      expect(find.text('Known products'), findsNothing);
+      expect(find.byKey(const ValueKey('group-fromList')), findsNothing);
       expect(find.text('New products'), findsNothing);
       expect(find.byKey(const ValueKey('row-r0')), findsOneWidget);
+      // The row still toggles.
+      await tester.tap(find.byKey(const ValueKey('name-r0')));
+      await tester.pumpAndSettle();
+      expect(markLabel(tester), 'Nothing to mark');
     });
 
     testWidgets('the button says what is written: N, one dot; "Nothing to '

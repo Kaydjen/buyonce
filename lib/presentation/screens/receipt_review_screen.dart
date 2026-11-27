@@ -296,7 +296,7 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
               ])
                 if (review.groupRows(group).isNotEmpty) ...[
                   const _CardGroove(),
-                  ..._group(review, group, name),
+                  ..._group(review, group, name, header: _needsHeader(review)),
                 ],
             ],
           ),
@@ -310,25 +310,36 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
       group == ReviewGroup.fromList ||
       review.groupRows(ReviewGroup.fromList).isEmpty;
 
-  List<Widget> _group(ReceiptReview review, ReviewGroup group, String name) {
+  /// "Known products" alone needs no header (it only confuses): its rows stand right
+  /// under the title. "New products" keeps its header, which says the rows are new.
+  bool _needsHeader(ReceiptReview review) =>
+      review.groupRows(ReviewGroup.notFromList).isNotEmpty;
+
+  List<Widget> _group(
+    ReceiptReview review,
+    ReviewGroup group,
+    String name, {
+    required bool header,
+  }) {
     final rows = review.groupRows(group);
-    final open = _open[group] ?? _openByDefault(review, group);
+    final open = !header || (_open[group] ?? _openByDefault(review, group));
     final ticked = review.groupTicked(group);
     final total = review.groupTotal(group);
     final changeable = rows.any((r) => !r.locked);
     return [
-      _GroupRow(
-        key: ValueKey('group-${group.name}'),
-        group: group,
-        name: name,
-        open: open,
-        count: ticked == total
-            ? '$total'
-            : context.l10n.receiptOfCount(ticked, total),
-        tick: review.groupTick(group),
-        onOpen: () => setState(() => _open[group] = !open),
-        onTick: changeable && !_marking ? () => _vm.toggleGroup(group) : null,
-      ),
+      if (header)
+        _GroupRow(
+          key: ValueKey('group-${group.name}'),
+          group: group,
+          name: name,
+          open: open,
+          count: ticked == total
+              ? '$total'
+              : context.l10n.receiptOfCount(ticked, total),
+          tick: review.groupTick(group),
+          onOpen: () => setState(() => _open[group] = !open),
+          onTick: changeable && !_marking ? () => _vm.toggleGroup(group) : null,
+        ),
       if (open)
         for (final row in rows)
           _ItemRow(
