@@ -328,7 +328,12 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
           buttonKey: const Key('markReceipt'),
           label: n == 0 ? l10n.nothingToMark : l10n.markAsBought(n),
           dot: n > 0 && !_marking,
-          onPressed: n == 0 || _marking ? null : _mark,
+          // Nothing ticked: the button closes the review without marking.
+          onPressed: _marking
+              ? null
+              : n == 0
+              ? () => Navigator.of(context).pop()
+              : _mark,
         ),
       ),
     );

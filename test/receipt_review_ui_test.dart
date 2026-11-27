@@ -595,7 +595,7 @@ void main() {
     });
 
     testWidgets('the button says what is written: N, one dot; "Nothing to '
-        'mark" is off, no dot', (tester) async {
+        'mark" is on, no dot', (tester) async {
       final rig = await openReview(
         tester,
         reading: defaultAnswer,
@@ -604,7 +604,7 @@ void main() {
       // Milk is a question, nothing is ticked.
       await next(tester);
       expect(markLabel(tester), 'Nothing to mark');
-      expect(markOn(tester), isFalse);
+      expect(markOn(tester), isTrue);
       expect(find.byType(AccentDot), findsNothing);
       await tester.tap(find.byKey(const ValueKey('name-r0')));
       await tester.pumpAndSettle();
@@ -612,6 +612,24 @@ void main() {
       expect(markOn(tester), isTrue);
       expect(find.byType(AccentDot), findsOneWidget);
       expect(reviewOf(rig).checkedCount, 1);
+    });
+
+    testWidgets('"Nothing to mark" closes the review without marking and '
+        'without a dialog', (tester) async {
+      final rig = await openReview(
+        tester,
+        reading: defaultAnswer,
+        matcher: oneMatcher,
+      );
+      await next(tester);
+      await tapKey(tester, 'markReceipt');
+      expect(find.byKey(const Key('summaryPage')), findsNothing);
+      expect(find.text('Leave without marking?'), findsNothing);
+      final s = rig.container.read(listViewModelProvider).requireValue;
+      expect(
+        s.trips.where((t) => t.userId == s.userId && t.marks.isNotEmpty),
+        isEmpty,
+      );
     });
 
     testWidgets('Mark writes exactly N, closes, and the toast says N', (
