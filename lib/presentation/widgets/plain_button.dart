@@ -10,17 +10,28 @@ class PlainButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.raised = false,
+    this.compact = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool raised;
 
+  /// Narrow sides and a label that shrinks to fit: for three buttons in one row.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final soft = raised && t.depth > 0;
     final enabled = onPressed != null;
+    final text = Text(
+      label,
+      style: t.controlStyle(
+        Theme.of(context).textTheme.titleMedium!
+            .copyWith(color: raised ? t.text : t.muted),
+      ),
+    );
     return Opacity(
       opacity: enabled ? 1 : 0.5,
       child: DecoratedBox(
@@ -34,18 +45,12 @@ class PlainButton extends StatelessWidget {
             backgroundColor: soft || raised ? t.surface : t.tint,
             foregroundColor: raised ? t.text : t.muted,
             minimumSize: const Size(0, 52),
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+            padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 24),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(t.radiusButton),
             ),
           ),
-          child: Text(
-            label,
-            style: t.controlStyle(
-              Theme.of(context).textTheme.titleMedium!
-                  .copyWith(color: raised ? t.text : t.muted),
-            ),
-          ),
+          child: compact ? FittedBox(fit: BoxFit.scaleDown, child: text) : text,
         ),
       ),
     );

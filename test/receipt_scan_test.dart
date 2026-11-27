@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -115,21 +116,19 @@ void main() {
     expect(photos.galleryOpened, 1);
   });
 
-  test(
-    'a closed gallery adds nothing, a broken one reports a problem',
-    () async {
-      final (c, _, _) = await _rig(gallery: [const []]);
-      final vm = c.read(receiptScanProvider.notifier);
-      expect(await vm.addFromGallery(), 0);
-      expect(c.read(receiptScanProvider).problem, isNull);
+  test('a closed gallery adds nothing, a broken one says so', () async {
+    final (c, _, _) = await _rig(gallery: [const []]);
+    final vm = c.read(receiptScanProvider.notifier);
+    expect(await vm.addFromGallery(), 0);
+    expect(c.read(receiptScanProvider).problem, isNull);
 
-      final (c2, _, _) = await _rig(photoError: true);
-      expect(await c2.read(receiptScanProvider.notifier).addFromGallery(), 0);
-      expect(c2.read(receiptScanProvider).problem, isA<GeminiFailed>());
-      c2.read(receiptScanProvider.notifier).problemShown();
-      expect(c2.read(receiptScanProvider).problem, isNull);
-    },
-  );
+    final (c2, _, _) = await _rig(photoError: true);
+    expect(await c2.read(receiptScanProvider.notifier).addFromGallery(), 0);
+    expect(c2.read(receiptScanProvider).pickFailed, isTrue);
+    expect(c2.read(receiptScanProvider).problem, isNull);
+    c2.read(receiptScanProvider.notifier).problemShown();
+    expect(c2.read(receiptScanProvider).pickFailed, isFalse);
+  });
 
   test('a shot can be taken back', () async {
     final (c, _, _) = await _rig();
@@ -175,6 +174,98 @@ void main() {
     expect(c.read(receiptScanProvider).photos, 1);
     vm.reset();
     expect(c.read(receiptScanProvider).photos, 0);
+  });
+
+  test(
+    'removing a photo shifts the later ones left and the retake with them',
+    () async {
+      final (c, _, _) = await _rig();
+      final vm = c.read(receiptScanProvider.notifier);
+      for (final n in [1, 2, 3]) {
+        vm.addShot(Uint8List.fromList([n]));
+      }
+      vm.startRetake(2);
+      vm.removePhoto(0);
+      expect(vm.photos.map((p) => p.single), [2, 3]);
+      expect(c.read(receiptScanProvider).retake, 1);
+      vm.removePhoto(1); // the retaken one: the retake ends with it
+      expect(c.read(receiptScanProvider).retake, isNull);
+      expect(vm.photos.map((p) => p.single), [2]);
+    },
+  );
+
+  test(
+    'a retake: the next shot replaces that photo, even with three',
+    () async {
+      final (c, _, _) = await _rig();
+      final vm = c.read(receiptScanProvider.notifier);
+      for (final n in [1, 2, 3]) {
+        vm.addShot(Uint8List.fromList([n]));
+      }
+      expect(vm.addShot(Uint8List.fromList([9])), isFalse); // full
+      vm.startRetake(1);
+      expect(c.read(receiptScanProvider).canAddPhoto, isTrue);
+      expect(vm.addShot(Uint8List.fromList([9])), isTrue);
+      expect(vm.photos.map((p) => p.single), [1, 9, 3]);
+      expect(c.read(receiptScanProvider).retake, isNull);
+      vm.startRetake(0);
+      vm.cancelRetake();
+      expect(c.read(receiptScanProvider).retake, isNull);
+      expect(c.read(receiptScanProvider).canAddPhoto, isFalse);
+    },
+  );
+
+  test('a retake takes one photo from the gallery, in its place', () async {
+    final (c, photos, _) = await _rig(
+      gallery: [
+        [
+          Uint8List.fromList([7]),
+          Uint8List.fromList([8]),
+        ],
+        [
+          Uint8List.fromList([5]),
+        ],
+      ],
+    );
+    final vm = c.read(receiptScanProvider.notifier);
+    for (final n in [1, 2, 3]) {
+      vm.addShot(Uint8List.fromList([n]));
+    }
+    vm.startRetake(2);
+    expect(await vm.addFromGallery(), 1);
+    expect(vm.photos.map((p) => p.single), [1, 2, 7]);
+    // The viewer's "Gallery" replaces one photo too.
+    await vm.replaceFromGallery(0);
+    expect(vm.photos.map((p) => p.single), [5, 2, 7]);
+    expect(photos.galleryOpened, 2);
+  });
+
+  test('reading drops a pending retake', () async {
+    final (c, _, _) = await _rig();
+    final vm = c.read(receiptScanProvider.notifier);
+    vm.addShot(_jpeg);
+    vm.startRetake(0);
+    await _read(c);
+    expect(c.read(receiptScanProvider).retake, isNull);
+    expect(c.read(receiptScanProvider).reviewReady, isTrue);
+  });
+
+  test('a cancelled reading keeps the photos and ignores the answer', () async {
+    final gate = Completer<void>();
+    final (c, _, api) = await _rig();
+    api.gate = gate.future;
+    final vm = c.read(receiptScanProvider.notifier);
+    vm.addShot(_jpeg);
+    final reading = _read(c);
+    await Future<void>.delayed(Duration.zero);
+    expect(c.read(receiptScanProvider).busy, isTrue);
+    vm.cancelRead();
+    expect(c.read(receiptScanProvider).busy, isFalse);
+    expect(c.read(receiptScanProvider).photos, 1);
+    gate.complete();
+    await reading;
+    expect(c.read(receiptScanProvider).reviewReady, isFalse);
+    expect(c.read(receiptReviewProvider), isNull);
   });
 
   test(

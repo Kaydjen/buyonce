@@ -13,6 +13,7 @@ class AccentButton extends StatelessWidget {
     this.onLongPress,
     this.buttonKey,
     this.done = false,
+    this.dot = true,
   });
 
   final String label;
@@ -22,6 +23,10 @@ class AccentButton extends StatelessWidget {
 
   /// The action has just happened: a check takes the place of the dot.
   final bool done;
+
+  /// False keeps the room of the dot but leaves it out: a disabled control carries no
+  /// accent, and nothing moves when it is enabled again.
+  final bool dot;
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +60,10 @@ class AccentButton extends StatelessWidget {
                   Icon(Icons.check, size: 20, color: t.text),
                   const SizedBox(width: 8),
                 ] else if (!t.accentAsText) ...[
-                  const AccentDot(size: 9),
+                  if (dot)
+                    const AccentDot(size: 9)
+                  else
+                    const SizedBox(width: 9, height: 9),
                   const SizedBox(width: 10),
                 ],
                 Text(

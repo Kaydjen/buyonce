@@ -19,8 +19,11 @@ class ReceiptScanState {
   const ReceiptScanState({
     this.photos = 0,
     this.busy = false,
+    this.slow = false,
     this.problem,
+    this.pickFailed = false,
     this.reviewReady = false,
+    this.retake,
   });
 
   /// Photos of the receipt taken so far (kept in memory only).
@@ -29,14 +32,24 @@ class ReceiptScanState {
   /// A photo is being read.
   final bool busy;
 
+  /// The reading has taken longer than [readingSlowAfterProvider].
+  final bool slow;
+
   /// Why the last reading gave nothing; the screen shows it once and calls
   /// [ReceiptScanViewModel.problemShown].
   final GeminiOutcome? problem;
 
+  /// The gallery could not be opened or read; shown once like [problem].
+  final bool pickFailed;
+
   /// The reading succeeded and [receiptReviewProvider] holds the review.
   final bool reviewReady;
 
-  bool get canAddPhoto => !busy && photos < ReceiptParsingRepository.maxPhotos;
+  /// The photo the next shot or gallery pick replaces (an index), or null.
+  final int? retake;
+
+  bool get canAddPhoto =>
+      !busy && (retake != null || photos < ReceiptParsingRepository.maxPhotos);
 }
 
 /// "Scan a receipt" in Shop: the camera (up to [ReceiptParsingRepository.maxPhotos]
@@ -48,62 +61,138 @@ class ReceiptScanViewModel extends Notifier<ReceiptScanState> {
   static const photoQuality = 85;
 
   final List<Uint8List> _photos = [];
+  int? _retake;
+  int _readToken = 0;
+  Timer? _slowTimer;
 
   @override
-  ReceiptScanState build() => const ReceiptScanState();
+  ReceiptScanState build() {
+    ref.onDispose(() => _slowTimer?.cancel());
+    return const ReceiptScanState();
+  }
+
+  void _emit({
+    bool busy = false,
+    bool slow = false,
+    GeminiOutcome? problem,
+    bool pickFailed = false,
+    bool reviewReady = false,
+  }) {
+    state = ReceiptScanState(
+      photos: _photos.length,
+      busy: busy,
+      slow: slow,
+      problem: problem,
+      pickFailed: pickFailed,
+      reviewReady: reviewReady,
+      retake: _retake,
+    );
+  }
 
   /// The camera screen opened: the connection to Google is opened meanwhile, so it is
   /// ready when the first shot is.
   void warmUp() =>
       unawaited(ref.read(receiptParsingRepositoryProvider).warmUp());
 
-  /// Keeps a shot of the camera screen. False when the limit is reached or a photo is
-  /// being read.
+  /// Keeps a shot of the camera screen; with a retake pending it replaces that photo.
+  /// False when the limit is reached or a photo is being read.
   bool addShot(Uint8List jpeg) {
     if (!state.canAddPhoto) return false;
-    _photos.add(jpeg);
-    state = ReceiptScanState(photos: _photos.length);
+    _put([jpeg]);
+    _emit();
     return true;
   }
 
-  /// Opens the gallery for as many photos as still fit and keeps what was chosen.
-  /// Returns how many were added.
-  Future<int> addFromGallery() async {
+  /// Puts photos in: over the retake target when there is one, else at the end.
+  void _put(List<Uint8List> picked) {
+    final target = _retake;
+    if (target != null && target < _photos.length) {
+      _photos[target] = picked.first;
+    } else {
+      _photos.addAll(
+        picked.take(ReceiptParsingRepository.maxPhotos - _photos.length),
+      );
+    }
+    _retake = null;
+  }
+
+  /// Opens the gallery for as many photos as still fit (at most [limit]; one while a
+  /// retake is pending) and keeps what was chosen. Returns how many were added.
+  Future<int> addFromGallery({int? limit}) async {
     if (!state.canAddPhoto) return 0;
-    final room = ReceiptParsingRepository.maxPhotos - _photos.length;
+    final room = _retake != null
+        ? 1
+        : ReceiptParsingRepository.maxPhotos - _photos.length;
+    final count = limit == null || limit > room ? room : limit;
     final picked = await ref
         .read(photoServiceProvider)
         .pickFromGallery(
           maxSide: photoSide,
           quality: photoQuality,
-          limit: room,
+          limit: count,
         );
     if (!ref.mounted) return 0;
     switch (picked) {
       case Ok(:final value):
-        _photos.addAll(value.take(room));
-        state = ReceiptScanState(photos: _photos.length);
-        return value.take(room).length;
+        final chosen = value.take(count).toList();
+        if (chosen.isEmpty || !state.canAddPhoto) return 0;
+        _put(chosen);
+        _emit();
+        return chosen.length;
       case Failure():
-        state = ReceiptScanState(
-          photos: _photos.length,
-          problem: const GeminiFailed(),
-        );
+        _emit(pickFailed: true);
         return 0;
     }
   }
 
-  /// The user took a shot back.
+  /// Replaces photo [index] by one chosen from the gallery.
+  Future<void> replaceFromGallery(int index) async {
+    if (state.busy || index < 0 || index >= _photos.length) return;
+    final picked = await ref
+        .read(photoServiceProvider)
+        .pickFromGallery(maxSide: photoSide, quality: photoQuality, limit: 1);
+    if (!ref.mounted || state.busy || index >= _photos.length) return;
+    switch (picked) {
+      case Ok(:final value):
+        if (value.isEmpty) return;
+        _photos[index] = value.first;
+        _retake = null;
+        _emit();
+      case Failure():
+        _emit(pickFailed: true);
+    }
+  }
+
+  /// The user took a photo away; the later ones move left.
   void removePhoto(int index) {
     if (state.busy || index < 0 || index >= _photos.length) return;
     _photos.removeAt(index);
-    state = ReceiptScanState(photos: _photos.length);
+    final target = _retake;
+    if (target == index) {
+      _retake = null;
+    } else if (target != null && target > index) {
+      _retake = target - 1;
+    }
+    _emit();
+  }
+
+  /// The next shot or gallery pick replaces photo [index].
+  void startRetake(int index) {
+    if (state.busy || index < 0 || index >= _photos.length) return;
+    _retake = index;
+    _emit();
+  }
+
+  void cancelRetake() {
+    if (_retake == null) return;
+    _retake = null;
+    _emit(busy: state.busy, slow: state.slow);
   }
 
   /// Reads the photos taken so far and opens the review. [language] is the English name
   /// of the app language; [fallbackCurrency] an ISO code for a receipt that shows none.
   /// On success the review opens and the photos stay for it; on a problem they stay for
-  /// a retry.
+  /// a retry. A pending retake is dropped: reading means the photos are as they are.
   Future<void> read({
     required String language,
     required String fallbackCurrency,
@@ -111,12 +200,21 @@ class ReceiptScanViewModel extends Notifier<ReceiptScanState> {
     if (state.busy || _photos.isEmpty) return;
     final list = ref.read(listViewModelProvider).value;
     if (list == null) return;
-    state = ReceiptScanState(photos: _photos.length, busy: true);
+    _retake = null;
+    final token = ++_readToken;
+    _emit(busy: true);
+    _slowTimer?.cancel();
+    _slowTimer = Timer(ref.read(readingSlowAfterProvider), () {
+      if (ref.mounted && token == _readToken && state.busy) {
+        _emit(busy: true, slow: true);
+      }
+    });
+    bool stale() => !ref.mounted || token != _readToken;
     final models = await ref.read(
       geminiModelsProvider(GeminiTask.receipts).future,
     );
     final aliases = await _aliasNames(list);
-    if (!ref.mounted) return;
+    if (stale()) return;
     final result = await ref
         .read(receiptParsingRepositoryProvider)
         .read(
@@ -127,23 +225,29 @@ class ReceiptScanViewModel extends Notifier<ReceiptScanState> {
           fallbackCurrency: fallbackCurrency,
           aliases: aliases,
         );
-    if (!ref.mounted) return;
+    if (stale()) return;
+    _slowTimer?.cancel();
     switch (result) {
       case ParsedReceipt(:final reading):
         final started = ref.read(receiptReviewProvider.notifier).begin(reading);
         if (started) {
           // The photos stay in memory while the review is open: they are what the
           // user checks the matches against. `reset` drops them when it closes.
-          state = ReceiptScanState(photos: _photos.length, reviewReady: true);
+          _emit(reviewReady: true);
         } else {
-          state = ReceiptScanState(
-            photos: _photos.length,
-            problem: const GeminiFailed(),
-          );
+          _emit(problem: const GeminiFailed());
         }
       case NoReceipt(:final outcome):
-        state = ReceiptScanState(photos: _photos.length, problem: outcome);
+        _emit(problem: outcome);
     }
+  }
+
+  /// The user gave up waiting: the answer, when it comes, is ignored; the photos stay.
+  void cancelRead() {
+    if (!state.busy) return;
+    _readToken++;
+    _slowTimer?.cancel();
+    _emit();
   }
 
   /// What the user confirmed before, as printed key -> product name of the list now (a
@@ -179,12 +283,12 @@ class ReceiptScanViewModel extends Notifier<ReceiptScanState> {
   /// The review screen took over; the next scan starts clean.
   void reviewShown() {
     if (!state.reviewReady) return;
-    state = ReceiptScanState(photos: _photos.length);
+    _emit();
   }
 
   void problemShown() {
-    if (state.problem == null) return;
-    state = ReceiptScanState(photos: _photos.length, busy: state.busy);
+    if (state.problem == null && !state.pickFailed) return;
+    _emit(busy: state.busy, slow: state.slow);
   }
 
   /// The photos of the receipt being read or reviewed (memory only).
@@ -192,10 +296,18 @@ class ReceiptScanViewModel extends Notifier<ReceiptScanState> {
 
   /// Drops the photos (the user gave up, or the review is closed).
   void reset() {
+    _readToken++;
+    _slowTimer?.cancel();
     _photos.clear();
+    _retake = null;
     state = const ReceiptScanState();
   }
 }
+
+/// How long a reading may take before the screen says it is still going.
+final readingSlowAfterProvider = Provider<Duration>(
+  (ref) => const Duration(seconds: 20),
+);
 
 final receiptScanProvider =
     NotifierProvider<ReceiptScanViewModel, ReceiptScanState>(

@@ -526,6 +526,44 @@ class AppLocalizationsUk extends AppLocalizations {
   String get closeCamera => 'Закрити';
 
   @override
+  String get allowAccess => 'Дати доступ';
+
+  @override
+  String get openGallery => 'Відкрити галерею';
+
+  @override
+  String get tryAgain => 'Спробувати ще раз';
+
+  @override
+  String get changeKey => 'Змінити ключ';
+
+  @override
+  String get couldntOpenPhoto => 'Не вдалося відкрити фото';
+
+  @override
+  String get readingReceipt => 'Читаю чек…';
+
+  @override
+  String get stillReading => 'Ще читаю, зачекайте';
+
+  @override
+  String get discardPhotos => 'Викинути фото?';
+
+  @override
+  String get discard => 'Викинути';
+
+  @override
+  String get readingLimitReached => 'Ліміт читання вичерпано';
+
+  @override
+  String get retakePhoto => 'Перезняти';
+
+  @override
+  String receiptPhotoSlot(int n) {
+    return 'Фото $n';
+  }
+
+  @override
   String get couldntReadReceipt => 'Не вдалося прочитати чек';
 
   @override

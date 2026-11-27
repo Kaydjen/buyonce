@@ -992,6 +992,78 @@ abstract class AppLocalizations {
   /// **'Close'**
   String get closeCamera;
 
+  /// No description provided for @allowAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow access'**
+  String get allowAccess;
+
+  /// No description provided for @openGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Open gallery'**
+  String get openGallery;
+
+  /// No description provided for @tryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get tryAgain;
+
+  /// No description provided for @changeKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Change key'**
+  String get changeKey;
+
+  /// No description provided for @couldntOpenPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the photo'**
+  String get couldntOpenPhoto;
+
+  /// No description provided for @readingReceipt.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading the receipt…'**
+  String get readingReceipt;
+
+  /// No description provided for @stillReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Still reading, please wait'**
+  String get stillReading;
+
+  /// No description provided for @discardPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard the photos?'**
+  String get discardPhotos;
+
+  /// No description provided for @discard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get discard;
+
+  /// No description provided for @readingLimitReached.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading limit reached'**
+  String get readingLimitReached;
+
+  /// No description provided for @retakePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Retake'**
+  String get retakePhoto;
+
+  /// No description provided for @receiptPhotoSlot.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo {n}'**
+  String receiptPhotoSlot(int n);
+
   /// No description provided for @couldntReadReceipt.
   ///
   /// In en, this message translates to:

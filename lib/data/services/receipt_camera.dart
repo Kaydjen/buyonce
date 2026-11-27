@@ -19,7 +19,7 @@ enum CameraError {
 /// with this and not with the plugin, so tests (and a phone without a camera) can use a
 /// stand-in.
 abstract interface class CameraSession {
-  /// The live picture; tapping it focuses ([onFocus] gets a point in 0..1).
+  /// The live picture, filling the box it is given; tapping it focuses ([onFocus] gets a point in 0..1).
   Widget preview({required void Function(Offset point) onFocus});
 
   /// One JPEG of what the camera sees.
@@ -77,24 +77,30 @@ class _DeviceSession implements CameraSession {
   _DeviceSession(this._controller);
   final CameraController _controller;
 
+  /// Fills the space it is given: the picture is scaled to cover it and the overflow is
+  /// cropped, so the frame never shows bars.
   @override
   Widget preview({required void Function(Offset point) onFocus}) {
     final ratio = _controller.value.aspectRatio; // landscape: width / height
-    return Center(
-      child: AspectRatio(
-        aspectRatio: 1 / ratio,
-        child: LayoutBuilder(
-          builder: (context, box) => GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapDown: (d) {
-              final point = Offset(
-                d.localPosition.dx / box.maxWidth,
-                d.localPosition.dy / box.maxHeight,
-              );
-              _focus(point);
-              onFocus(point);
-            },
-            child: CameraPreview(_controller),
+    return LayoutBuilder(
+      builder: (context, box) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (d) {
+          final point = Offset(
+            d.localPosition.dx / box.maxWidth,
+            d.localPosition.dy / box.maxHeight,
+          );
+          _focus(point);
+          onFocus(point);
+        },
+        child: ClipRect(
+          child: FittedBox(
+            fit: BoxFit.cover,
+            child: SizedBox(
+              width: 1000,
+              height: 1000 * ratio,
+              child: CameraPreview(_controller),
+            ),
           ),
         ),
       ),
@@ -137,7 +143,7 @@ class ScriptedReceiptCamera implements ReceiptCamera {
   final List<Uint8List> shots;
 
   /// When set, `open` fails with it.
-  final CameraError? error;
+  CameraError? error;
   int opened = 0;
   int taken = 0;
   bool torch = false;

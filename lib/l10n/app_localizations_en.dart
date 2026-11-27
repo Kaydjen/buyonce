@@ -524,6 +524,44 @@ class AppLocalizationsEn extends AppLocalizations {
   String get closeCamera => 'Close';
 
   @override
+  String get allowAccess => 'Allow access';
+
+  @override
+  String get openGallery => 'Open gallery';
+
+  @override
+  String get tryAgain => 'Try again';
+
+  @override
+  String get changeKey => 'Change key';
+
+  @override
+  String get couldntOpenPhoto => 'Couldn\'t open the photo';
+
+  @override
+  String get readingReceipt => 'Reading the receipt…';
+
+  @override
+  String get stillReading => 'Still reading, please wait';
+
+  @override
+  String get discardPhotos => 'Discard the photos?';
+
+  @override
+  String get discard => 'Discard';
+
+  @override
+  String get readingLimitReached => 'Reading limit reached';
+
+  @override
+  String get retakePhoto => 'Retake';
+
+  @override
+  String receiptPhotoSlot(int n) {
+    return 'Photo $n';
+  }
+
+  @override
   String get couldntReadReceipt => 'Couldn\'t read this receipt';
 
   @override

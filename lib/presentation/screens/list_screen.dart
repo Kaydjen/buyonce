@@ -19,7 +19,6 @@ import '../view_models/groups/groups_view_model.dart';
 import '../view_models/list/list_state.dart';
 import '../view_models/list/list_view_model.dart';
 import '../view_models/list/sync_state.dart';
-import '../view_models/receipt/receipt_scan_view_model.dart';
 import '../view_models/session/session.dart';
 import '../view_models/update/update_view_model.dart';
 import '../view_models/users/user_names_view_model.dart';
@@ -632,10 +631,6 @@ class _ListScreenState extends ConsumerState<ListScreen>
       writeFailuresProvider,
       (_, _) => showToast(context, context.l10n.couldntSave),
     );
-    // A receipt that could not be read: the toast offers the way on.
-    ref.listen(receiptScanProvider.select((s) => s.problem), (_, problem) {
-      if (problem != null) showReceiptProblem(context, ref, problem);
-    });
     // Another group became active (push tap, removal): the old search is gone.
     ref.listen(activeGroupIdProvider, (_, _) {
       _search.clear();
