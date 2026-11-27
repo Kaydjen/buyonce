@@ -555,9 +555,9 @@ void main() {
       expect(ticked(tester, 'r1'), isTrue);
     });
 
-    testWidgets('my earlier mark is locked and muted; the partner\'s is not '
-        'shown or counted', (tester) async {
-      await openReview(
+    testWidgets('my earlier mark and the partner\'s are not shown or counted; '
+        'mine still takes the price', (tester) async {
+      final rig = await openReview(
         tester,
         before: (rig) async {
           await markFor(rig, rig.container.read(currentUserIdProvider), [
@@ -570,31 +570,78 @@ void main() {
       expect(find.text('CHECK 2 ITEMS'), findsOneWidget);
       expect(find.text('Is this your Eggs?'), findsNothing);
       await next(tester);
+      expect(find.text('FOUND ON THE RECEIPT'), findsOneWidget);
       expect(find.byKey(const ValueKey('row-r2')), findsNothing);
-      expect(countOf(tester, 'fromList'), '1 of 3');
-      // Cheese: ticked, muted, not changeable.
-      expect(ticked(tester, 'r3'), isTrue);
-      final opacity = tester.widget<Opacity>(
-        find
-            .descendant(
-              of: find.byKey(const ValueKey('row-r3')),
-              matching: find.byType(Opacity),
-            )
-            .first,
-      );
-      expect(opacity.opacity, lessThan(1));
-      await tester.tap(find.byKey(const ValueKey('name-r3')));
+      expect(find.byKey(const ValueKey('row-r3')), findsNothing);
+      expect(countOf(tester, 'fromList'), '0 of 2');
+      await tapKey(tester, const Key('groupTick-fromList'));
+      expect(countOf(tester, 'fromList'), '2');
+      await tapKey(tester, const Key('groupTick-fromList'));
+      await tester.tap(find.byKey(const ValueKey('name-r0')));
       await tester.pumpAndSettle();
-      expect(ticked(tester, 'r3'), isTrue);
-      expect(countOf(tester, 'fromList'), '1 of 3');
-      // The group box looks at the changeable rows only and leaves the locked one.
-      expect(inside('groupTick-fromList', Icons.check), findsNothing);
-      await tapKey(tester, const Key('groupTick-fromList'));
-      expect(countOf(tester, 'fromList'), '3');
-      await tapKey(tester, const Key('groupTick-fromList'));
-      expect(countOf(tester, 'fromList'), '1 of 3');
-      expect(ticked(tester, 'r3'), isTrue);
+      expect(markLabel(tester), 'Mark as bought: 1');
+      await tapKey(tester, 'markReceipt');
+      expect(find.text('Marked: 1'), findsOneWidget);
+      final s = rig.container.read(listViewModelProvider).requireValue;
+      final trip = s.trips.firstWhere((t) => t.userId == s.userId);
+      expect(
+        trip.marks.map((m) => m.productId),
+        unorderedEquals(['seed6', 'seed0']),
+      );
+      expect(
+        trip.marks.firstWhere((m) => m.productId == 'seed6').price,
+        isNotNull,
+      );
     });
+
+    testWidgets(
+      'everything already mine: "Already marked as bought", the button '
+      'closes, no toast, prices attached',
+      (tester) async {
+        final rig = await openReview(
+          tester,
+          reading: jsonEncode({
+            'currency': 'PLN',
+            'lines': [
+              {
+                'raw': 'SER',
+                'kind': 'item',
+                'evidence': 'SER',
+                'meaning': 'SER = Cheese',
+                'match': 'Cheese',
+                'confidence': 'high',
+                'price': '9,00',
+              },
+            ],
+          }),
+          matcher: jsonEncode({
+            'matches': [
+              {'index': 0, 'evidence': 'SER', 'match': 'Cheese'},
+            ],
+          }),
+          before: (rig) => markFor(
+            rig,
+            rig.container.read(currentUserIdProvider),
+            ['seed6'],
+          ),
+        );
+        expect(find.byKey(const Key('summaryPage')), findsOneWidget);
+        expect(find.text('ALREADY MARKED AS BOUGHT'), findsOneWidget);
+        expect(find.text('Known products'), findsNothing);
+        expect(markLabel(tester), 'Nothing to mark');
+        expect(find.byType(AccentDot), findsNothing);
+        await tapKey(tester, 'markReceipt');
+        expect(find.byKey(const Key('summaryPage')), findsNothing);
+        expect(find.textContaining('Marked'), findsNothing);
+        final s = rig.container.read(listViewModelProvider).requireValue;
+        final mark = s.trips
+            .firstWhere((t) => t.userId == s.userId)
+            .marks
+            .single;
+        expect(mark.productId, 'seed6');
+        expect(mark.price, isNotNull);
+      },
+    );
 
     testWidgets('long press on a new line renames it', (tester) async {
       final rig = await openReview(tester);

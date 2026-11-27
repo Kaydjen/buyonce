@@ -78,6 +78,10 @@ class ReviewRow {
   /// attaches its amount and price to that mark.
   bool get locked => alreadyMine;
 
+  /// Shown on screen 2: neither the partner's mark nor mine (mine is already bought,
+  /// so it is not offered again; it is still written to take the receipt's price).
+  bool get shown => !partnerHas && !alreadyMine;
+
   ReviewRow copyWith({
     Product? product,
     bool clearProduct = false,
@@ -309,17 +313,22 @@ class ReceiptReview {
   /// The lines do not add up to the printed total: the screen says so without amounts.
   final bool pricesMayBeWrong;
 
-  /// The shown rows of catalog products (the partner's are hidden).
+  /// The shown rows of catalog products (marked ones, mine or the partner's, are not).
   List<ReviewRow> get found => [
     for (final r in rows)
-      if (!r.isNew && !r.hidden) r,
+      if (!r.isNew && r.shown) r,
   ];
 
   /// The shown rows of new products.
   List<ReviewRow> get fresh => [
     for (final r in rows)
-      if (r.isNew && !r.hidden) r,
+      if (r.isNew && r.shown) r,
   ];
+
+  /// Every product of the receipt is already marked by me and nothing else is left:
+  /// screen 2 says so instead of showing an empty card.
+  bool get allAlreadyMine =>
+      found.isEmpty && fresh.isEmpty && rows.any((r) => r.alreadyMine);
 
   /// Matches both readers (or the user's earlier confirmation) stand behind.
   List<ReviewRow> get confirmed => [
@@ -344,8 +353,9 @@ class ReceiptReview {
     return out;
   }
 
-  /// N of "Mark as bought: N".
-  int get checkedCount => chosen.length;
+  /// N of "Mark as bought: N": the new marks (a product I already marked only takes
+  /// the receipt's price, it is not counted).
+  int get checkedCount => chosen.where((r) => !r.alreadyMine).length;
 
   // ---- screen 1: the questions ----------------------------------------------------
 

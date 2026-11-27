@@ -611,6 +611,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get receiptFoundTitle => 'Found on the receipt';
 
   @override
+  String get receiptAlreadyMarked => 'Already marked as bought';
+
+  @override
   String get receiptFromList => 'Known products';
 
   @override

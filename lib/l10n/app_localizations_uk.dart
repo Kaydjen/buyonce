@@ -615,6 +615,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get receiptFoundTitle => 'Знайдено в чеку';
 
   @override
+  String get receiptAlreadyMarked => 'Вже відмічено купленими';
+
+  @override
   String get receiptFromList => 'Знайомі товари';
 
   @override

@@ -143,7 +143,8 @@ void main() {
           myMarkIds: const {'milk'},
           partnerMarkIds: const {},
         );
-        expect(mine.found.single.checked, isTrue);
+        expect(mine.rows.single.checked, isTrue);
+        expect(mine.found, isEmpty);
         final theirs = ReceiptReview.from(
           ReceiptReading(lines: [candidate('X', 'Milk')]),
           products: _products,
@@ -178,12 +179,16 @@ void main() {
   });
 
   group('marks', () {
-    test('my own mark: checked and flagged, the receipt attaches to it', () {
+    test('my own mark: not shown or counted, the receipt attaches to it', () {
       final r = _review([_item('M', match: 'Milk')], mine: {'milk'});
-      expect(r.found.single.alreadyMine, isTrue);
-      expect(r.found.single.checked, isTrue);
-      expect(r.found.single.locked, isTrue);
-      expect(r.toggle(r.found.single.id).found.single.checked, isTrue);
+      final row = r.rows.single;
+      expect(row.alreadyMine, isTrue);
+      expect(row.checked, isTrue);
+      expect(row.locked, isTrue);
+      expect(r.found, isEmpty);
+      expect(r.allAlreadyMine, isTrue);
+      expect(r.toggle(row.id).rows.single.checked, isTrue);
+      expect(r.checkedCount, 0);
       expect(r.chosen.single.product, _milk);
     });
 
@@ -205,9 +210,10 @@ void main() {
         mine: {'milk'},
         partner: {'milk'},
       );
-      expect(r.found.single.hidden, isFalse);
-      expect(r.found.single.locked, isTrue);
-      expect(r.found.single.checked, isTrue);
+      expect(r.rows.single.hidden, isFalse);
+      expect(r.rows.single.locked, isTrue);
+      expect(r.rows.single.checked, isTrue);
+      expect(r.chosen.single.product, _milk);
     });
   });
 
@@ -544,53 +550,56 @@ void main() {
       expect(r.groupTotal(ReviewGroup.notFromList), 2);
     });
 
-    test(
-      'locked rows stay ticked under a group toggle; hidden are not counted',
-      () {
-        var r = groups(mine: {'bread'}, partner: {'eggs'});
-        expect(r.row('r1')!.locked, isTrue);
-        expect(r.row('r2')!.hidden, isTrue);
-        expect(r.groupTotal(ReviewGroup.fromList), 2); // Milk, Bread
-        expect(r.groupTicked(ReviewGroup.fromList), 1); // Bread
-        r = r.setGroup(ReviewGroup.fromList, false);
-        expect(r.row('r1')!.checked, isTrue);
-        expect(r.groupTick(ReviewGroup.fromList), GroupTick.none);
-        r = r.setGroup(ReviewGroup.fromList, true);
-        expect(r.groupTick(ReviewGroup.fromList), GroupTick.all);
-        expect(r.row('r2')!.checked, isFalse);
-      },
-    );
+    test('my rows stay ticked under a group toggle and are not counted', () {
+      var r = groups(mine: {'bread'}, partner: {'eggs'});
+      expect(r.row('r1')!.locked, isTrue);
+      expect(r.row('r2')!.hidden, isTrue);
+      expect(r.groupTotal(ReviewGroup.fromList), 1); // Milk
+      expect(r.groupTicked(ReviewGroup.fromList), 0);
+      expect(r.allAlreadyMine, isFalse);
+      r = r.setGroup(ReviewGroup.fromList, false);
+      expect(r.row('r1')!.checked, isTrue);
+      expect(r.groupTick(ReviewGroup.fromList), GroupTick.none);
+      r = r.setGroup(ReviewGroup.fromList, true);
+      expect(r.groupTick(ReviewGroup.fromList), GroupTick.all);
+      expect(r.row('r2')!.checked, isFalse);
+    });
 
-    test('a group of locked rows only reads as all ticked', () {
+    test('only my own marks: both groups empty, "already marked"', () {
       final r = ReceiptReview.from(
         ReceiptReading(lines: [_item('M', match: 'Milk')]),
         products: _products,
         myMarkIds: const {'milk'},
         partnerMarkIds: const {},
       );
-      expect(r.groupTick(ReviewGroup.fromList), GroupTick.all);
-      expect(r.groupTick(ReviewGroup.notFromList), GroupTick.none);
+      expect(r.groupRows(ReviewGroup.fromList), isEmpty);
+      expect(r.groupRows(ReviewGroup.notFromList), isEmpty);
+      expect(r.allAlreadyMine, isTrue);
+      final theirs = ReceiptReview.from(
+        ReceiptReading(lines: [_item('M', match: 'Milk')]),
+        products: _products,
+        myMarkIds: const {},
+        partnerMarkIds: const {'milk'},
+      );
+      expect(theirs.allAlreadyMine, isFalse);
     });
 
-    test(
-      'N is exactly what is written: ticked, not hidden, one per product',
-      () {
-        var r = groups(mine: {'bread'}, partner: {'eggs'});
-        // Bread (mine, locked) is written; Eggs (partner) never; Milk is open.
-        expect(r.checkedCount, 1);
-        expect(r.chosen.map((x) => x.name), ['Bread']);
-        r = r
-            .setGroup(ReviewGroup.fromList, true)
-            .setGroup(ReviewGroup.notFromList, true);
-        expect(r.checkedCount, 4);
-        expect(r.chosen.map((x) => x.name), [
-          'Milk',
-          'Bread',
-          'Cheese',
-          'Butter',
-        ]);
-      },
-    );
+    test('N is exactly what is written: ticked, not hidden, one per product', () {
+      var r = groups(mine: {'bread'}, partner: {'eggs'});
+      // Bread (mine) is written, not counted; Eggs (partner) never; Milk open.
+      expect(r.checkedCount, 0);
+      expect(r.chosen.map((x) => x.name), ['Bread']);
+      r = r
+          .setGroup(ReviewGroup.fromList, true)
+          .setGroup(ReviewGroup.notFromList, true);
+      expect(r.checkedCount, 3);
+      expect(r.chosen.map((x) => x.name), [
+        'Milk',
+        'Bread',
+        'Cheese',
+        'Butter',
+      ]);
+    });
   });
 
   group('learning', () {
@@ -715,11 +724,10 @@ void main() {
           isTrue,
         );
         var review = container.read(receiptReviewProvider)!;
-        expect(
-          review.found.single.alreadyMine,
-          isTrue,
-        ); // the fake list has my mark on Milk
-        expect(review.found.single.checked, isTrue);
+        // The fake list has my mark on Milk: kept, ticked, not shown.
+        expect(review.rows.first.alreadyMine, isTrue);
+        expect(review.rows.first.checked, isTrue);
+        expect(review.found, isEmpty);
         expect(review.fresh.single.checked, isFalse);
         vm.toggle(review.fresh.single.id);
         review = container.read(receiptReviewProvider)!;
@@ -729,7 +737,7 @@ void main() {
           'Bread',
         );
         review = container.read(receiptReviewProvider)!;
-        expect(review.found.map((r) => r.product!.id), ['milk', 'bread']);
+        expect(review.found.map((r) => r.product!.id), ['bread']);
         vm.discard();
         expect(container.read(receiptReviewProvider), isNull);
         vm.toggle('r0'); // no review: nothing happens

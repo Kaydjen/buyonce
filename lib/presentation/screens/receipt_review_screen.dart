@@ -85,7 +85,8 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
         .applyReceipt(review);
     if (!mounted) return;
     if (n != null) {
-      Navigator.of(context).pop(n);
+      // The toast counts the new marks only, as the button did.
+      Navigator.of(context).pop(review.checkedCount);
       return;
     }
     setState(() => _marking = false);
@@ -283,7 +284,11 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CardTitle(l10n.receiptFoundTitle),
+              CardTitle(
+                review.allAlreadyMine
+                    ? l10n.receiptAlreadyMarked
+                    : l10n.receiptFoundTitle,
+              ),
               // An empty group is not shown.
               for (final (group, name) in [
                 (ReviewGroup.fromList, l10n.receiptFromList),
@@ -347,10 +352,11 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
           buttonKey: const Key('markReceipt'),
           label: n == 0 ? l10n.nothingToMark : l10n.markAsBought(n),
           dot: n > 0 && !_marking,
-          // Nothing ticked: the button closes the review without marking.
+          // Nothing new ticked: the button closes the review; products I already
+          // marked still take the receipt's prices on the way.
           onPressed: _marking
               ? null
-              : n == 0
+              : n == 0 && review.chosen.isEmpty
               ? () => Navigator.of(context).pop()
               : _mark,
         ),
@@ -595,61 +601,58 @@ class _ItemRow extends StatelessWidget {
     final t = context.tokens;
     final theme = Theme.of(context).textTheme;
     final amount = amountText(context, row.amount);
-    return Opacity(
-      opacity: row.locked ? 0.5 : 1,
-      child: InkWell(
-        onTap: onTap,
-        onLongPress: onLongPress,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 64),
-          padding: const EdgeInsets.only(left: 20),
-          child: Row(
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              row.name,
-                              key: ValueKey('name-${row.id}'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.bodyLarge,
-                            ),
+    return InkWell(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 64),
+        padding: const EdgeInsets.only(left: 20),
+        child: Row(
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            row.name,
+                            key: ValueKey('name-${row.id}'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.bodyLarge,
                           ),
-                        ],
-                      ),
-                      Text(
-                        row.raws.join(' · '),
-                        key: ValueKey('printed-${row.id}'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.bodySmall!.copyWith(color: t.muted),
-                      ),
-                    ],
-                  ),
+                        ),
+                      ],
+                    ),
+                    Text(
+                      row.raws.join(' · '),
+                      key: ValueKey('printed-${row.id}'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.bodySmall!.copyWith(color: t.muted),
+                    ),
+                  ],
                 ),
               ),
-              if (amount.isNotEmpty) ...[
-                const SizedBox(width: 12),
-                Text(
-                  amount,
-                  key: ValueKey('amount-${row.id}'),
-                  style: theme.bodyMedium!.copyWith(color: t.muted),
-                ),
-              ],
-              _TickBox(
-                key: ValueKey('check-${row.id}'),
-                tick: row.checked ? GroupTick.all : GroupTick.none,
-                onTap: null,
+            ),
+            if (amount.isNotEmpty) ...[
+              const SizedBox(width: 12),
+              Text(
+                amount,
+                key: ValueKey('amount-${row.id}'),
+                style: theme.bodyMedium!.copyWith(color: t.muted),
               ),
             ],
-          ),
+            _TickBox(
+              key: ValueKey('check-${row.id}'),
+              tick: row.checked ? GroupTick.all : GroupTick.none,
+              onTap: null,
+            ),
+          ],
         ),
       ),
     );

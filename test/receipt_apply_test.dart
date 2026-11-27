@@ -232,7 +232,7 @@ void main() {
   });
 
   test(
-    'N is what is written: a locked own mark counts, a hidden row does not',
+    'own mark: price taken, not counted; a hidden row is not written',
     () async {
       final repo = newRepo();
       final all = await products(repo);
@@ -266,9 +266,10 @@ void main() {
         mine: {milk.id},
         partner: {eggs.id},
       );
-      expect(r.checkedCount, 2);
+      expect(r.checkedCount, 1); // Bread; Milk is mine already
+      expect(r.chosen.length, 2);
       final n = await repo.applyReceipt(r.chosen, r.receipt, 'me');
-      expect((n as Ok<int>).value, r.checkedCount);
+      expect((n as Ok<int>).value, 2);
       final mine = (await openTrips()).firstWhere((t) => t.userId == 'me');
       expect(mine.marks.map((m) => m.productId).toSet(), {milk.id, bread.id});
       expect(

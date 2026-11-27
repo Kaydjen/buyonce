@@ -180,6 +180,7 @@
   "receiptLeaveTitle": "Вийти без відмітки?",
   "receiptLeave": "Вийти",
   "receiptFoundTitle": "Знайдено в чеку",
+  "receiptAlreadyMarked": "Вже відмічено купленими",
   "receiptFromList": "Знайомі товари",
   "receiptNotFromList": "Нові товари",
   "receiptOfCount": "{ticked} з {total}",

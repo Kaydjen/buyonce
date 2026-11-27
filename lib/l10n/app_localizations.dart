@@ -1142,6 +1142,12 @@ abstract class AppLocalizations {
   /// **'Found on the receipt'**
   String get receiptFoundTitle;
 
+  /// No description provided for @receiptAlreadyMarked.
+  ///
+  /// In en, this message translates to:
+  /// **'Already marked as bought'**
+  String get receiptAlreadyMarked;
+
   /// No description provided for @receiptFromList.
   ///
   /// In en, this message translates to:

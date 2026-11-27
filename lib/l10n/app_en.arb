@@ -375,6 +375,7 @@
   "receiptLeaveTitle": "Leave without marking?",
   "receiptLeave": "Leave",
   "receiptFoundTitle": "Found on the receipt",
+  "receiptAlreadyMarked": "Already marked as bought",
   "receiptFromList": "Known products",
   "receiptNotFromList": "New products",
   "receiptOfCount": "{ticked} of {total}",
