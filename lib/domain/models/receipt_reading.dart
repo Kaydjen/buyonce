@@ -35,6 +35,7 @@ class ReceiptLine {
     this.evidenceOk = false,
     this.meaning,
     this.fromAlias = false,
+    this.guessName,
   }) : _tier = tier; // ignore: prefer_initializing_formals
 
   /// The line as printed (trimmed, clipped).
@@ -77,15 +78,20 @@ class ReceiptLine {
   /// The match comes from a pair the user confirmed earlier.
   final bool fromAlias;
 
+  /// The name for a new product to use when the reader's guess of a catalog product is
+  /// dropped (a matched line has no [name] of its own).
+  final String? guessName;
+
   ReceiptLine withMatch({
     required String? match,
     required MatchTier tier,
     bool fromAlias = false,
+    String? name,
   }) => ReceiptLine(
     raw: raw,
     kind: kind,
     match: match,
-    name: name,
+    name: name ?? this.name,
     amount: amount,
     price: price,
     discount: discount,
@@ -94,6 +100,7 @@ class ReceiptLine {
     evidenceOk: evidenceOk,
     meaning: meaning,
     fromAlias: fromAlias,
+    guessName: guessName,
   );
 
   ReceiptLine withMoney({required Money? price, required Money? discount}) =>
@@ -110,6 +117,7 @@ class ReceiptLine {
         evidenceOk: evidenceOk,
         meaning: meaning,
         fromAlias: fromAlias,
+        guessName: guessName,
       );
 
   /// The name the review shows: the catalog name, else the proposed one, else the raw

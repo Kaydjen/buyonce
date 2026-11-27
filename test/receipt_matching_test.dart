@@ -9,6 +9,7 @@ import 'package:buyonce/data/services/gemini_api.dart';
 import 'package:buyonce/data/services/gemini_key_service.dart';
 import 'package:buyonce/data/services/scripted_gemini_api.dart';
 import 'package:buyonce/data/services/settings_service.dart';
+import 'package:buyonce/domain/models/money.dart';
 import 'package:buyonce/domain/models/receipt_matching.dart';
 import 'package:buyonce/domain/models/receipt_reading.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,10 +31,18 @@ ReceiptLine _line(
   String? match,
   bool high = true,
   bool evidence = true,
+  String? meaning,
+  String? name,
+  String? guessName,
+  Money? price,
 }) => ReceiptLine(
   raw: raw,
   kind: ReceiptLineKind.item,
   match: match,
+  name: name,
+  guessName: guessName,
+  meaning: meaning ?? match?.toLowerCase(),
+  price: price,
   tier: match == null ? MatchTier.none : MatchTier.check,
   highConfidence: match != null && high,
   evidenceOk: match != null && evidence,
@@ -214,7 +223,7 @@ void main() {
       'a line only the second reader matched is a candidate, never ticked',
       () {
         final r = decideMatches(
-          _reading([_line('JAJA', match: null)]),
+          _reading([_line('JAJA', match: null, name: 'Eggs')]),
           knownNames: _catalog,
           matcher: {0: 'Eggs'},
         );
@@ -269,6 +278,162 @@ void main() {
         matcher: const {},
       );
       expect(r.lines.single.kind, ReceiptLineKind.total);
+    });
+
+    group('proof and the sum check', () {
+      test('a guess whose evidence is not in the line is dropped', () {
+        final trace = <int, String>{};
+        final r = decideMatches(
+          _reading([
+            _line(
+              'KOMIN 1SZT',
+              match: 'Eggs',
+              evidence: false,
+              guessName: 'Komin',
+            ),
+          ]),
+          knownNames: _catalog,
+          matcher: {0: null},
+          trace: trace,
+        );
+        expect(r.lines[0].match, isNull);
+        expect(_tier(r, 0), MatchTier.none);
+        expect(r.lines[0].name, 'Komin');
+        expect(trace[0], 'dropped-no-proof');
+      });
+
+      test(
+        'evidence in the line but a meaning that shares no word: dropped',
+        () {
+          final r = decideMatches(
+            _reading([
+              _line(
+                'JAJA M 10SZT',
+                match: 'Eggs',
+                meaning: 'jaja = яйця',
+                guessName: 'Jajka',
+              ),
+            ]),
+            knownNames: _catalog,
+            matcher: {0: 'Eggs'},
+          );
+          expect(r.lines[0].match, isNull);
+          expect(_tier(r, 0), MatchTier.none);
+          expect(r.lines[0].name, 'Jajka');
+        },
+      );
+
+      test(
+        'evidence and a shared word: a candidate (or confirmed with agreement)',
+        () {
+          final r = decideMatches(
+            _reading([
+              _line(
+                'JAJA M 10SZT',
+                match: 'Eggs',
+                meaning: 'jaja = fresh eggs',
+              ),
+            ]),
+            knownNames: _catalog,
+            matcher: {0: null},
+          );
+          expect(r.lines[0].match, 'Eggs');
+          expect(_tier(r, 0), MatchTier.check);
+        },
+      );
+
+      test(
+        'a prefix of the first letters is enough, short words do not count',
+        () {
+          const line = ReceiptLine(
+            raw: 'X',
+            kind: ReceiptLineKind.item,
+            meaning: 'ser = to',
+          );
+          expect(
+            meaningProves('Cheese to go', line),
+            isFalse,
+          ); // "to" is too short
+          expect(
+            meaningProves(
+              'Serek',
+              const ReceiptLine(
+                raw: 'X',
+                kind: ReceiptLineKind.item,
+                meaning: 'serek = ser',
+              ),
+            ),
+            isTrue,
+          );
+          expect(
+            meaningProves(
+              'Brzoskwiniowy',
+              const ReceiptLine(
+                raw: 'X',
+                kind: ReceiptLineKind.item,
+                meaning: 'brzosk = peach',
+              ),
+            ),
+            isTrue,
+          );
+        },
+      );
+
+      test('a guess only the second reader made is dropped without proof', () {
+        final r = decideMatches(
+          _reading([_line('MLEKO', match: null, name: 'Kefir')]),
+          knownNames: _catalog,
+          matcher: {0: 'Milk'},
+        );
+        expect(r.lines[0].match, isNull);
+        expect(_tier(r, 0), MatchTier.none);
+        expect(r.lines[0].name, 'Kefir');
+      });
+
+      test('an alias wins without any proof', () {
+        final r = decideMatches(
+          _reading([
+            _line('JAJA SCIOL', match: 'Milk', evidence: false, meaning: 'x'),
+          ]),
+          knownNames: _catalog,
+          aliases: {printedKey('JAJA SCIOL'): 'Eggs'},
+          matcher: null,
+        );
+        expect(r.lines[0].match, 'Eggs');
+        expect(_tier(r, 0), MatchTier.confirmed);
+      });
+
+      test(
+        'lines that do not add up: confirmed is downgraded, an alias stays',
+        () {
+          const pln = 'PLN';
+          final lines = [
+            _line('JAJA M 10SZT', match: 'Eggs', price: const Money(1000, pln)),
+            _line('JAJA SCIOL', match: 'Milk', price: const Money(500, pln)),
+          ];
+          final aliases = {printedKey('JAJA SCIOL'): 'Eggs'};
+          final trace = <int, String>{};
+          final r = decideMatches(
+            ReceiptReading(lines: lines, total: const Money(9999, pln)),
+            knownNames: _catalog,
+            aliases: aliases,
+            matcher: {0: 'Eggs'},
+            trace: trace,
+          );
+          expect(_tier(r, 0), MatchTier.check);
+          expect(r.lines[0].match, 'Eggs');
+          expect(_tier(r, 1), MatchTier.confirmed);
+          expect(trace, {0: 'downgraded-sum', 1: 'alias'});
+
+          final ok = decideMatches(
+            ReceiptReading(lines: lines, total: const Money(1500, pln)),
+            knownNames: _catalog,
+            aliases: aliases,
+            matcher: {0: 'Eggs'},
+          );
+          expect(_tier(ok, 0), MatchTier.confirmed);
+        },
+      );
     });
   });
 
@@ -375,7 +540,7 @@ void main() {
           'raw': 'JajaSciol M 10szt C 1 x10,99 10,99C',
           'kind': 'item',
           'evidence': 'Jaja',
-          'meaning': 'jaja = яйця',
+          'meaning': 'jaja = eggs',
           'match': 'Eggs',
           'confidence': 'high',
           'price': '10,99',

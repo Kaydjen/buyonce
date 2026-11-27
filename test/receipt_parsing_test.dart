@@ -125,6 +125,23 @@ void main() {
       expect(line.price, isNull);
     });
 
+    test('a matched line keeps the reading of its meaning as a spare name', () {
+      final line = _parse({
+        'lines': [
+          {
+            'raw': 'MLEKO 2% 1L',
+            'kind': 'item',
+            'match': 'Milk',
+            'evidence': 'MLEKO',
+            'meaning': 'mleko = молоко',
+          },
+        ],
+      })!.lines.single;
+      expect(line.match, 'Milk');
+      expect(line.name, isNull);
+      expect(line.guessName, 'Молоко');
+    });
+
     test('rubbish values become "unknown", never a made-up value', () {
       final r = _parse({
         'currency': 'euro',
@@ -385,7 +402,7 @@ void main() {
       );
       for (final photos in [
         <Uint8List>[],
-        [_photo, _photo, _photo, _photo],
+        List.filled(ReceiptParsingRepository.maxPhotos + 1, _photo),
       ]) {
         final out = await repo.read(
           photos,

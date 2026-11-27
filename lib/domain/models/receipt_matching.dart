@@ -116,7 +116,37 @@ bool _lacksLonger(String name, List<String> lookAlikes, String foldedLine) {
   );
 }
 
+/// Does the reader's own reading of the line ([ReceiptLine.meaning], or the name it
+/// proposed) share a word with the catalog name [guess]? Words are compared by their
+/// first letters (up to 5, as in [tellsApart]); words of one or two letters, numbers
+/// and the unit words do not count.
+bool meaningProves(String guess, ReceiptLine line) {
+  final said = _meaningful('${line.meaning ?? ''} ${line.name ?? ''}');
+  if (said.isEmpty) return false;
+  for (final g in _meaningful(guess)) {
+    for (final w in said) {
+      final n = [g.length, w.length, 5].reduce((a, b) => a < b ? a : b);
+      if (g.substring(0, n) == w.substring(0, n)) return true;
+    }
+  }
+  return false;
+}
+
+List<String> _meaningful(String text) => [
+  for (final w in _words(text))
+    if (w.length > 2 && !_noise.contains(w) && !RegExp(r'^[0-9]+$').hasMatch(w))
+      w,
+];
+
 /// The final trust in every item line, decided by the app.
+///
+/// A guess of a catalog product (the reader's, or the second reader's) is a candidate
+/// only with PROOF: the words the reader quoted are really in the printed line
+/// ([ReceiptLine.evidenceOk]; the second reader's evidence is checked when its answer is
+/// parsed), and the reader's own reading of the line ([ReceiptLine.meaning], else its
+/// proposed name) shares a word with the guessed name ([meaningProves]). A guess without
+/// proof is dropped: no match, and the line is a new product under the name the reader
+/// proposed. An alias is never asked for proof.
 ///
 /// A line is CONFIRMED (ticked by itself) when the user confirmed this printed text
 /// before (an alias), or when the reader and the second reader agree on the product, the
@@ -125,14 +155,22 @@ bool _lacksLonger(String name, List<String> lookAlikes, String foldedLine) {
 /// has a candidate is CHECK: shown, not ticked. If the second reader could not be asked
 /// ([matcher] null), nothing but an alias is confirmed: failing safe means ticking less.
 ///
+/// When the lines do not add up to the printed total ([ReceiptReading.linesMatchTotal]
+/// is false: a line may be doubled or lost between overlapping photos) nothing is
+/// confirmed by itself but an alias: every other confirmed line becomes CHECK.
+///
 /// [aliases] maps a printed key ([printedKey]) to a catalog name; [matcher] maps a line
 /// index in `reading.lines` to the second reader's product (null = it found none).
+/// [trace], when given, receives the rule that decided each item line (alias, confirmed,
+/// check, dropped-no-proof, downgraded-sum, none).
 ReceiptReading decideMatches(
   ReceiptReading reading, {
   required List<String> knownNames,
   Map<String, String> aliases = const {},
   Map<int, String?>? matcher,
+  Map<int, String>? trace,
 }) {
+  final sumBroken = reading.linesMatchTotal == false;
   final lines = [...reading.lines];
   for (var i = 0; i < lines.length; i++) {
     final line = lines[i];
@@ -148,26 +186,49 @@ ReceiptReading decideMatches(
         tier: MatchTier.confirmed,
         fromAlias: true,
       );
+      trace?[i] = 'alias';
       continue;
     }
 
     final reader = line.match;
     final second = matcher?[i];
-    if (reader == null) {
-      // Only the second reader found something: a candidate, never ticked.
-      lines[i] = second == null
-          ? line.withMatch(match: null, tier: MatchTier.none)
-          : line.withMatch(match: second, tier: MatchTier.check);
+    final readerProven =
+        reader != null && line.evidenceOk && meaningProves(reader, line);
+    final secondProven = second != null && meaningProves(second, line);
+    if (!readerProven && !secondProven) {
+      if (reader == null && second == null) {
+        lines[i] = line.withMatch(match: null, tier: MatchTier.none);
+        trace?[i] = 'none';
+      } else {
+        lines[i] = line.withMatch(
+          match: null,
+          tier: MatchTier.none,
+          name: line.name ?? line.guessName,
+        );
+        trace?[i] = 'dropped-no-proof';
+      }
+      continue;
+    }
+    if (!readerProven) {
+      // Only the second reader's guess stands: a candidate, never ticked.
+      lines[i] = line.withMatch(match: second, tier: MatchTier.check);
+      trace?[i] = 'check';
       continue;
     }
     final agree = second != null && ProductNames.same(second, reader);
     final twins = lookAlikesOf(reader, knownNames);
     final ruledOut = twins.isEmpty || tellsApart(reader, twins, line.raw);
     final sure = agree && line.highConfidence && line.evidenceOk && ruledOut;
+    final confirmed = sure && !sumBroken;
     lines[i] = line.withMatch(
       match: reader,
-      tier: sure ? MatchTier.confirmed : MatchTier.check,
+      tier: confirmed ? MatchTier.confirmed : MatchTier.check,
     );
+    trace?[i] = confirmed
+        ? 'confirmed'
+        : sure
+        ? 'downgraded-sum'
+        : 'check';
   }
   return reading.withLines(lines);
 }

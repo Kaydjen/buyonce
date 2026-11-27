@@ -383,14 +383,31 @@ class ReceiptParsingRepository {
           ? clip(ProductNames.normalize(meaningRaw), 80)
           : '';
       String? name;
-      if (isItem && match == null) {
+      String? guessName;
+      if (isItem) {
         final proposed = item['name'] is String
             ? NameSuggestionRepository.cleanName(item['name'] as String)
             : '';
-        name = proposed.isNotEmpty
+        // A matched line has no proposed name: its reading ("jaja = яйця") gives one.
+        final reading = meaning.contains('=')
+            ? NameSuggestionRepository.cleanName(
+                meaning.substring(meaning.lastIndexOf('=') + 1),
+              )
+            : '';
+        final read = reading.isEmpty
+            ? ''
+            : reading[0].toUpperCase() + reading.substring(1);
+        final proposedOrPrinted = proposed.isNotEmpty
             ? proposed
+            : read.isNotEmpty
+            ? read
             : NameSuggestionRepository.cleanName(printed);
-        if (name.isEmpty) name = null;
+        final value = proposedOrPrinted.isEmpty ? null : proposedOrPrinted;
+        if (match == null) {
+          name = value;
+        } else {
+          guessName = value;
+        }
       }
 
       // The price on the mark is what was paid: printed price minus the line discount.
@@ -428,6 +445,7 @@ class ReceiptParsingRepository {
           highConfidence: highConfidence,
           evidenceOk: evidenceOk,
           meaning: meaning.isEmpty ? null : meaning,
+          guessName: guessName,
         ),
       );
     }

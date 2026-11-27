@@ -32,7 +32,7 @@ import 'receipt_scan_rig.dart';
 final manyLines = jsonEncode({
   'store': 'Auchan',
   'currency': 'PLN',
-  'total': '40,00',
+  'total': '52,50',
   'lines': [
     for (final (raw, match, price) in [
       ('MLEKO', 'Milk', '3,50'),
