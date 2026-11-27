@@ -191,4 +191,37 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'Reset goes back to the default in place; off when nothing is set',
+    (tester) async {
+      bool resetOn() =>
+          tester
+              .widget<TextButton>(find.byKey(const Key('amountReset')))
+              .onPressed !=
+          null;
+      await pumpApp(tester);
+      await openEditor(tester, 'Bread');
+      expect(resetOn(), isFalse);
+      await times(tester, 'countMore', 2);
+      await times(tester, 'sizeMore', 3);
+      expect(resetOn(), isTrue);
+      await tester.tap(find.byKey(const Key('amountReset')));
+      await tester.pumpAndSettle();
+      // The card is still open, back at the default.
+      expect(textOf(tester, 'amountCount'), 'x1');
+      expect(textOf(tester, 'amountSize'), '–');
+      expect(resetOn(), isFalse);
+      // A number being typed is dropped too.
+      await tester.tap(find.byKey(const Key('amountCount')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('countField')), '7');
+      expect(resetOn(), isTrue);
+      await tester.tap(find.byKey(const Key('amountReset')));
+      await tester.pumpAndSettle();
+      expect(textOf(tester, 'amountCount'), 'x1');
+      await closeEditor(tester);
+      expect(rowAmount('Bread'), findsNothing);
+    },
+  );
 }

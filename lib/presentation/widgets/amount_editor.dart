@@ -24,7 +24,8 @@ Future<void> showAmountEditor(
 );
 
 /// A small floating card: the count and the size of one unit (weight or volume), each
-/// with minus and plus; a tap on a number types it. Hold a button to repeat.
+/// with minus and plus; a tap on a number types it. Hold a button to repeat. "Reset"
+/// goes back to the default in place (the card stays open).
 class AmountEditor extends StatefulWidget {
   const AmountEditor({
     super.key,
@@ -131,6 +132,16 @@ class _AmountEditorState extends State<AmountEditor> {
     _size = stepSize(_size, up: up);
   });
 
+  /// Back to the default (count 1, no size); a number being typed is dropped.
+  void _reset() {
+    setState(() {
+      _editing = _Field.none;
+      _count = 1;
+      _size = 0;
+    });
+    _focus.unfocus();
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
@@ -212,6 +223,24 @@ class _AmountEditorState extends State<AmountEditor> {
                       onTap: () => setState(() => _litres = true),
                     ),
                   ],
+                ),
+                const SizedBox(height: 4),
+                Center(
+                  child: TextButton(
+                    key: const Key('amountReset'),
+                    style: TextButton.styleFrom(
+                      // Secondary: quieter than the kg / l choice.
+                      foregroundColor: t.muted,
+                      disabledForegroundColor: t.muted.withValues(alpha: 0.4),
+                      minimumSize: const Size(72, 48),
+                    ),
+                    // Off at the default; on while a number is typed.
+                    onPressed:
+                        _count == 1 && _size == 0 && _editing == _Field.none
+                        ? null
+                        : _reset,
+                    child: Text(l10n.reset),
+                  ),
                 ),
               ],
             ),
