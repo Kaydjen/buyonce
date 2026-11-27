@@ -3,6 +3,7 @@ import 'money.dart';
 import 'product.dart';
 import 'product_names.dart';
 import 'receipt.dart';
+import 'receipt_matching.dart';
 import 'receipt_reading.dart';
 
 /// One row of the review screen: a product the receipt line(s) stand for. A row with a
@@ -54,7 +55,8 @@ class ReviewRow {
   /// and price to that mark.
   final bool alreadyMine;
 
-  /// The partner marked it: their mark is read-only, so the row is muted and disabled.
+  /// The partner marked it: their mark is read-only, so the row is hidden and never
+  /// counted or written.
   final bool partnerHas;
 
   /// The match is only a candidate (`MatchTier.check`): not ticked until the user says
@@ -68,7 +70,13 @@ class ReviewRow {
   final bool fromAlias;
 
   bool get isNew => product == null;
-  bool get locked => partnerHas && !alreadyMine;
+
+  /// The partner's mark and not mine: the row is not shown, counted or written.
+  bool get hidden => partnerHas && !alreadyMine;
+
+  /// Already marked by me: ticked, and the user cannot change it; the receipt still
+  /// attaches its amount and price to that mark.
+  bool get locked => alreadyMine;
 
   ReviewRow copyWith({
     Product? product,
@@ -102,6 +110,81 @@ class ReviewRow {
   );
 }
 
+/// What the user said to one question of screen 1.
+enum AnswerKind { none, yes, other, notOnList }
+
+/// The answer to a question: none yet, "yes, it is [ReviewQuestion.candidate]", "other"
+/// (it is [product]) or "not on the list".
+class ReviewAnswer {
+  const ReviewAnswer._(this.kind, this.product);
+  const ReviewAnswer.other(Product this.product) : kind = AnswerKind.other;
+
+  static const none = ReviewAnswer._(AnswerKind.none, null);
+  static const yes = ReviewAnswer._(AnswerKind.yes, null);
+  static const notOnList = ReviewAnswer._(AnswerKind.notOnList, null);
+
+  final AnswerKind kind;
+
+  /// Only for [AnswerKind.other].
+  final Product? product;
+
+  bool get isOpen => kind == AnswerKind.none;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ReviewAnswer &&
+      other.kind == kind &&
+      other.product?.id == product?.id;
+
+  @override
+  int get hashCode => Object.hash(kind, product?.id);
+}
+
+/// One doubtful line of screen 1: "Is this your [candidate]?". The list of questions is
+/// fixed when the review starts; an answer never removes a question.
+class ReviewQuestion {
+  const ReviewQuestion({
+    required this.id,
+    required this.raws,
+    required this.candidate,
+    required this.answer,
+    this.meaning,
+  });
+
+  /// The id of the row the question is about (stable inside one review).
+  final String id;
+
+  /// The printed line(s).
+  final List<String> raws;
+
+  /// The product the app guessed.
+  final Product candidate;
+  final ReviewAnswer answer;
+
+  /// The reader's short reading of the printed text.
+  final String? meaning;
+}
+
+/// The two groups of screen 2.
+enum ReviewGroup {
+  /// Found rows and all questions.
+  fromList,
+
+  /// New-product lines.
+  notFromList,
+}
+
+/// The state of a group's checkbox over its toggleable rows.
+enum GroupTick { none, some, all }
+
+/// What an explicit answer teaches: printed key -> product id to remember, and printed
+/// keys to forget.
+class ReceiptLearning {
+  const ReceiptLearning({this.learn = const {}, this.forget = const []});
+  final Map<String, String> learn;
+  final List<String> forget;
+}
+
 /// What the user reviews before "Mark N": the items of a [ReceiptReading] matched with
 /// the catalog, merged by product, with the user's choices (checked, amount, new name).
 /// Immutable: every change returns a new review. Nothing here writes anything.
@@ -111,8 +194,10 @@ class ReviewRow {
 /// product the partner marked is locked and unchecked; two lines of one product are one
 /// row; a new name equal to a catalog product turns the row into that product.
 class ReceiptReview {
-  const ReceiptReview({
-    required this.rows,
+  ReceiptReview._({
+    required List<ReviewRow> base,
+    this.questionIds = const [],
+    this.answers = const {},
     required this.products,
     required this.myMarkIds,
     required this.partnerMarkIds,
@@ -122,7 +207,7 @@ class ReceiptReview {
     this.total,
     this.discount,
     this.pricesMayBeWrong = false,
-  });
+  }) : _base = base; // ignore: prefer_initializing_formals
 
   /// Builds the review. [products] are the ACTIVE products; [myMarkIds] and
   /// [partnerMarkIds] are the product ids marked in the open trips of the group.
@@ -135,8 +220,8 @@ class ReceiptReview {
     final byName = {
       for (final p in products) ProductNames.normalize(p.name).toLowerCase(): p,
     };
-    var review = ReceiptReview(
-      rows: const [],
+    var review = ReceiptReview._(
+      base: const [],
       products: products,
       myMarkIds: myMarkIds,
       partnerMarkIds: partnerMarkIds,
@@ -170,10 +255,29 @@ class ReceiptReview {
       );
       review = review._add(row);
     }
-    return review;
+    // The questions are fixed here: the doubtful rows the partner has not marked.
+    return review._copy(
+      review._base,
+      questionIds: [
+        for (final r in review._base)
+          if (r.doubtful && !r.hidden) r.id,
+      ],
+    );
   }
 
-  final List<ReviewRow> rows;
+  /// The rows as the user changed them, before the answers are applied.
+  final List<ReviewRow> _base;
+
+  /// The ids of the rows that are questions, fixed at the start, in receipt order.
+  final List<String> questionIds;
+
+  /// The answers by question id; a question without an entry is open.
+  final Map<String, ReviewAnswer> answers;
+
+  /// The rows as they stand now: a question row carries its answer (an "other" answer
+  /// points it at that product). Rows of one product are NOT merged here after the
+  /// start, so a question never disappears; [chosen] merges what is written.
+  late final List<ReviewRow> rows = [for (final b in _base) _applied(b)];
   final List<Product> products;
   final Set<String> myMarkIds;
   final Set<String> partnerMarkIds;
@@ -190,16 +294,19 @@ class ReceiptReview {
   /// The lines do not add up to the printed total: the screen says so without amounts.
   final bool pricesMayBeWrong;
 
+  /// The shown rows of catalog products (the partner's are hidden).
   List<ReviewRow> get found => [
     for (final r in rows)
-      if (!r.isNew) r,
-  ];
-  List<ReviewRow> get fresh => [
-    for (final r in rows)
-      if (r.isNew) r,
+      if (!r.isNew && !r.hidden) r,
   ];
 
-  /// Matches the app is not sure of: shown first, unchecked until the user decides.
+  /// The shown rows of new products.
+  List<ReviewRow> get fresh => [
+    for (final r in rows)
+      if (r.isNew && !r.hidden) r,
+  ];
+
+  /// Matches the app is not sure of and the user has not answered.
   List<ReviewRow> get toCheck => [
     for (final r in found)
       if (r.doubtful) r,
@@ -223,7 +330,8 @@ class ReceiptReview {
   List<Product> get missing {
     final inRows = {
       for (final r in rows)
-        if (r.product != null) r.product!.id,
+        if (r.product != null && answerOf(r.id).kind != AnswerKind.notOnList)
+          r.product!.id,
     };
     return [
       for (final p in plannedProducts)
@@ -238,7 +346,7 @@ class ReceiptReview {
   int get listBought {
     final here = {
       for (final r in rows)
-        if (r.product != null && r.checked && !r.locked) r.product!.id,
+        if (r.product != null && r.checked && !r.hidden) r.product!.id,
     };
     return plannedProducts
         .where(
@@ -252,13 +360,169 @@ class ReceiptReview {
 
   int get listSize => plannedProducts.length;
 
-  /// Rows "Mark N" will act on: checked and not locked.
-  List<ReviewRow> get chosen => [
-    for (final r in rows)
-      if (r.checked && !r.locked) r,
+  /// Exactly what "Mark N" writes: the checked rows that are not the partner's, rows of
+  /// one product merged into one (so the count is the number of marks written).
+  List<ReviewRow> get chosen {
+    final out = <ReviewRow>[];
+    for (final r in rows) {
+      if (!r.checked || r.hidden) continue;
+      final id = r.product?.id;
+      final at = id == null ? -1 : out.indexWhere((o) => o.product?.id == id);
+      if (at < 0) {
+        out.add(r);
+      } else {
+        out[at] = _mergeRows(out[at], r);
+      }
+    }
+    return out;
+  }
+
+  /// N of "Mark as bought: N".
+  int get checkedCount => chosen.length;
+
+  // ---- screen 1: the questions ----------------------------------------------------
+
+  /// The questions in receipt order, each with its answer; the list never shrinks.
+  List<ReviewQuestion> get questions => [
+    for (final id in questionIds)
+      if (_baseRow(id) case final b?)
+        ReviewQuestion(
+          id: id,
+          raws: b.raws,
+          candidate: b.product!,
+          answer: answerOf(id),
+          meaning: b.meaning,
+        ),
   ];
 
-  int get checkedCount => chosen.length;
+  ReviewAnswer answerOf(String id) => answers[id] ?? ReviewAnswer.none;
+
+  /// How many questions have no answer yet.
+  int get openQuestions => [
+    for (final id in questionIds)
+      if (answerOf(id).isOpen) id,
+  ].length;
+
+  /// Sets the answer of a question (replacing an earlier one). "yes" and "other" tick
+  /// the row, "not on the list" and "none" untick it. Not a question: nothing changes.
+  ReceiptReview answer(String id, ReviewAnswer answer) {
+    if (!questionIds.contains(id)) return this;
+    final tick =
+        answer.kind == AnswerKind.yes || answer.kind == AnswerKind.other;
+    return _copy(
+      [for (final r in _base) r.id == id ? r.copyWith(checked: tick) : r],
+      answers: {...answers, id: answer},
+    );
+  }
+
+  /// "All yes": every open question is answered yes.
+  ReceiptReview answerAllYes() {
+    var review = this;
+    for (final id in questionIds) {
+      if (answerOf(id).isOpen) review = review.answer(id, ReviewAnswer.yes);
+    }
+    return review;
+  }
+
+  /// The products the picker of question [id] offers: planned first, then the rest, in
+  /// catalog order; without products the partner marked (unless I marked them too) and
+  /// products another row already stands for.
+  List<Product> pickableFor(String id) {
+    final taken = {
+      for (final r in rows)
+        if (r.id != id &&
+            r.product != null &&
+            answerOf(r.id).kind != AnswerKind.notOnList)
+          r.product!.id,
+    };
+    final free = [
+      for (final p in products)
+        if (!taken.contains(p.id) &&
+            (!partnerMarkIds.contains(p.id) || myMarkIds.contains(p.id)))
+          p,
+    ];
+    return [
+      for (final p in free)
+        if (p.planned) p,
+      for (final p in free)
+        if (!p.planned) p,
+    ];
+  }
+
+  /// What the answers teach, to be remembered after a successful write: "yes" and
+  /// "other" teach the printed lines -> that product, "not on the list" forgets them.
+  /// An open question, an untouched row and a group untick teach and forget nothing.
+  ReceiptLearning get learning {
+    final learn = <String, String>{};
+    final forget = <String>[];
+    for (final id in questionIds) {
+      final answer = answerOf(id);
+      final current = row(id);
+      if (answer.isOpen || current == null || current.hidden) continue;
+      final keys = [
+        for (final raw in current.raws)
+          if (printedKey(raw).isNotEmpty) printedKey(raw),
+      ];
+      if (answer.kind == AnswerKind.notOnList) {
+        forget.addAll(keys);
+      } else if (current.product != null) {
+        for (final key in keys) {
+          learn[key] = current.product!.id;
+        }
+      }
+    }
+    return ReceiptLearning(
+      learn: learn,
+      forget: [
+        for (final k in forget)
+          if (!learn.containsKey(k)) k,
+      ],
+    );
+  }
+
+  // ---- screen 2: the groups -------------------------------------------------------
+
+  /// The shown rows of a group.
+  List<ReviewRow> groupRows(ReviewGroup group) =>
+      group == ReviewGroup.fromList ? found : fresh;
+
+  /// How many rows the group shows (hidden rows are not counted).
+  int groupTotal(ReviewGroup group) => groupRows(group).length;
+
+  /// How many of them are ticked (rows I already marked count).
+  int groupTicked(ReviewGroup group) =>
+      groupRows(group).where((r) => r.checked).length;
+
+  /// The group's checkbox: over the rows the user can change; a group of locked rows
+  /// only is all ticked.
+  GroupTick groupTick(ReviewGroup group) {
+    final all = groupRows(group);
+    final open = [
+      for (final r in all)
+        if (!r.locked) r,
+    ];
+    if (open.isEmpty) return all.isEmpty ? GroupTick.none : GroupTick.all;
+    final ticked = open.where((r) => r.checked).length;
+    if (ticked == 0) return GroupTick.none;
+    return ticked == open.length ? GroupTick.all : GroupTick.some;
+  }
+
+  /// Ticks or unticks every changeable row of the group; locked and hidden rows stay.
+  /// Answers are not touched.
+  ReceiptReview setGroup(ReviewGroup group, bool checked) {
+    final ids = {
+      for (final r in groupRows(group))
+        if (!r.locked) r.id,
+    };
+    return _copy([
+      for (final r in _base)
+        if (ids.contains(r.id)) r.copyWith(checked: checked) else r,
+    ]);
+  }
+
+  /// A tap on the group's checkbox: all ticked -> untick all, otherwise tick all.
+  ReceiptReview toggleGroup(ReviewGroup group) =>
+      setGroup(group, groupTick(group) != GroupTick.all);
 
   /// What the trip keeps about this receipt; null when the receipt told nothing.
   Receipt? get receipt {
@@ -280,15 +544,17 @@ class ReceiptReview {
 
   // ---- changes --------------------------------------------------------------------
 
-  /// Check or uncheck a row; a locked row does not change.
-  ReceiptReview toggle(String id) =>
-      _replace(id, (r) => r.locked ? r : r.copyWith(checked: !r.checked));
+  /// Check or uncheck a row; a locked or hidden row does not change. Ticking a
+  /// question row is not an answer: nothing is learned from it.
+  ReceiptReview toggle(String id) {
+    final current = row(id);
+    if (current == null || current.locked || current.hidden) return this;
+    return _replace(id, (r) => r.copyWith(checked: !current.checked));
+  }
 
-  /// Check or uncheck every unlocked New row (the select-all icon of the New card).
-  ReceiptReview setAllNew(bool checked) => _copy([
-    for (final r in rows)
-      if (r.isNew && !r.locked) r.copyWith(checked: checked) else r,
-  ]);
+  /// Check or uncheck every unlocked New row.
+  ReceiptReview setAllNew(bool checked) =>
+      setGroup(ReviewGroup.notFromList, checked);
 
   ReceiptReview setAmount(String id, Amount amount) =>
       _replace(id, (r) => r.copyWith(amount: amount));
@@ -304,7 +570,13 @@ class ReceiptReview {
     final product = _productNamed(name);
     if (product != null) return pick(id, product);
     final twin = rows
-        .where((r) => r.id != id && r.isNew && ProductNames.same(r.name, name))
+        .where(
+          (r) =>
+              r.id != id &&
+              r.isNew &&
+              !questionIds.contains(r.id) &&
+              ProductNames.same(r.name, name),
+        )
         .firstOrNull;
     final renamed = current.copyWith(name: name);
     if (twin == null) return _replace(id, (_) => renamed);
@@ -313,10 +585,17 @@ class ReceiptReview {
 
   /// Points a row at another catalog product, or at no product ([product] null: "New
   /// product", the row returns to its proposed name). When another row already holds
-  /// that product the two merge.
+  /// that product the two merge. On a question this is the answer "other" / "not on the
+  /// list" and nothing merges.
   ReceiptReview pick(String id, Product? product) {
     final current = row(id);
     if (current == null) return this;
+    if (questionIds.contains(id)) {
+      return answer(
+        id,
+        product == null ? ReviewAnswer.notOnList : ReviewAnswer.other(product),
+      );
+    }
     if (product == null) {
       if (current.isNew) return this;
       final back = _stateFor(
@@ -330,7 +609,10 @@ class ReceiptReview {
       final twin = rows
           .where(
             (r) =>
-                r.id != id && r.isNew && ProductNames.same(r.name, back.name),
+                r.id != id &&
+                r.isNew &&
+                !questionIds.contains(r.id) &&
+                ProductNames.same(r.name, back.name),
           )
           .firstOrNull;
       return twin == null ? _replace(id, (_) => back) : _merge(twin, back);
@@ -340,7 +622,12 @@ class ReceiptReview {
       checked: true,
     );
     final twin = rows
-        .where((r) => r.id != id && r.product?.id == product.id)
+        .where(
+          (r) =>
+              r.id != id &&
+              r.product?.id == product.id &&
+              !questionIds.contains(r.id),
+        )
         .firstOrNull;
     return twin == null ? _replace(id, (_) => moved) : _merge(twin, moved);
   }
@@ -354,8 +641,35 @@ class ReceiptReview {
     return null;
   }
 
-  ReceiptReview _copy(List<ReviewRow> rows) => ReceiptReview(
-    rows: rows,
+  ReviewRow? _baseRow(String id) {
+    for (final r in _base) {
+      if (r.id == id) return r;
+    }
+    return null;
+  }
+
+  /// A question row with its answer applied: "other" stands for that product, an open
+  /// question is doubtful, an answered one is not.
+  ReviewRow _applied(ReviewRow b) {
+    if (!questionIds.contains(b.id)) return b;
+    final answer = answerOf(b.id);
+    final product = answer.kind == AnswerKind.other
+        ? answer.product!
+        : b.product!;
+    return _stateFor(
+      b.copyWith(product: product, name: product.name, doubtful: answer.isOpen),
+      checked: b.checked,
+    );
+  }
+
+  ReceiptReview _copy(
+    List<ReviewRow> base, {
+    List<String>? questionIds,
+    Map<String, ReviewAnswer>? answers,
+  }) => ReceiptReview._(
+    base: base,
+    questionIds: questionIds ?? this.questionIds,
+    answers: answers ?? this.answers,
     products: products,
     myMarkIds: myMarkIds,
     partnerMarkIds: partnerMarkIds,
@@ -368,7 +682,7 @@ class ReceiptReview {
   );
 
   ReceiptReview _replace(String id, ReviewRow Function(ReviewRow) change) =>
-      _copy([for (final r in rows) r.id == id ? change(r) : r]);
+      _copy([for (final r in _base) r.id == id ? change(r) : r]);
 
   /// A row in its starting state: a confirmed match starts checked, a candidate and a
   /// line that is not on the list do not; marks decide the rest.
@@ -417,23 +731,36 @@ class ReceiptReview {
 
   /// Adds a row, merging it into a row of the same product (or the same new name).
   ReceiptReview _add(ReviewRow row) {
-    final twin = rows
+    final twin = _base
         .where(
           (r) => row.product != null
               ? r.product?.id == row.product!.id
               : r.isNew && ProductNames.same(r.name, row.name),
         )
         .firstOrNull;
-    if (twin == null) return _copy([...rows, row]);
+    if (twin == null) return _copy([..._base, row]);
     return _merge(twin, row);
   }
 
   /// Merges [other] into [into] (which stays in the list in its place; [other] is
   /// removed, whether or not it is already in the list).
   ReceiptReview _merge(ReviewRow into, ReviewRow other) {
+    final merged = _mergeRows(into, other);
+    return _copy([
+      for (final r in _base)
+        if (r.id == other.id)
+          ...const <ReviewRow>[]
+        else if (r.id == into.id)
+          merged
+        else
+          r,
+    ]);
+  }
+
+  static ReviewRow _mergeRows(ReviewRow into, ReviewRow other) {
     final price = _sumPrice(into.price, other.price);
     final discount = _sumDiscount(into.discount, other.discount);
-    final merged = into.copyWith(
+    return into.copyWith(
       amount: mergeAmounts(into.amount, other.amount),
       price: price,
       clearPrice: price == null,
@@ -443,15 +770,6 @@ class ReceiptReview {
       checked: into.checked || other.checked,
       doubtful: into.doubtful && other.doubtful,
     );
-    return _copy([
-      for (final r in rows)
-        if (r.id == other.id)
-          ...const <ReviewRow>[]
-        else if (r.id == into.id)
-          merged
-        else
-          r,
-    ]);
   }
 
   /// Two lines of one product: the same size of one unit adds the counts (2 x 500 ml

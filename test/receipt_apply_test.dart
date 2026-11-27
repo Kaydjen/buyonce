@@ -231,6 +231,86 @@ void main() {
     expect(ids, {milk.id, bread.id});
   });
 
+  test(
+    'N is what is written: a locked own mark counts, a hidden row does not',
+    () async {
+      final repo = newRepo();
+      final all = await products(repo);
+      final milk = all.firstWhere((p) => p.name == 'Milk');
+      final bread = all.firstWhere((p) => p.name == 'Bread');
+      final eggs = all.firstWhere((p) => p.name == 'Eggs');
+      await lists.createTrip(
+        Trip(
+          id: 't',
+          groupId: defaultGroupId,
+          userId: 'me',
+          startedAt: DateTime(2026, 11, 11),
+          marks: [
+            TripMark(
+              productId: milk.id,
+              userId: 'me',
+              markedAt: DateTime(2026, 11, 11),
+            ),
+          ],
+        ),
+      );
+      final r = review(
+        ReceiptReading(
+          lines: [
+            item('MLEKO', match: 'Milk', price: 700),
+            item('CHLEB', match: 'Bread', price: 400),
+            item('JAJA', match: 'Eggs', price: 900),
+          ],
+        ),
+        all,
+        mine: {milk.id},
+        partner: {eggs.id},
+      );
+      expect(r.checkedCount, 2);
+      final n = await repo.applyReceipt(r.chosen, r.receipt, 'me');
+      expect((n as Ok<int>).value, r.checkedCount);
+      final mine = (await openTrips()).firstWhere((t) => t.userId == 'me');
+      expect(mine.marks.map((m) => m.productId).toSet(), {milk.id, bread.id});
+      expect(
+        mine.marks.firstWhere((m) => m.productId == milk.id).price?.minor,
+        700,
+      );
+    },
+  );
+
+  test(
+    'two rows of one product after an answer are written as one mark',
+    () async {
+      final repo = newRepo();
+      final all = await products(repo);
+      final milk = all.firstWhere((p) => p.name == 'Milk');
+      final bread = all.firstWhere((p) => p.name == 'Bread');
+      var r = review(
+        ReceiptReading(
+          lines: [
+            ReceiptLine(
+              raw: 'CHLEB X',
+              kind: ReceiptLineKind.item,
+              match: 'Bread',
+              tier: MatchTier.check,
+              price: const Money(300, 'PLN'),
+            ),
+            item('MLEKO', match: 'Milk', price: 700),
+          ],
+        ),
+        all,
+      );
+      r = r.answer('r0', ReviewAnswer.other(milk));
+      expect(r.checkedCount, 1);
+      final n = await repo.applyReceipt(r.chosen, r.receipt, 'me');
+      expect((n as Ok<int>).value, 1);
+      final marks = (await openTrips()).single.marks;
+      expect(marks.single.productId, milk.id);
+      expect(marks.single.price, const Money(1000, 'PLN'));
+      expect(marks.any((m) => m.productId == bread.id), isFalse);
+    },
+  );
+
   test('a receipt that told nothing leaves no record', () async {
     final repo = newRepo();
     final all = await products(repo);

@@ -41,6 +41,16 @@ class ReceiptReviewViewModel extends Notifier<ReceiptReview?> {
   /// A row pointed at another product, or at "New product" ([product] null).
   void pick(String id, Product? product) => _change((r) => r.pick(id, product));
 
+  /// The answer to a question of screen 1.
+  void answer(String id, ReviewAnswer answer) =>
+      _change((r) => r.answer(id, answer));
+
+  /// "All yes" on screen 1.
+  void answerAllYes() => _change((r) => r.answerAllYes());
+
+  /// The tri-state checkbox of a group on screen 2.
+  void toggleGroup(ReviewGroup group) => _change((r) => r.toggleGroup(group));
+
   /// Back: the review and the photos' result are dropped.
   void discard() => state = null;
 

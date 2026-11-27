@@ -1,6 +1,7 @@
 import 'package:buyonce/domain/models/amount.dart';
 import 'package:buyonce/domain/models/money.dart';
 import 'package:buyonce/domain/models/product.dart';
+import 'package:buyonce/domain/models/receipt_matching.dart';
 import 'package:buyonce/domain/models/receipt_reading.dart';
 import 'package:buyonce/domain/models/receipt_review.dart';
 import 'package:buyonce/domain/models/trip.dart';
@@ -149,7 +150,8 @@ void main() {
           myMarkIds: const {},
           partnerMarkIds: const {'milk'},
         );
-        expect(theirs.found.single.locked, isTrue);
+        expect(theirs.rows.single.hidden, isTrue);
+        expect(theirs.questionIds, isEmpty);
       },
     );
 
@@ -180,15 +182,20 @@ void main() {
       final r = _review([_item('M', match: 'Milk')], mine: {'milk'});
       expect(r.found.single.alreadyMine, isTrue);
       expect(r.found.single.checked, isTrue);
-      expect(r.found.single.locked, isFalse);
+      expect(r.found.single.locked, isTrue);
+      expect(r.toggle(r.found.single.id).found.single.checked, isTrue);
+      expect(r.chosen.single.product, _milk);
     });
 
-    test('the partner\'s mark: unchecked, locked, cannot be toggled', () {
+    test('the partner\'s mark: hidden, not counted, never written', () {
       final r = _review([_item('M', match: 'Milk')], partner: {'milk'});
-      final row = r.found.single;
-      expect(row.locked, isTrue);
+      final row = r.rows.single;
+      expect(row.hidden, isTrue);
       expect(row.checked, isFalse);
-      expect(r.toggle(row.id).found.single.checked, isFalse);
+      expect(r.found, isEmpty);
+      expect(r.groupTotal(ReviewGroup.fromList), 0);
+      expect(r.toggle(row.id).rows.single.checked, isFalse);
+      expect(r.toggleGroup(ReviewGroup.fromList).rows.single.checked, isFalse);
       expect(r.checkedCount, 0);
     });
 
@@ -198,7 +205,8 @@ void main() {
         mine: {'milk'},
         partner: {'milk'},
       );
-      expect(r.found.single.locked, isFalse);
+      expect(r.found.single.hidden, isFalse);
+      expect(r.found.single.locked, isTrue);
       expect(r.found.single.checked, isTrue);
     });
   });
@@ -343,9 +351,297 @@ void main() {
         partnerMarkIds: const {'bread'},
       );
       final picked = r.pick(r.fresh.single.id, _bread);
-      expect(picked.found.single.locked, isTrue);
-      expect(picked.found.single.checked, isFalse);
+      expect(picked.rows.single.hidden, isTrue);
+      expect(picked.rows.single.checked, isFalse);
       expect(picked.checkedCount, 0);
+    });
+  });
+
+  group('questions', () {
+    ReceiptLine candidate(String raw, String match) => ReceiptLine(
+      raw: raw,
+      kind: ReceiptLineKind.item,
+      match: match,
+      tier: MatchTier.check,
+    );
+
+    ReceiptReview two({Set<String> partner = const {}}) => ReceiptReview.from(
+      ReceiptReading(
+        lines: [
+          candidate('MLEKO X', 'Milk'),
+          candidate('CHLEB Y', 'Bread'),
+          _item('JAJA', match: 'Eggs'),
+          _item('SER', name: 'Cheese'),
+        ],
+      ),
+      products: _products,
+      myMarkIds: const {},
+      partnerMarkIds: partner,
+    );
+
+    test('the list is fixed at the start, in receipt order, all open', () {
+      final r = two();
+      expect(r.questionIds, ['r0', 'r1']);
+      expect(r.questions.map((q) => q.candidate), [_milk, _bread]);
+      expect(r.questions.every((q) => q.answer.isOpen), isTrue);
+      expect(r.openQuestions, 2);
+      expect(r.checkedCount, 1); // only the confirmed Eggs
+    });
+
+    test('a question about a partner-marked product is not asked', () {
+      final r = two(partner: {'bread'});
+      expect(r.questionIds, ['r0']);
+    });
+
+    test('yes ticks the row; other and not-on-list keep the question', () {
+      var r = two().answer('r0', ReviewAnswer.yes);
+      expect(r.answerOf('r0'), ReviewAnswer.yes);
+      expect(r.row('r0')!.checked, isTrue);
+      expect(r.row('r0')!.doubtful, isFalse);
+      r = r.answer('r1', ReviewAnswer.other(_eggs));
+      expect(r.questions.length, 2);
+      expect(r.questions.last.answer.product, _eggs);
+      expect(r.questions.last.candidate, _bread);
+      expect(r.row('r1')!.product, _eggs);
+      expect(r.row('r1')!.checked, isTrue);
+      r = r.answer('r0', ReviewAnswer.notOnList);
+      expect(r.questions.length, 2);
+      expect(r.row('r0')!.checked, isFalse);
+      expect(r.openQuestions, 0);
+      // An answer can be changed.
+      r = r.answer('r0', ReviewAnswer.yes);
+      expect(r.row('r0')!.checked, isTrue);
+    });
+
+    test('answering a row that is not a question changes nothing', () {
+      final r = two();
+      expect(r.answer('r2', ReviewAnswer.yes), same(r));
+    });
+
+    test('All yes answers the open questions only', () {
+      final r = two().answer('r0', ReviewAnswer.notOnList).answerAllYes();
+      expect(r.answerOf('r0'), ReviewAnswer.notOnList);
+      expect(r.answerOf('r1'), ReviewAnswer.yes);
+    });
+
+    test('"other" onto a product another row has: one mark is written', () {
+      final r = two().answer('r1', ReviewAnswer.other(_eggs));
+      expect(r.rows.where((x) => x.product == _eggs).length, 2);
+      expect(r.checkedCount, 1);
+      expect(r.chosen.single.raws, ['CHLEB Y', 'JAJA']);
+    });
+
+    test('the picker: planned first, no partner or taken products', () {
+      final planned = _eggs.copyWith(planned: true);
+      final r = ReceiptReview.from(
+        ReceiptReading(
+          lines: [
+            candidate('X', 'Milk'),
+            _item('B', match: 'Bread'),
+          ],
+        ),
+        products: [_milk, _bread, planned, _p('tea', 'Tea'), _p('jam', 'Jam')],
+        myMarkIds: const {},
+        partnerMarkIds: const {'tea'},
+      );
+      // Bread is taken by the confirmed row, Tea is the partner's.
+      expect(r.pickableFor('r0').map((p) => p.name), ['Eggs', 'Milk', 'Jam']);
+    });
+
+    test('answers survive changes on screen 2', () {
+      final r = two().answerAllYes().toggleGroup(ReviewGroup.fromList);
+      expect(r.answerOf('r0'), ReviewAnswer.yes);
+      expect(r.row('r0')!.checked, isFalse);
+      expect(r.questionIds, ['r0', 'r1']);
+    });
+  });
+
+  group('screen 2 groups', () {
+    ReceiptReview groups({
+      Set<String> mine = const {},
+      Set<String> partner = const {},
+    }) => ReceiptReview.from(
+      ReceiptReading(
+        lines: [
+          ReceiptLine(
+            raw: 'MLEKO X',
+            kind: ReceiptLineKind.item,
+            match: 'Milk',
+            tier: MatchTier.check,
+          ),
+          _item('CHLEB', match: 'Bread'),
+          _item('JAJA', match: 'Eggs'),
+          _item('SER', name: 'Cheese'),
+          _item('MASLO', name: 'Butter'),
+        ],
+      ),
+      products: _products,
+      myMarkIds: mine,
+      partnerMarkIds: partner,
+    );
+
+    test(
+      '"From the list" holds found rows and questions, the other new lines',
+      () {
+        final r = groups();
+        expect(r.groupRows(ReviewGroup.fromList).map((x) => x.name), [
+          'Milk',
+          'Bread',
+          'Eggs',
+        ]);
+        expect(r.groupRows(ReviewGroup.notFromList).map((x) => x.name), [
+          'Cheese',
+          'Butter',
+        ]);
+        // An unanswered question is unticked, new lines are unticked.
+        expect(r.groupTicked(ReviewGroup.fromList), 2);
+        expect(r.groupTicked(ReviewGroup.notFromList), 0);
+      },
+    );
+
+    test('tri-state per group and the group toggle', () {
+      var r = groups();
+      expect(r.groupTick(ReviewGroup.fromList), GroupTick.some);
+      expect(r.groupTick(ReviewGroup.notFromList), GroupTick.none);
+      r = r.toggleGroup(ReviewGroup.fromList);
+      expect(r.groupTick(ReviewGroup.fromList), GroupTick.all);
+      expect(r.row('r0')!.checked, isTrue); // the question: ticked for marking
+      expect(r.answerOf('r0').isOpen, isTrue); // but not answered
+      r = r.toggleGroup(ReviewGroup.fromList);
+      expect(r.groupTick(ReviewGroup.fromList), GroupTick.none);
+      r = r.toggle('r3');
+      expect(r.groupTick(ReviewGroup.notFromList), GroupTick.some);
+      expect(r.groupTicked(ReviewGroup.notFromList), 1);
+      expect(r.groupTotal(ReviewGroup.notFromList), 2);
+    });
+
+    test(
+      'locked rows stay ticked under a group toggle; hidden are not counted',
+      () {
+        var r = groups(mine: {'bread'}, partner: {'eggs'});
+        expect(r.row('r1')!.locked, isTrue);
+        expect(r.row('r2')!.hidden, isTrue);
+        expect(r.groupTotal(ReviewGroup.fromList), 2); // Milk, Bread
+        expect(r.groupTicked(ReviewGroup.fromList), 1); // Bread
+        r = r.setGroup(ReviewGroup.fromList, false);
+        expect(r.row('r1')!.checked, isTrue);
+        expect(r.groupTick(ReviewGroup.fromList), GroupTick.none);
+        r = r.setGroup(ReviewGroup.fromList, true);
+        expect(r.groupTick(ReviewGroup.fromList), GroupTick.all);
+        expect(r.row('r2')!.checked, isFalse);
+      },
+    );
+
+    test('a group of locked rows only reads as all ticked', () {
+      final r = ReceiptReview.from(
+        ReceiptReading(lines: [_item('M', match: 'Milk')]),
+        products: _products,
+        myMarkIds: const {'milk'},
+        partnerMarkIds: const {},
+      );
+      expect(r.groupTick(ReviewGroup.fromList), GroupTick.all);
+      expect(r.groupTick(ReviewGroup.notFromList), GroupTick.none);
+    });
+
+    test(
+      'N is exactly what is written: ticked, not hidden, one per product',
+      () {
+        var r = groups(mine: {'bread'}, partner: {'eggs'});
+        // Bread (mine, locked) is written; Eggs (partner) never; Milk is open.
+        expect(r.checkedCount, 1);
+        expect(r.chosen.map((x) => x.name), ['Bread']);
+        r = r
+            .setGroup(ReviewGroup.fromList, true)
+            .setGroup(ReviewGroup.notFromList, true);
+        expect(r.checkedCount, 4);
+        expect(r.chosen.map((x) => x.name), [
+          'Milk',
+          'Bread',
+          'Cheese',
+          'Butter',
+        ]);
+      },
+    );
+  });
+
+  group('learning', () {
+    ReceiptLine candidate(String raw, String match) => ReceiptLine(
+      raw: raw,
+      kind: ReceiptLineKind.item,
+      match: match,
+      tier: MatchTier.check,
+    );
+
+    ReceiptReview base() => ReceiptReview.from(
+      ReceiptReading(
+        lines: [
+          candidate('MLEKO X', 'Milk'),
+          candidate('CHLEB Y', 'Bread'),
+          candidate('JAJKA Z', 'Eggs'),
+        ],
+      ),
+      products: _products,
+      myMarkIds: const {},
+      partnerMarkIds: const {},
+    );
+
+    test(
+      'yes teaches the line, other the other product, not-on-list forgets',
+      () {
+        final l = base()
+            .answer('r0', ReviewAnswer.yes)
+            .answer('r1', ReviewAnswer.other(_eggs))
+            .answer('r2', ReviewAnswer.notOnList)
+            .learning;
+        expect(l.learn[printedKey('MLEKO X')], 'milk');
+        expect(l.learn[printedKey('CHLEB Y')], 'eggs');
+        expect(l.learn.containsKey(printedKey('JAJKA Z')), isFalse);
+        expect(l.forget, [printedKey('JAJKA Z')]);
+      },
+    );
+
+    test(
+      'an open question, ticks and group unticks teach and forget nothing',
+      () {
+        var r = base().toggle('r0').toggleGroup(ReviewGroup.fromList);
+        r = r
+            .toggleGroup(ReviewGroup.fromList)
+            .toggleGroup(ReviewGroup.fromList);
+        expect(r.learning.learn, isEmpty);
+        expect(r.learning.forget, isEmpty);
+      },
+    );
+
+    test('an answer stays taught after an untick on screen 2', () {
+      final r = base().answer('r0', ReviewAnswer.yes).toggle('r0');
+      expect(r.row('r0')!.checked, isFalse);
+      expect(r.learning.learn.values, ['milk']);
+    });
+
+    test('a confirmed row teaches nothing by being written', () {
+      final r = _review([_item('MLEKO', match: 'Milk')]);
+      expect(r.checkedCount, 1);
+      expect(r.learning.learn, isEmpty);
+    });
+
+    test('one printed key answered yes and not-on-list is not forgotten', () {
+      final l =
+          ReceiptReview.from(
+                ReceiptReading(
+                  lines: [
+                    candidate('MLEKO 1', 'Milk'),
+                    candidate('MLEKO 2', 'Bread'),
+                  ],
+                ),
+                products: _products,
+                myMarkIds: const {},
+                partnerMarkIds: const {},
+              )
+              .answer('r0', ReviewAnswer.yes)
+              .answer('r1', ReviewAnswer.notOnList)
+              .learning;
+      expect(l.learn.length, 1);
+      expect(l.forget, isEmpty);
     });
   });
 

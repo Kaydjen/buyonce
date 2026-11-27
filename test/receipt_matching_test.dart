@@ -89,9 +89,54 @@ void main() {
       expect(tellsApart(peach, twins, 'SEREK HOMOG 150G'), isFalse);
       expect(tellsApart(peach, twins, 'SEREK WANIL'), isFalse);
     });
+
+    test(
+      'the shorter name is told apart by the longer one\'s missing word',
+      () {
+        const names = ['Cheese', 'Cottage cheese'];
+        final twins = lookAlikesOf('Cheese', names);
+        expect(twins, ['Cottage cheese']);
+        expect(tellsApart('Cheese', twins, 'SER ZOLTY 200G'), isTrue);
+        expect(tellsApart('Cheese', twins, 'COTTAGE CHEESE 200G'), isFalse);
+        expect(tellsApart('Cheese', twins, 'COTTAG SER'), isFalse);
+        // The longer name still needs its own word.
+        final longer = lookAlikesOf('Cottage cheese', names);
+        expect(tellsApart('Cottage cheese', longer, 'SER ZOLTY 200G'), isFalse);
+        expect(tellsApart('Cottage cheese', longer, 'COTTAGE 200G'), isTrue);
+      },
+    );
+
+    test('the shorter name needs every look-alike to be a longer name', () {
+      const names = ['Cheese', 'Cottage cheese', 'Cheese spread'];
+      final twins = lookAlikesOf('Cheese', names);
+      expect(tellsApart('Cheese', twins, 'SER ZOLTY'), isTrue);
+      expect(
+        tellsApart('Cheese', ['Cheese pie', 'Goat milk'], 'SER ZOLTY'),
+        isFalse,
+      );
+    });
   });
 
   group('decideMatches', () {
+    test(
+      '"Cheese" is confirmed by a line without "Cottage", with a look-alike',
+      () {
+        const known = ['Cheese', 'Cottage cheese'];
+        final r = decideMatches(
+          _reading([
+            _line('SER ZOLTY 200G', match: 'Cheese'),
+            _line('COTTAGE CHEESE 200G', match: 'Cheese'),
+            _line('SER ZOLTY 200G', match: 'Cottage cheese'),
+          ]),
+          knownNames: known,
+          matcher: {0: 'Cheese', 1: 'Cheese', 2: 'Cottage cheese'},
+        );
+        expect(_tier(r, 0), MatchTier.confirmed);
+        expect(_tier(r, 1), MatchTier.check);
+        expect(_tier(r, 2), MatchTier.check);
+      },
+    );
+
     test('both readers agree, high, evidence, no look-alike: confirmed', () {
       final r = decideMatches(
         _reading([_line('JAJA M 10SZT', match: 'Eggs')]),

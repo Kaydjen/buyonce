@@ -92,10 +92,27 @@ bool tellsApart(String name, List<String> lookAlikes, String raw) {
     for (final w in _words(name))
       if (!others.contains(w) && w.length >= 3) w,
   ];
-  if (own.isEmpty) return false;
   final line = foldText(raw);
+  if (own.isEmpty) return _lacksLonger(name, lookAlikes, line);
   return own.any(
     (w) => line.contains(w.substring(0, w.length < 5 ? w.length : 5)),
+  );
+}
+
+/// [name] is the shorter name of its look-alikes ("Cheese" and "Cottage cheese"): the
+/// printed line is it when the line has none of the words that make the longer ones
+/// longer ("cottage"). Only when every look-alike is such a longer name.
+bool _lacksLonger(String name, List<String> lookAlikes, String foldedLine) {
+  final own = _words(name).toSet();
+  final extra = <String>{};
+  for (final other in lookAlikes) {
+    final words = _words(other).toSet();
+    if (words.length <= own.length || !words.containsAll(own)) return false;
+    extra.addAll(words.difference(own).where((w) => w.length >= 3));
+  }
+  if (extra.isEmpty) return false;
+  return !extra.any(
+    (w) => foldedLine.contains(w.substring(0, w.length < 5 ? w.length : 5)),
   );
 }
 

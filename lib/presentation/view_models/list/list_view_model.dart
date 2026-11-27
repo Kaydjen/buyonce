@@ -12,7 +12,6 @@ import '../../../domain/models/amount.dart';
 import '../../../domain/models/notice.dart';
 import '../../../domain/models/plan.dart';
 import '../../../domain/models/product.dart';
-import '../../../domain/models/receipt_matching.dart';
 import '../../../domain/models/receipt_review.dart';
 import '../../../domain/models/product_names.dart';
 import '../../../domain/models/sort_key.dart';
@@ -413,32 +412,15 @@ class ListViewModel extends AsyncNotifier<ListState> {
     return marked;
   }
 
-  /// What the user just decided is remembered: a ticked row's printed lines are its
-  /// product from now on; a row that was known and is now unticked is forgotten (the
-  /// pair was wrong, or the user does not want it).
+  /// What the user answered on the questions screen is remembered (see
+  /// [ReceiptReview.learning]); ticks, unticks and untouched rows teach nothing.
   Future<void> _learnReceiptPairs(ReceiptReview review) async {
     final aliases = ref.read(receiptAliasRepositoryProvider);
     final listId = ref.read(activeGroupIdProvider);
     if (listId == null) return;
-    final learn = <String, String>{};
-    final forget = <String>[];
-    for (final row in review.rows) {
-      final product = row.product;
-      if (product == null || row.locked) continue;
-      final keys = [
-        for (final raw in row.raws)
-          if (printedKey(raw).isNotEmpty) printedKey(raw),
-      ];
-      if (row.checked) {
-        for (final key in keys) {
-          learn[key] = product.id;
-        }
-      } else if (row.fromAlias) {
-        forget.addAll(keys);
-      }
-    }
-    await aliases.learn(listId, learn);
-    await aliases.forget(listId, forget);
+    final learning = review.learning;
+    await aliases.learn(listId, learning.learn);
+    await aliases.forget(listId, learning.forget);
   }
 
   Future<void> undoMarkAll(List<String> ids) async {

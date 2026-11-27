@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:buyonce/data/repositories/receipt_alias_repository.dart';
 import 'package:buyonce/domain/models/receipt_matching.dart';
+import 'package:buyonce/domain/models/receipt_review.dart';
 import 'package:buyonce/presentation/view_models/groups/groups_view_model.dart';
 
 import 'receipt_fixtures.dart';
@@ -130,7 +131,8 @@ void main() {
         final learned = await c
             .read(receiptAliasRepositoryProvider)
             .load(c.read(activeGroupIdProvider)!);
-        expect(learned[printedKey('MLEKO')], milk.id);
+        // A line the readers agreed on was not asked about: nothing is taught.
+        expect(learned, isEmpty);
       },
     );
 
@@ -217,10 +219,34 @@ void main() {
       await tester.tap(find.byKey(const Key('pickNone')));
       await tester.pumpAndSettle();
       final review = c.read(receiptReviewProvider)!;
-      expect(review.found, isEmpty);
-      expect(review.fresh.map((r) => r.name), contains('MLEKO'));
+      // "None of these" answers the question "not on the list": it stays, unticked.
+      expect(review.questions.single.answer, ReviewAnswer.notOnList);
+      expect(review.found.single.checked, isFalse);
       expect(review.fresh.every((r) => !r.checked), isTrue);
-      expect(find.text('2 more receipt lines'), findsOneWidget);
+    });
+
+    testWidgets('a tick without an answer teaches nothing', (tester) async {
+      final c = await openReview(tester, matcher: disagree);
+      c.read(receiptReviewProvider.notifier).toggle('r0');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('markReceipt')));
+      await tester.pumpAndSettle();
+      final learned = await c
+          .read(receiptAliasRepositoryProvider)
+          .load(c.read(activeGroupIdProvider)!);
+      expect(learned, isEmpty);
+    });
+
+    testWidgets('the answer yes teaches the printed line', (tester) async {
+      final c = await openReview(tester, matcher: disagree);
+      c.read(receiptReviewProvider.notifier).answer('r0', ReviewAnswer.yes);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('markReceipt')));
+      await tester.pumpAndSettle();
+      final learned = await c
+          .read(receiptAliasRepositoryProvider)
+          .load(c.read(activeGroupIdProvider)!);
+      expect(learned[printedKey('MLEKO')], isNotNull);
     });
 
     testWidgets(
