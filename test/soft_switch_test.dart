@@ -3,6 +3,7 @@ import 'package:buyonce/main.dart';
 import 'package:buyonce/presentation/view_models/settings/settings_view_model.dart';
 import 'package:buyonce/presentation/view_models/settings/style_variant_view_model.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -79,19 +80,25 @@ void main() {
         'the period value is dimmed and inert while auto-send is off',
         (tester) async {
           await _openSettings(tester, variant);
-          Opacity pill() => tester.widget<Opacity>(
-            find
-                .ancestor(
-                  of: find.text('60 min'),
-                  matching: find.byType(Opacity),
-                )
-                .first,
+          // The label fades (no Opacity layer: on the phone it cut the label's top).
+          double alpha() => tester
+              .renderObject<RenderParagraph>(find.text('60 min'))
+              .text
+              .style!
+              .color!
+              .a;
+          final on = alpha();
+          expect(
+            find.ancestor(
+              of: find.text('60 min'),
+              matching: find.byType(Opacity),
+            ),
+            findsNothing,
           );
-          expect(pill().opacity, 1);
 
           await tester.tap(find.byKey(const Key('autoSendSwitch')));
           await tester.pumpAndSettle();
-          expect(pill().opacity, 0.5);
+          expect(alpha(), lessThan(on));
 
           await tester.tap(find.byKey(const Key('autoSendPeriod')));
           await tester.pumpAndSettle();

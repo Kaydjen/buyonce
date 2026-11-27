@@ -12,7 +12,9 @@ class CardTextAction extends StatelessWidget {
   });
 
   final String label;
-  final VoidCallback onPressed;
+
+  /// Null disables the button: the plate stays, the label fades.
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -20,6 +22,7 @@ class CardTextAction extends StatelessWidget {
     if (!t.cardButtons) {
       return TextButton(onPressed: onPressed, child: Text(label));
     }
+    final enabled = onPressed != null;
     return _Reach(
       onTap: onPressed,
       rightGap: 9,
@@ -35,8 +38,9 @@ class CardTextAction extends StatelessWidget {
               child: Text(
                 label,
                 style: t.weighted(
-                  Theme.of(context).textTheme.labelLarge!
-                      .copyWith(color: t.muted),
+                  Theme.of(context).textTheme.labelLarge!.copyWith(
+                    color: enabled ? t.muted : t.muted.withValues(alpha: 0.5),
+                  ),
                   t.titleWeight,
                 ),
               ),
@@ -83,7 +87,7 @@ class _Reach extends StatelessWidget {
 
   static const double _slack = 5;
 
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   /// Space to the card edge after the touch area.
   final double rightGap;

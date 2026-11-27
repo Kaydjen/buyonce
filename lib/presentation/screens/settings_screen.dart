@@ -41,19 +41,17 @@ class _ValuePill extends StatelessWidget {
   final bool enabled;
   final VoidCallback onPressed;
 
-  /// The same low raised plate as "Mark all" in the list cards.
+  /// The same low raised plate as "Mark all" in the list cards. Disabled = faded label
+  /// (no Opacity layer: on the phone it cut the top of the label).
   @override
   Widget build(BuildContext context) {
-    return Opacity(
-      opacity: enabled ? 1 : 0.5,
-      child: IgnorePointer(
-        ignoring: !enabled,
-        // The plate keeps a gap to its touch area; shift it so its right edge lines up
-        // with the switch above.
-        child: Transform.translate(
-          offset: const Offset(12, 0),
-          child: CardTextAction(label: label, onPressed: onPressed),
-        ),
+    // The plate keeps a gap to its touch area; shift it so its right edge lines up
+    // with the switch above.
+    return Transform.translate(
+      offset: const Offset(12, 0),
+      child: CardTextAction(
+        label: label,
+        onPressed: enabled ? onPressed : null,
       ),
     );
   }
