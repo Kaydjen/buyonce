@@ -364,7 +364,9 @@ class _ReceiptCameraScreenState extends ConsumerState<ReceiptCameraScreen>
                     ),
                   ),
                   Padding(
-                    padding: EdgeInsets.fromLTRB(t.gutter, 4, t.gutter, 16),
+                    // Room for the shutter's light halo, which would otherwise
+                    // lie over the bottom of the picture.
+                    padding: EdgeInsets.fromLTRB(t.gutter, 8, t.gutter, 16),
                     child: Row(
                       children: [
                         Expanded(
@@ -774,7 +776,8 @@ class _Shutter extends StatelessWidget {
               decoration: BoxDecoration(
                 color: t.surface,
                 shape: BoxShape.circle,
-                boxShadow: t.raised(),
+                // As soft as the other plates: a full one spills onto the picture.
+                boxShadow: t.raised(0.5),
                 border: t.depth > 0
                     ? null
                     : Border.all(color: t.line, width: t.lineWidth),
