@@ -1,12 +1,21 @@
 import '../../core/utils/result.dart';
+import '../../domain/models/ai_provider.dart';
 import 'gemini_api.dart';
 
 /// One request the fake saw.
 class GeminiCall {
-  const GeminiCall(this.apiKey, this.model, this.body);
+  const GeminiCall(
+    this.apiKey,
+    this.model,
+    this.body, {
+    this.provider = AiProvider.google,
+    this.accountId,
+  });
   final String apiKey;
   final String model;
   final Map<String, Object?> body;
+  final AiProvider provider;
+  final String? accountId;
 
   Map<String, Object?>? get config =>
       body['generationConfig'] as Map<String, Object?>?;
@@ -29,9 +38,14 @@ class ScriptedGeminiApi implements GeminiApi {
   /// The same for one model: its answers wait for its gate (a slow model).
   final gates = <String, Future<void>>{};
   int warmUps = 0;
+  final warmUpProviders = <AiProvider>[];
 
   @override
-  Future<void> warmUp() async => warmUps++;
+  Future<void> warmUp({AiProvider provider = AiProvider.google}) async {
+    warmUps++;
+    warmUpProviders.add(provider);
+  }
+
   final listCalls = <String?>[];
 
   @override
@@ -67,8 +81,17 @@ class ScriptedGeminiApi implements GeminiApi {
     required String apiKey,
     required String model,
     required Map<String, Object?> body,
+    AiProvider provider = AiProvider.google,
+    String? accountId,
+    Duration? timeout,
   }) async {
-    final call = GeminiCall(apiKey, model, body);
+    final call = GeminiCall(
+      apiKey,
+      model,
+      body,
+      provider: provider,
+      accountId: accountId,
+    );
     calls.add(call);
     if (gate != null) await gate;
     final slow = gates[model];
@@ -90,6 +113,53 @@ class ScriptedGeminiApi implements GeminiApi {
       ],
     }),
   );
+
+  /// A 200 answer in OpenAI / Groq chat-completions shape.
+  static Result<GeminiReply> groqText(
+    String text, {
+    Map<String, String> headers = const {},
+  }) => Ok(
+    GeminiReply(200, {
+      'choices': [
+        {
+          'message': {'content': text},
+        },
+      ],
+    }, headers: headers),
+  );
+
+  /// A 200 answer in Cloudflare Workers AI shape (OpenAI-wrapped or native `response`).
+  static Result<GeminiReply> cloudflareText(
+    String text, {
+    bool wrapped = true,
+    Map<String, String> headers = const {},
+  }) => Ok(
+    GeminiReply(
+      200,
+      wrapped
+          ? {
+              'success': true,
+              'result': {
+                'choices': [
+                  {
+                    'message': {'content': text},
+                  },
+                ],
+              },
+            }
+          : {
+              'result': {'response': text},
+            },
+      headers: headers,
+    ),
+  );
+
+  /// An arbitrary HTTP reply with optional headers.
+  static Result<GeminiReply> raw(
+    int status,
+    Map<String, Object?>? json, {
+    Map<String, String> headers = const {},
+  }) => Ok(GeminiReply(status, json, headers: headers));
 
   /// An error answer in Google's shape. [quotaId] and [retryDelay] ("16s") are added the
   /// way a 429 carries them.

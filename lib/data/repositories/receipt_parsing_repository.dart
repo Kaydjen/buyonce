@@ -153,6 +153,7 @@ class ReceiptParsingRepository {
     required List<String> knownNames,
     required String fallbackCurrency,
     Map<String, String> aliases = const {},
+    int maxPhotos = ReceiptParsingRepository.maxPhotos,
   }) async {
     if (photos.isEmpty || photos.length > maxPhotos) {
       return const NoReceipt(GeminiFailed());

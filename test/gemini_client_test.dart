@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:buyonce/core/utils/result.dart';
@@ -6,6 +7,7 @@ import 'package:buyonce/data/repositories/gemini_client.dart';
 import 'package:buyonce/data/services/gemini_api.dart';
 import 'package:buyonce/data/services/gemini_key_service.dart';
 import 'package:buyonce/data/services/scripted_gemini_api.dart';
+import 'package:buyonce/domain/models/ai_provider.dart';
 import 'package:buyonce/domain/models/gemini_outcome.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -17,20 +19,33 @@ const _b = 'model-b';
 final _request = GeminiRequest(
   prompt: 'Name the item',
   schema: const {'type': 'OBJECT'},
-  images: [Uint8List.fromList([1, 2, 3])],
+  images: [
+    Uint8List.fromList([1, 2, 3]),
+  ],
 );
 
 /// A client over a script; [script] answers by model.
 class Rig {
-  Rig(this.script, {Duration hedgeAfter = const Duration(seconds: 4)}) {
+  Rig(
+    this.script, {
+    Duration hedgeAfter = const Duration(seconds: 4),
+    AiProvider provider = AiProvider.google,
+  }) : activeProvider = provider {
     api = ScriptedGeminiApi((call) => script(call));
-    client = GeminiClient(api, keys, clock: () => now, hedgeAfter: hedgeAfter);
+    client = GeminiClient(
+      api,
+      keys,
+      clock: () => now,
+      hedgeAfter: hedgeAfter,
+      provider: () => activeProvider,
+    );
   }
 
   final Result<GeminiReply> Function(GeminiCall call) script;
   late final ScriptedGeminiApi api;
   late final GeminiClient client;
   final keys = GeminiKeyService();
+  AiProvider activeProvider;
   var now = DateTime(2026, 11, 10, 12);
 
   Future<GeminiOutcome> ask(List<String> models, [GeminiRequest? request]) =>
@@ -43,9 +58,12 @@ class Rig {
 Future<Rig> rig(
   Result<GeminiReply> Function(GeminiCall call) script, {
   Duration hedgeAfter = const Duration(seconds: 4),
+  AiProvider provider = AiProvider.google,
+  String? accountId,
 }) async {
-  final r = Rig(script, hedgeAfter: hedgeAfter);
-  await r.keys.write('key-1');
+  final r = Rig(script, hedgeAfter: hedgeAfter, provider: provider);
+  await r.keys.write('key-1', provider: provider);
+  if (accountId != null) await r.keys.writeAccountId(accountId);
   return r;
 }
 
@@ -395,7 +413,8 @@ void main() {
 
   group('a slow model does not hold the others back', () {
     const hedge = Duration(milliseconds: 40);
-    Future<void> pause(int ms) => Future<void>.delayed(Duration(milliseconds: ms));
+    Future<void> pause(int ms) =>
+        Future<void>.delayed(Duration(milliseconds: ms));
 
     test('a fast first model is the only one asked', () async {
       final r = await rig(_ok, hedgeAfter: hedge);
@@ -418,16 +437,19 @@ void main() {
       expect(r.asked, [_a, _b]);
     });
 
-    test('the first model answering before the delay ends the matter', () async {
-      final r = await rig(_ok, hedgeAfter: const Duration(seconds: 5));
-      final slow = Completer<void>();
-      r.api.gates[_a] = slow.future;
-      final future = r.ask([_a, _b]);
-      await pause(20);
-      slow.complete();
-      expect(((await future) as GeminiOk).model, _a);
-      expect(r.asked, [_a]);
-    });
+    test(
+      'the first model answering before the delay ends the matter',
+      () async {
+        final r = await rig(_ok, hedgeAfter: const Duration(seconds: 5));
+        final slow = Completer<void>();
+        r.api.gates[_a] = slow.future;
+        final future = r.ask([_a, _b]);
+        await pause(20);
+        slow.complete();
+        expect(((await future) as GeminiOk).model, _a);
+        expect(r.asked, [_a]);
+      },
+    );
 
     test('two silent models: the third answers', () async {
       final slowA = Completer<void>();
@@ -442,68 +464,558 @@ void main() {
       slowB.complete();
     });
 
-    test('a failing model hands over at once, without waiting for the delay', () async {
-      final r = await rig(
-        (c) => c.model == _a
-            ? ScriptedGeminiApi.error(503, 'high demand')
-            : _ok(c),
-        hedgeAfter: const Duration(seconds: 30),
+    test(
+      'a failing model hands over at once, without waiting for the delay',
+      () async {
+        final r = await rig(
+          (c) => c.model == _a
+              ? ScriptedGeminiApi.error(503, 'high demand')
+              : _ok(c),
+          hedgeAfter: const Duration(seconds: 30),
+        );
+        final watch = Stopwatch()..start();
+        expect(((await r.ask([_a, _b])) as GeminiOk).model, _b);
+        expect(watch.elapsedMilliseconds, lessThan(1000));
+      },
+    );
+
+    test(
+      'the slow model answering after the others failed still wins',
+      () async {
+        final slow = Completer<void>();
+        final r = await rig(
+          (c) => c.model == _a
+              ? ScriptedGeminiApi.text('{"names":["Late"]}')
+              : ScriptedGeminiApi.error(503, 'high demand'),
+          hedgeAfter: hedge,
+        );
+        r.api.gates[_a] = slow.future;
+        final future = r.ask([_a, _b]);
+        await pause(120); // B was asked and failed meanwhile
+        expect(r.asked, [_a, _b]);
+        slow.complete();
+        final out = await future as GeminiOk;
+        expect(out.model, _a);
+        expect(out.text, contains('Late'));
+      },
+    );
+
+    test(
+      'a limit that arrives late is remembered for the next question',
+      () async {
+        final slow = Completer<void>();
+        final r = await rig(
+          (c) => c.model == _a
+              ? ScriptedGeminiApi.error(429, 'quota', quotaId: _dayQuota)
+              : _ok(c),
+          hedgeAfter: hedge,
+        );
+        r.api.gates[_a] = slow.future;
+        expect(((await r.ask([_a, _b])) as GeminiOk).model, _b);
+        slow.complete();
+        await pause(30);
+        r.api.gates.clear();
+        await r.ask([_a, _b]);
+        expect(r.asked, [_a, _b, _b]); // A is resting now, B is asked alone
+      },
+    );
+
+    test(
+      'everything silent or failing ends in one answer for the user',
+      () async {
+        final slow = Completer<void>();
+        final r = await rig(
+          (_) => ScriptedGeminiApi.error(503, 'high demand'),
+          hedgeAfter: hedge,
+        );
+        r.api.gates[_a] = slow.future;
+        final future = r.ask([_a, _b]);
+        await pause(120);
+        slow.complete();
+        expect(await future, isA<GeminiFailed>());
+      },
+    );
+  });
+
+  group('toStandardJsonSchema', () {
+    test('lowercases types, converts nullable, strips propertyOrdering', () {
+      const geminiSchema = <String, Object?>{
+        'type': 'OBJECT',
+        'properties': {
+          'store': {'type': 'STRING', 'nullable': true},
+          'count': {'type': 'INTEGER', 'nullable': false},
+          'amount': {'type': 'NUMBER'},
+          'ok': {'type': 'BOOLEAN'},
+          'lines': {
+            'type': 'ARRAY',
+            'items': {
+              'type': 'OBJECT',
+              'propertyOrdering': ['raw', 'price'],
+              'properties': {
+                'raw': {'type': 'STRING'},
+                'price': {'type': 'STRING', 'nullable': true},
+              },
+              'required': ['raw'],
+            },
+          },
+        },
+        'required': ['lines'],
+      };
+
+      expect(GeminiClient.toStandardJsonSchema(geminiSchema), {
+        'type': 'object',
+        'properties': {
+          'store': {
+            'type': ['string', 'null'],
+          },
+          'count': {'type': 'integer'},
+          'amount': {'type': 'number'},
+          'ok': {'type': 'boolean'},
+          'lines': {
+            'type': 'array',
+            'items': {
+              'type': 'object',
+              'properties': {
+                'raw': {'type': 'string'},
+                'price': {
+                  'type': ['string', 'null'],
+                },
+              },
+              'required': ['raw'],
+            },
+          },
+        },
+        'required': ['lines'],
+      });
+    });
+  });
+
+  group('parseGroqRetryDelay', () {
+    test('parses seconds, minutes+seconds, minutes, ms, and invalid', () {
+      expect(
+        GeminiClient.parseGroqRetryDelay('Please try again in 9.54s. Need'),
+        const Duration(milliseconds: 9540),
       );
-      final watch = Stopwatch()..start();
-      expect(((await r.ask([_a, _b])) as GeminiOk).model, _b);
-      expect(watch.elapsedMilliseconds, lessThan(1000));
+      expect(
+        GeminiClient.parseGroqRetryDelay('try again in 1m2.5s.'),
+        const Duration(milliseconds: 62500),
+      );
+      expect(
+        GeminiClient.parseGroqRetryDelay('try again in 2m.'),
+        const Duration(seconds: 120),
+      );
+      expect(
+        GeminiClient.parseGroqRetryDelay('try again in 250ms'),
+        const Duration(milliseconds: 250),
+      );
+      expect(GeminiClient.parseGroqRetryDelay('no delay here'), isNull);
+      expect(GeminiClient.parseGroqRetryDelay('try again in soon.'), isNull);
+    });
+  });
+
+  group('Groq wire', () {
+    const qwen = 'qwen/qwen3.8-27b';
+
+    test('builds body with temperature, reasoning_effort, response_format, and image_url', () async {
+      final r = await rig(
+        (_) => ScriptedGeminiApi.groqText('{"names":["Milk"]}'),
+        provider: AiProvider.groq,
+      );
+      final out = await r.ask([qwen]);
+      expect((out as GeminiOk).text, '{"names":["Milk"]}');
+      final call = r.api.calls.single;
+      expect(call.provider, AiProvider.groq);
+      expect(call.body['model'], qwen);
+      expect(call.body['temperature'], 0.4);
+      expect(call.body['reasoning_effort'], 'none');
+      expect(call.body['response_format'], {'type': 'json_object'});
+
+      final messages = call.body['messages'] as List;
+      final content = (messages.single as Map)['content'] as List;
+      final textPart = (content[0] as Map)['text'] as String;
+      expect(textPart, contains('JSON'));
+      expect(textPart, contains('"type":"object"'));
+      expect(content[1], {
+        'type': 'image_url',
+        'image_url': {'url': 'data:image/jpeg;base64,AQID'},
+      });
+
+      // Text-only request uses plain string content and omits reasoning_effort for non-qwen3.
+      await r.ask([
+        'llama-3.3-70b',
+      ], const GeminiRequest(prompt: 'Hi', schema: {'type': 'OBJECT'}));
+      final textCall = r.api.calls.last;
+      expect(textCall.body.containsKey('reasoning_effort'), isFalse);
+      expect(
+        ((textCall.body['messages'] as List).single as Map)['content'],
+        isA<String>(),
+      );
     });
 
-    test('the slow model answering after the others failed still wins', () async {
-      final slow = Completer<void>();
+    test('falls back from rung 0 to rung 1 when response_format fails and remembers it', () async {
       final r = await rig(
-        (c) => c.model == _a
-            ? ScriptedGeminiApi.text('{"names":["Late"]}')
-            : ScriptedGeminiApi.error(503, 'high demand'),
-        hedgeAfter: hedge,
+        (c) => c.body.containsKey('response_format')
+            ? ScriptedGeminiApi.raw(400, {
+                'error': {
+                  'message': 'response_format json_object not supported',
+                },
+              })
+            : ScriptedGeminiApi.groqText('{"names":["Bread"]}'),
+        provider: AiProvider.groq,
       );
-      r.api.gates[_a] = slow.future;
-      final future = r.ask([_a, _b]);
-      await pause(120); // B was asked and failed meanwhile
-      expect(r.asked, [_a, _b]);
-      slow.complete();
-      final out = await future as GeminiOk;
-      expect(out.model, _a);
-      expect(out.text, contains('Late'));
+      expect(((await r.ask([qwen])) as GeminiOk).text, '{"names":["Bread"]}');
+      expect(r.api.calls.length, 2);
+      expect(r.api.calls[0].body.containsKey('response_format'), isTrue);
+      expect(r.api.calls[1].body.containsKey('response_format'), isFalse);
+
+      await r.ask([qwen]);
+      expect(r.api.calls.length, 3);
+      expect(r.api.calls[2].body.containsKey('response_format'), isFalse);
     });
 
-    test('a limit that arrives late is remembered for the next question', () async {
-      final slow = Completer<void>();
+    test('image/size 400 returns transient without retrying rung 1 or locking noImages', () async {
       final r = await rig(
-        (c) => c.model == _a
-            ? ScriptedGeminiApi.error(
-                429,
-                'quota',
-                quotaId: _dayQuota,
-              )
-            : _ok(c),
-        hedgeAfter: hedge,
+        (c) => c.model == qwen
+            ? ScriptedGeminiApi.raw(400, {
+                'error': {'message': 'Image payload too large'},
+              })
+            : ScriptedGeminiApi.groqText('{"names":["Ok"]}'),
+        provider: AiProvider.groq,
       );
-      r.api.gates[_a] = slow.future;
-      expect(((await r.ask([_a, _b])) as GeminiOk).model, _b);
-      slow.complete();
-      await pause(30);
-      r.api.gates.clear();
-      await r.ask([_a, _b]);
-      expect(r.asked, [_a, _b, _b]); // A is resting now, B is asked alone
+      expect(await r.ask([qwen]), isA<GeminiFailed>());
+      expect(r.api.calls.length, 1);
+
+      // Model is not permanently marked noImages; after overloadSkip it is asked again with images.
+      r.wait(GeminiClient.overloadSkip + const Duration(seconds: 1));
+      expect(await r.ask([qwen]), isA<GeminiFailed>());
+      expect(r.api.calls.length, 2);
     });
 
-    test('everything silent or failing ends in one answer for the user', () async {
-      final slow = Completer<void>();
-      final r = await rig(
-        (_) => ScriptedGeminiApi.error(503, 'high demand'),
-        hedgeAfter: hedge,
+    test('parses string, content block list, and markdown fences', () async {
+      var step = 0;
+      final r = await rig((_) {
+        step++;
+        if (step == 1) {
+          return ScriptedGeminiApi.groqText('```json\n{"names":["Tea"]}\n```');
+        }
+        return ScriptedGeminiApi.raw(200, {
+          'choices': [
+            {
+              'message': {
+                'content': [
+                  {'type': 'text', 'text': '```json\n'},
+                  {'type': 'text', 'text': '{"names":["Juice"]}'},
+                  {'type': 'text', 'text': '\n```'},
+                ],
+              },
+            },
+          ],
+        });
+      }, provider: AiProvider.groq);
+      expect(((await r.ask([qwen])) as GeminiOk).text, '{"names":["Tea"]}');
+      expect(((await r.ask([qwen])) as GeminiOk).text, '{"names":["Juice"]}');
+    });
+
+    test('maps Groq 401, 403, 404, 413, 5xx, and 429 limits', () async {
+      for (final status in [401, 403]) {
+        final r = await rig(
+          (_) => ScriptedGeminiApi.raw(status, {
+            'error': {'message': 'bad key'},
+          }),
+          provider: AiProvider.groq,
+        );
+        expect(await r.ask([qwen]), isA<GeminiBadKey>());
+      }
+
+      // 404 marks unavailable.
+      final r404 = await rig(
+        (_) => ScriptedGeminiApi.raw(404, {
+          'error': {'message': 'model_not_found'},
+        }),
+        provider: AiProvider.groq,
       );
-      r.api.gates[_a] = slow.future;
-      final future = r.ask([_a, _b]);
-      await pause(120);
-      slow.complete();
-      expect(await future, isA<GeminiFailed>());
+      expect(await r404.ask([qwen]), isA<GeminiFailed>());
+      r404.wait(const Duration(days: 1));
+      expect(await r404.ask([qwen]), isA<GeminiFailed>());
+      expect(r404.api.calls.length, 1);
+
+      // 413 and 503 are transient (not bad key, not limited).
+      for (final status in [413, 503]) {
+        final r = await rig(
+          (_) => ScriptedGeminiApi.raw(status, null),
+          provider: AiProvider.groq,
+        );
+        expect(await r.ask([qwen]), isA<GeminiFailed>());
+      }
+
+      // 429 minute via retry-after header.
+      final rHeader = await rig(
+        (_) => ScriptedGeminiApi.raw(
+          429,
+          {
+            'error': {'message': 'Try again in 20s'},
+          },
+          headers: {'retry-after': '7.5'},
+        ),
+        provider: AiProvider.groq,
+      );
+      final limHeader = await rHeader.ask([qwen]) as GeminiLimited;
+      expect(limHeader.scope, LimitScope.minute);
+      expect(limHeader.retryIn, const Duration(milliseconds: 7500));
+
+      // 429 minute via message formats (ms, XmYs, Xs).
+      for (final (msg, expected) in [
+        ('Please try again in 250ms', const Duration(milliseconds: 250)),
+        ('Please try again in 1m2.5s.', const Duration(milliseconds: 62500)),
+        ('Please try again in 9.54s.', const Duration(milliseconds: 9540)),
+      ]) {
+        final rMsg = await rig(
+          (_) => ScriptedGeminiApi.raw(429, {
+            'error': {'message': msg},
+          }),
+          provider: AiProvider.groq,
+        );
+        final lim = await rMsg.ask([qwen]) as GeminiLimited;
+        expect(lim.scope, LimitScope.minute);
+        expect(lim.retryIn, expected);
+      }
+
+      // 429 day via "per day" message.
+      final rPerDay = await rig(
+        (_) => ScriptedGeminiApi.raw(429, {
+          'error': {'message': 'Limit reached per day (RPD)'},
+        }),
+        provider: AiProvider.groq,
+      );
+      expect(
+        (await rPerDay.ask([qwen]) as GeminiLimited).scope,
+        LimitScope.day,
+      );
+
+      // 429 day via x-ratelimit-remaining-requests: 0.
+      final rRemZero = await rig(
+        (_) => ScriptedGeminiApi.raw(
+          429,
+          {
+            'error': {'message': 'Rate limit'},
+          },
+          headers: {'x-ratelimit-remaining-requests': '0'},
+        ),
+        provider: AiProvider.groq,
+      );
+      expect(
+        (await rRemZero.ask([qwen]) as GeminiLimited).scope,
+        LimitScope.day,
+      );
+    });
+  });
+
+  group('Cloudflare wire', () {
+    const cfModel = '@cf/google/gemma-4-26b-a4b-it';
+
+    test(
+      'missing account ID returns GeminiNoKey without calling API',
+      () async {
+        final r = await rig(
+          (_) => ScriptedGeminiApi.cloudflareText('{"names":["Milk"]}'),
+          provider: AiProvider.cloudflare,
+        );
+        expect(await r.ask([cfModel]), isA<GeminiNoKey>());
+        expect(r.api.calls, isEmpty);
+      },
+    );
+
+    test('builds body with max_tokens, chat_template_kwargs, schema, and image_url', () async {
+      final r = await rig(
+        (_) => ScriptedGeminiApi.cloudflareText('{"names":["Eggs"]}'),
+        provider: AiProvider.cloudflare,
+        accountId: 'acc-1',
+      );
+      final out = await r.ask([cfModel]) as GeminiOk;
+      expect(out.text, '{"names":["Eggs"]}');
+      final call = r.api.calls.single;
+      expect(call.provider, AiProvider.cloudflare);
+      expect(call.accountId, 'acc-1');
+      expect(call.body['max_tokens'], 4096);
+      expect(call.body['chat_template_kwargs'], {'enable_thinking': false});
+      final content =
+          ((call.body['messages'] as List).single as Map)['content'] as List;
+      expect((content[0] as Map)['text'], contains('"type":"object"'));
+      expect(content[1], {
+        'type': 'image_url',
+        'image_url': {'url': 'data:image/jpeg;base64,AQID'},
+      });
+    });
+
+    test('extracts all Cloudflare response shapes and strips fences', () async {
+      final shapes = <Map<String, Object?>>[
+        {
+          'success': true,
+          'result': {
+            'choices': [
+              {
+                'message': {'content': '```json\n{"a":1}\n```'},
+              },
+            ],
+          },
+        },
+        {
+          'choices': [
+            {
+              'message': {
+                'content': [
+                  {'type': 'text', 'text': '{"a":2}'},
+                ],
+              },
+            },
+          ],
+        },
+        {
+          'success': true,
+          'result': {'response': '{"a":3}'},
+        },
+        {
+          'success': true,
+          'result': {'generated_text': '{"a":4}'},
+        },
+        {'response': '{"a":5}'},
+      ];
+      for (var i = 0; i < shapes.length; i++) {
+        final r = await rig(
+          (_) => ScriptedGeminiApi.raw(200, shapes[i]),
+          provider: AiProvider.cloudflare,
+          accountId: 'acc-1',
+        );
+        final out = await r.ask([cfModel]) as GeminiOk;
+        expect(jsonDecode(out.text), {'a': i + 1});
+      }
+    });
+
+    test(
+      'maps success == false and HTTP errors (401/403/404/5007/429/4006)',
+      () async {
+        for (final status in [401, 403]) {
+          final r = await rig(
+            (_) => ScriptedGeminiApi.raw(status, {
+              'success': false,
+              'errors': [
+                {'code': 10000, 'message': 'Authentication error'},
+              ],
+            }),
+            provider: AiProvider.cloudflare,
+            accountId: 'acc-1',
+          );
+          expect(await r.ask([cfModel]), isA<GeminiBadKey>());
+        }
+
+        // 404 or code 5007 marks model unavailable.
+        final r5007 = await rig(
+          (_) => ScriptedGeminiApi.raw(200, {
+            'success': false,
+            'errors': [
+              {'code': 5007, 'message': 'No such model'},
+            ],
+          }),
+          provider: AiProvider.cloudflare,
+          accountId: 'acc-1',
+        );
+        expect(await r5007.ask([cfModel]), isA<GeminiFailed>());
+        r5007.wait(const Duration(days: 1));
+        expect(await r5007.ask([cfModel]), isA<GeminiFailed>());
+        expect(r5007.api.calls.length, 1);
+
+        // 429 / code 4006 daily neurons limit.
+        final r4006 = await rig(
+          (_) => ScriptedGeminiApi.raw(200, {
+            'success': false,
+            'errors': [
+              {
+                'code': 4006,
+                'message': 'Daily free allocation of neurons exceeded',
+              },
+            ],
+          }),
+          provider: AiProvider.cloudflare,
+          accountId: 'acc-1',
+        );
+        final limDay = await r4006.ask([cfModel]) as GeminiLimited;
+        expect(limDay.scope, LimitScope.day);
+
+        // 429 minute with Retry-After vs 20s default.
+        final rMinHeader = await rig(
+          (_) => ScriptedGeminiApi.raw(
+            429,
+            {
+              'errors': [
+                {'message': 'Rate limit exceeded'},
+              ],
+            },
+            headers: {'retry-after': '15'},
+          ),
+          provider: AiProvider.cloudflare,
+          accountId: 'acc-1',
+        );
+        final limMin = await rMinHeader.ask([cfModel]) as GeminiLimited;
+        expect(limMin.scope, LimitScope.minute);
+        expect(limMin.retryIn, const Duration(seconds: 15));
+
+        final rMinDefault = await rig(
+          (_) => ScriptedGeminiApi.raw(429, {
+            'errors': [
+              {'message': 'Too many requests'},
+            ],
+          }),
+          provider: AiProvider.cloudflare,
+          accountId: 'acc-1',
+        );
+        final limDefault = await rMinDefault.ask([cfModel]) as GeminiLimited;
+        expect(limDefault.scope, LimitScope.minute);
+        expect(limDefault.retryIn, const Duration(seconds: 20));
+      },
+    );
+  });
+
+  group('provider health reset and warmUp', () {
+    test('health resets when provider or accountId changes, warmUp targets active provider', () async {
+      final r = await rig(
+        (c) => c.provider == AiProvider.cloudflare
+            ? ScriptedGeminiApi.raw(404, {
+                'errors': [
+                  {'code': 5007},
+                ],
+              })
+            : ScriptedGeminiApi.groqText('{"names":["Ok"]}'),
+        provider: AiProvider.cloudflare,
+        accountId: 'acc-1',
+      );
+      await r.keys.write('groq-key', provider: AiProvider.groq);
+      await r.keys.write('cf-key', provider: AiProvider.cloudflare);
+
+      await r.client.warmUp();
+      expect(r.api.warmUpProviders, [AiProvider.cloudflare]);
+
+      // Model fails with 404 on acc-1.
+      expect(await r.ask(['shared-model']), isA<GeminiFailed>());
+      expect(r.api.calls.length, 1);
+
+      // Same provider + same accountId: cached as unavailable.
+      expect(await r.ask(['shared-model']), isA<GeminiFailed>());
+      expect(r.api.calls.length, 1);
+
+      // Account ID changes -> health resets.
+      await r.keys.writeAccountId('acc-2');
+      expect(await r.ask(['shared-model']), isA<GeminiFailed>());
+      expect(r.api.calls.length, 2);
+
+      // Provider changes -> health resets and warmUp targets new provider.
+      r.activeProvider = AiProvider.groq;
+      await r.client.warmUp();
+      expect(r.api.warmUpProviders, [AiProvider.cloudflare, AiProvider.groq]);
+      expect(
+        ((await r.ask(['shared-model'])) as GeminiOk).text,
+        '{"names":["Ok"]}',
+      );
+      expect(r.api.calls.length, 3);
     });
   });
 }

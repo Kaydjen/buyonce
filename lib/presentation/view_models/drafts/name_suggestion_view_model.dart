@@ -8,8 +8,7 @@ import '../../../core/utils/result.dart';
 import '../../../data/repositories/name_suggestion_repository.dart';
 import '../../../data/services/photo_service.dart';
 import '../../../domain/models/gemini_outcome.dart';
-import '../../../domain/models/gemini_task.dart';
-import '../settings/gemini_models_view_model.dart';
+import '../settings/settings_view_model.dart';
 
 class NameSuggestionState {
   const NameSuggestionState({
@@ -75,9 +74,7 @@ class NameSuggestionViewModel extends Notifier<NameSuggestionState> {
 
   Future<void> _suggest(String language) async {
     state = const NameSuggestionState(busy: true);
-    final models = await ref.read(
-      geminiModelsProvider(GeminiTask.items).future,
-    );
+    final models = ref.read(settingsProvider).activeModels();
     final result = await ref
         .read(nameSuggestionRepositoryProvider)
         .suggest(

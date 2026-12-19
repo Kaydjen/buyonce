@@ -43,7 +43,7 @@ class DeleteAccountUseCase {
     if (profile case Failure(:final error)) return Failure(error);
     final deleted = await _accounts.deleteAccount(slot);
     // The key belongs to the person who is gone; a failed wipe must not undo the deletion.
-    if (deleted is Ok<void>) await _geminiKey.clear();
+    if (deleted is Ok<void>) await _geminiKey.clearAll();
     return deleted;
   }
 }

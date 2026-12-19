@@ -7,6 +7,7 @@ import 'package:buyonce/data/services/in_memory_list_service.dart';
 import 'package:buyonce/data/services/in_memory_user_service.dart';
 import 'package:buyonce/data/services/service_providers.dart';
 import 'package:buyonce/domain/models/account.dart';
+import 'package:buyonce/domain/models/ai_provider.dart';
 import 'package:buyonce/domain/models/group.dart';
 import 'package:buyonce/domain/models/user_profile.dart';
 import 'package:buyonce/main.dart';
@@ -189,18 +190,25 @@ void main() {
     expect((home as Ok<Group>).value.memberIds, ['me']);
   });
 
-  testWidgets('deleting the account also removes the Gemini key', (
-    tester,
-  ) async {
-    final container = await pumpApp(tester);
-    final keys = container.read(geminiKeyRepositoryProvider);
-    await keys.save('AIza-test-key-1234');
-    await openSettings(tester);
-    await tapKey(tester, 'deleteAccount');
-    await tapDialog(tester, 'Delete account');
-    expect(container.read(accountViewModelProvider).value, isNull);
-    expect(await keys.load(), isNull);
-  });
+  testWidgets(
+    'deleting the account also removes all AI provider keys and Cloudflare Account ID',
+    (tester) async {
+      final container = await pumpApp(tester);
+      final keys = container.read(geminiKeyRepositoryProvider);
+      await keys.save('AIza-test-key-1234', provider: AiProvider.google);
+      await keys.save('gsk-test-key-1234', provider: AiProvider.groq);
+      await keys.save('cf-test-key-1234', provider: AiProvider.cloudflare);
+      await keys.saveAccountId('cf-account-1234');
+      await openSettings(tester);
+      await tapKey(tester, 'deleteAccount');
+      await tapDialog(tester, 'Delete account');
+      expect(container.read(accountViewModelProvider).value, isNull);
+      expect(await keys.load(AiProvider.google), isNull);
+      expect(await keys.load(AiProvider.groq), isNull);
+      expect(await keys.load(AiProvider.cloudflare), isNull);
+      expect(await keys.loadAccountId(), isNull);
+    },
+  );
 
   testWidgets('a failed re-authentication deletes nothing', (tester) async {
     final accounts = InMemoryAccountService(seed: true)..failReauth = true;

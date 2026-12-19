@@ -2,16 +2,20 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:buyonce/data/repositories/gemini_client.dart';
+import 'package:buyonce/data/repositories/receipt_parsing_repository.dart';
 import 'package:buyonce/data/services/gemini_api.dart';
 import 'package:buyonce/data/services/gemini_key_service.dart';
 import 'package:buyonce/data/services/photo_service.dart';
 import 'package:buyonce/data/services/scripted_gemini_api.dart';
+import 'package:buyonce/domain/models/ai_provider.dart';
 import 'package:buyonce/domain/models/gemini_outcome.dart';
 import 'package:buyonce/domain/models/product.dart';
 import 'package:buyonce/presentation/view_models/list/list_state.dart';
 import 'package:buyonce/presentation/view_models/list/list_view_model.dart';
 import 'package:buyonce/presentation/view_models/receipt/receipt_review_view_model.dart';
 import 'package:buyonce/presentation/view_models/receipt/receipt_scan_view_model.dart';
+import 'package:buyonce/presentation/view_models/settings/settings_view_model.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -321,6 +325,57 @@ void main() {
         'Sometimes',
         'Rare',
       ]);
+    },
+  );
+
+  test('ReceiptScanViewModel caps photos at 1 for Groq and 5 for Google/Cloudflare', () async {
+    final (c, _, _) = await _rig(
+      gallery: [
+        [_jpeg, _jpeg, _jpeg, _jpeg, _jpeg],
+      ],
+    );
+    final settings = c.read(settingsProvider.notifier);
+    final vm = c.read(receiptScanProvider.notifier);
+
+    expect(c.read(receiptScanProvider).maxPhotos, 5);
+    await pumpEventQueue();
+    await settings.setAiProvider(AiProvider.groq);
+    expect(c.read(receiptScanProvider).maxPhotos, 1);
+    expect(await vm.addFromGallery(), 1);
+    expect(c.read(receiptScanProvider).canAddPhoto, isFalse);
+    expect(vm.addShot(_jpeg), isFalse);
+
+    await settings.setAiProvider(AiProvider.cloudflare);
+    expect(c.read(receiptScanProvider).maxPhotos, 5);
+    expect(c.read(receiptScanProvider).canAddPhoto, isTrue);
+    expect(vm.addShot(_jpeg), isTrue);
+    expect(vm.addShot(_jpeg), isTrue);
+    expect(vm.addShot(_jpeg), isTrue);
+    expect(vm.addShot(_jpeg), isTrue);
+    expect(c.read(receiptScanProvider).canAddPhoto, isFalse);
+  });
+
+  test(
+    'ReceiptParsingRepository.read rejects photos exceeding maxPhotos',
+    () async {
+      await GeminiKeyService().write('key-1', provider: AiProvider.groq);
+      final api = ScriptedGeminiApi(
+        (_) => ScriptedGeminiApi.groqText(jsonEncode(_answer)),
+      );
+      final repo = ReceiptParsingRepository(
+        GeminiClient(api, GeminiKeyService(), provider: () => AiProvider.groq),
+      );
+      final result = await repo.read(
+        List.filled(2, _jpeg),
+        language: 'English',
+        models: const ['qwen/qwen3.8-27b'],
+        knownNames: const ['Milk'],
+        fallbackCurrency: 'PLN',
+        maxPhotos: 1,
+      );
+      expect(result, isA<NoReceipt>());
+      expect((result as NoReceipt).outcome, isA<GeminiFailed>());
+      expect(api.calls, isEmpty);
     },
   );
 }

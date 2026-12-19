@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/utils/result.dart';
 import '../../../data/repositories/settings_repository.dart';
+import '../../../domain/models/ai_provider.dart';
 import '../../../domain/models/app_settings.dart';
 
 /// The settings start as defaults and switch to the stored values when they are read
@@ -34,6 +35,18 @@ class SettingsViewModel extends Notifier<AppSettings> {
 
   Future<void> setLanguage(LanguageChoice language) =>
       _update(state.copyWith(language: language));
+
+  Future<void> setAiProvider(AiProvider provider) =>
+      _update(state.copyWith(aiProvider: provider));
+
+  Future<void> setAiModel(AiProvider provider, String modelId) => _update(
+    state.copyWith(
+      aiModels: Map.unmodifiable({
+        ...state.aiModels,
+        provider: provider.validModelId(modelId),
+      }),
+    ),
+  );
 
   /// The state changes at once; a failed write is ignored (the value lasts until the
   /// app closes).

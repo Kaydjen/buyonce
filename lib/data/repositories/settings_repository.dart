@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/result.dart';
+import '../../domain/models/ai_provider.dart';
 import '../../domain/models/app_settings.dart';
 import '../services/settings_service.dart';
 
@@ -14,6 +15,9 @@ class SettingsRepository {
   static const _textScale = 'textScale';
   static const _language = 'language';
   static const _localMode = 'localMode';
+  static const _aiProvider = 'aiProvider';
+
+  static String _aiModelKey(AiProvider provider) => 'aiModel.${provider.name}';
 
   /// Whether the user chose to use the app without an account; null if never chosen
   /// or unreadable.
@@ -34,13 +38,34 @@ class SettingsRepository {
     final theme = await _service.getString(_theme);
     final scale = await _service.getString(_textScale);
     final language = await _service.getString(_language);
-    for (final r in [enabled, seconds, theme, scale, language]) {
+    final aiProvider = await _service.getString(_aiProvider);
+    final aiModelReads = {
+      for (final p in AiProvider.values)
+        p: await _service.getString(_aiModelKey(p)),
+    };
+    for (final r in [
+      enabled,
+      seconds,
+      theme,
+      scale,
+      language,
+      aiProvider,
+      ...aiModelReads.values,
+    ]) {
       if (r case Failure(:final error)) return Failure(error);
     }
     final storedSeconds = (seconds as Ok<int?>).value;
     final storedTheme = (theme as Ok<String?>).value;
     final storedScale = (scale as Ok<String?>).value;
     final storedLanguage = (language as Ok<String?>).value;
+    final storedProvider = (aiProvider as Ok<String?>).value;
+    final aiModels = <AiProvider, String>{};
+    for (final p in AiProvider.values) {
+      final stored = (aiModelReads[p]! as Ok<String?>).value;
+      if (stored != null && p.models.any((m) => m.id == stored)) {
+        aiModels[p] = stored;
+      }
+    }
     return Ok(
       AppSettings(
         autoSendEnabled:
@@ -60,6 +85,11 @@ class SettingsRepository {
           (t) => t.name == storedLanguage,
           orElse: () => defaults.language,
         ),
+        aiProvider: AiProvider.values.firstWhere(
+          (p) => p.name == storedProvider,
+          orElse: () => defaults.aiProvider,
+        ),
+        aiModels: Map.unmodifiable(aiModels),
       ),
     );
   }
@@ -71,6 +101,12 @@ class SettingsRepository {
       await _service.setString(_theme, settings.theme.name),
       await _service.setString(_textScale, settings.textScale.name),
       await _service.setString(_language, settings.language.name),
+      await _service.setString(_aiProvider, settings.aiProvider.name),
+      for (final p in AiProvider.values)
+        if (settings.aiModels[p] case final model?)
+          await _service.setString(_aiModelKey(p), model)
+        else
+          await _service.remove(_aiModelKey(p)),
     ];
     for (final r in results) {
       if (r case Failure(:final error)) return Failure(error);

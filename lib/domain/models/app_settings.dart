@@ -1,3 +1,5 @@
+import 'ai_provider.dart';
+
 enum ThemeChoice { system, light, dark }
 
 /// Language of the app: follow the phone (English when the phone speaks neither
@@ -24,6 +26,8 @@ class AppSettings {
     this.theme = ThemeChoice.light,
     this.textScale = TextScaleChoice.system,
     this.language = LanguageChoice.system,
+    this.aiProvider = AiProvider.google,
+    this.aiModels = const {},
   });
 
   static const defaultAutoSendSeconds = 3600;
@@ -36,6 +40,13 @@ class AppSettings {
   final ThemeChoice theme;
   final TextScaleChoice textScale;
   final LanguageChoice language;
+  final AiProvider aiProvider;
+  final Map<AiProvider, String> aiModels;
+
+  String selectedModel([AiProvider? provider]) =>
+      (provider ?? aiProvider).validModelId(aiModels[provider ?? aiProvider]);
+
+  List<String> activeModels() => aiProvider.orderedModels(aiModels[aiProvider]);
 
   AppSettings copyWith({
     bool? autoSendEnabled,
@@ -43,24 +54,43 @@ class AppSettings {
     ThemeChoice? theme,
     TextScaleChoice? textScale,
     LanguageChoice? language,
+    AiProvider? aiProvider,
+    Map<AiProvider, String>? aiModels,
   }) => AppSettings(
     autoSendEnabled: autoSendEnabled ?? this.autoSendEnabled,
     autoSendSeconds: autoSendSeconds ?? this.autoSendSeconds,
     theme: theme ?? this.theme,
     textScale: textScale ?? this.textScale,
     language: language ?? this.language,
+    aiProvider: aiProvider ?? this.aiProvider,
+    aiModels: aiModels ?? this.aiModels,
   );
 
   @override
-  bool operator ==(Object other) =>
-      other is AppSettings &&
-      other.autoSendEnabled == autoSendEnabled &&
-      other.autoSendSeconds == autoSendSeconds &&
-      other.theme == theme &&
-      other.textScale == textScale &&
-      other.language == language;
+  bool operator ==(Object other) {
+    if (other is! AppSettings) return false;
+    if (other.autoSendEnabled != autoSendEnabled ||
+        other.autoSendSeconds != autoSendSeconds ||
+        other.theme != theme ||
+        other.textScale != textScale ||
+        other.language != language ||
+        other.aiProvider != aiProvider) {
+      return false;
+    }
+    for (final p in AiProvider.values) {
+      if (aiModels[p] != other.aiModels[p]) return false;
+    }
+    return true;
+  }
 
   @override
-  int get hashCode =>
-      Object.hash(autoSendEnabled, autoSendSeconds, theme, textScale, language);
+  int get hashCode => Object.hashAll([
+    autoSendEnabled,
+    autoSendSeconds,
+    theme,
+    textScale,
+    language,
+    aiProvider,
+    for (final p in AiProvider.values) aiModels[p],
+  ]);
 }

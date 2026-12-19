@@ -6,6 +6,7 @@ import 'package:buyonce/data/services/gemini_api.dart';
 import 'package:buyonce/data/services/gemini_key_service.dart';
 import 'package:buyonce/data/services/photo_service.dart';
 import 'package:buyonce/data/services/scripted_gemini_api.dart';
+import 'package:buyonce/domain/models/ai_provider.dart';
 import 'package:buyonce/core/theme/style_variant.dart';
 import 'package:buyonce/main.dart';
 import 'package:buyonce/presentation/view_models/settings/style_variant_view_model.dart';
@@ -28,6 +29,7 @@ Future<(ScriptedPhotoService, ScriptedGeminiApi)> openAdd(
   List<Uint8List?>? photos,
   bool photoError = false,
   bool withKey = true,
+  AiProvider provider = AiProvider.google,
   List<String>? models,
   bool narrow = false,
   bool design7 = false,
@@ -37,10 +39,17 @@ Future<(ScriptedPhotoService, ScriptedGeminiApi)> openAdd(
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
   }
-  if (withKey) await GeminiKeyService().write('key-1');
-  if (models != null) {
+  if (withKey) {
+    await GeminiKeyService().write('key-1');
+    if (provider != AiProvider.google) {
+      await GeminiKeyService().write('key-1', provider: provider);
+    }
+  }
+  if (provider != AiProvider.google || models != null) {
     SharedPreferences.setMockInitialValues({
-      'geminiModels.items': '[${[for (final m in models) '"$m"'].join(',')}]',
+      if (provider != AiProvider.google) 'aiProvider': provider.name,
+      if (models != null)
+        'geminiModels.items': '[${[for (final m in models) '"$m"'].join(',')}]',
     });
   }
   final camera = ScriptedPhotoService(photos ?? [_jpeg], error: photoError);
@@ -184,22 +193,21 @@ void main() {
       (tester) async {
         await openAdd(
           tester,
-          models: ['only-model'],
-          script: (_) => ScriptedGeminiApi.error(
-            429,
-            'quota',
-            quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier',
-          ),
+          provider: AiProvider.groq,
+          models: ['qwen/qwen3.8-27b'],
+          script: (_) => ScriptedGeminiApi.raw(429, {
+            'error': {'message': 'Rate limit per day'},
+          }),
         );
         await tapCamera(tester);
-        expect(find.text('only-model: limit reached'), findsOneWidget);
+        expect(find.text('qwen/qwen3.8-27b: limit reached'), findsOneWidget);
         await tester.tap(find.text('Add models'));
         await tester.pumpAndSettle();
         expect(
           find.byKey(const Key('addModel')),
           findsOneWidget,
         ); // Models screen
-        expect(find.text('only-model'), findsOneWidget);
+        expect(find.text('qwen/qwen3.8-27b'), findsOneWidget);
       },
     );
 

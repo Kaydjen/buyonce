@@ -8,16 +8,16 @@ import '../../../data/repositories/receipt_alias_repository.dart';
 import '../../../data/repositories/receipt_parsing_repository.dart';
 import '../../../data/services/photo_service.dart';
 import '../../../domain/models/gemini_outcome.dart';
-import '../../../domain/models/gemini_task.dart';
 import '../groups/groups_view_model.dart';
 import '../list/list_state.dart';
 import '../list/list_view_model.dart';
-import '../settings/gemini_models_view_model.dart';
+import '../settings/settings_view_model.dart';
 import 'receipt_review_view_model.dart';
 
 class ReceiptScanState {
   const ReceiptScanState({
     this.photos = 0,
+    this.maxPhotos = ReceiptParsingRepository.maxPhotos,
     this.busy = false,
     this.slow = false,
     this.problem,
@@ -28,6 +28,9 @@ class ReceiptScanState {
 
   /// Photos of the receipt taken so far (kept in memory only).
   final int photos;
+
+  /// Maximum photos allowed for the active provider.
+  final int maxPhotos;
 
   /// A photo is being read.
   final bool busy;
@@ -48,13 +51,13 @@ class ReceiptScanState {
   /// The index of the photo the next shot or gallery pick replaces, or null.
   final int? retake;
 
-  bool get canAddPhoto =>
-      !busy && (retake != null || photos < ReceiptParsingRepository.maxPhotos);
+  bool get canAddPhoto => !busy && (retake != null || photos < maxPhotos);
 }
 
-/// "Scan a receipt" in Shop: the camera (up to [ReceiptParsingRepository.maxPhotos]
-/// shots of one receipt), Gemini, then the review. The photos live in memory only and
-/// are dropped on [reset] (when the review is closed); nothing is stored anywhere.
+/// "Scan a receipt" in Shop: the camera (up to the active provider's
+/// [ReceiptScanState.maxPhotos] shots of one receipt), AI, then the review. The photos
+/// live in memory only and are dropped on [reset] (when the review is closed); nothing is
+/// stored anywhere.
 class ReceiptScanViewModel extends Notifier<ReceiptScanState> {
   /// Long side of a receipt photo: small print needs more than an item photo.
   static const photoSide = 2048.0;
@@ -67,10 +70,19 @@ class ReceiptScanViewModel extends Notifier<ReceiptScanState> {
   int _readToken = 0;
   Timer? _slowTimer;
 
+  int get _maxPhotos => ref.read(settingsProvider).aiProvider.maxReceiptPhotos;
+
   @override
   ReceiptScanState build() {
     ref.onDispose(() => _slowTimer?.cancel());
-    return const ReceiptScanState();
+    final maxPhotos = ref.watch(
+      settingsProvider.select((s) => s.aiProvider.maxReceiptPhotos),
+    );
+    return ReceiptScanState(
+      photos: _photos.length,
+      maxPhotos: maxPhotos,
+      retake: _retake,
+    );
   }
 
   void _emit({
@@ -82,6 +94,7 @@ class ReceiptScanViewModel extends Notifier<ReceiptScanState> {
   }) {
     state = ReceiptScanState(
       photos: _photos.length,
+      maxPhotos: _maxPhotos,
       busy: busy,
       slow: slow,
       problem: problem,
@@ -122,9 +135,7 @@ class ReceiptScanViewModel extends Notifier<ReceiptScanState> {
   Future<int> addFromGallery() async {
     if (!state.canAddPhoto) return 0;
     final retaking = _retake != null;
-    final count = retaking
-        ? 1
-        : ReceiptParsingRepository.maxPhotos - _photos.length;
+    final count = retaking ? 1 : _maxPhotos - _photos.length;
     if (count <= 0) return 0;
     final picked = await ref
         .read(photoServiceProvider)
@@ -217,9 +228,7 @@ class ReceiptScanViewModel extends Notifier<ReceiptScanState> {
       }
     });
     bool stale() => !ref.mounted || token != _readToken;
-    final models = await ref.read(
-      geminiModelsProvider(GeminiTask.receipts).future,
-    );
+    final models = ref.read(settingsProvider).activeModels();
     final aliases = await _aliasNames(list);
     if (stale()) return;
     final result = await ref
@@ -231,6 +240,7 @@ class ReceiptScanViewModel extends Notifier<ReceiptScanState> {
           knownNames: namesByImportance(list),
           fallbackCurrency: fallbackCurrency,
           aliases: aliases,
+          maxPhotos: _maxPhotos,
         );
     if (stale()) return;
     _slowTimer?.cancel();
@@ -308,7 +318,7 @@ class ReceiptScanViewModel extends Notifier<ReceiptScanState> {
     _slowTimer?.cancel();
     _photos.clear();
     _retake = null;
-    state = const ReceiptScanState();
+    state = ReceiptScanState(maxPhotos: _maxPhotos);
   }
 }
 

@@ -1,11 +1,13 @@
 import 'package:buyonce/core/utils/result.dart';
 import 'package:buyonce/data/repositories/gemini_key_repository.dart';
 import 'package:buyonce/data/services/gemini_key_service.dart';
+import 'package:buyonce/domain/models/ai_provider.dart';
 import 'package:buyonce/main.dart';
 import 'package:buyonce/presentation/view_models/settings/gemini_key_view_model.dart';
 import 'package:buyonce/presentation/widgets/card_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Future<void> openGemini(WidgetTester tester) async {
@@ -51,6 +53,82 @@ void main() {
       await repo.save('AIza-test-key-1234');
       await repo.clear();
       expect(await repo.load(), isNull);
+    });
+
+    test('keeps Google geminiApiKey backwards compatibility', () async {
+      FlutterSecureStorage.setMockInitialValues({
+        'geminiApiKey': 'legacy-google-key',
+      });
+      final repo = GeminiKeyRepository(GeminiKeyService());
+      expect(await repo.load(), 'legacy-google-key');
+      expect(await repo.load(AiProvider.google), 'legacy-google-key');
+    });
+
+    test('stores per-provider keys independently', () async {
+      final repo = GeminiKeyRepository(GeminiKeyService());
+      await repo.save('google-key', provider: AiProvider.google);
+      await repo.save('groq-key', provider: AiProvider.groq);
+      await repo.save('cf-key', provider: AiProvider.cloudflare);
+
+      expect(await repo.load(AiProvider.google), 'google-key');
+      expect(await repo.load(AiProvider.groq), 'groq-key');
+      expect(await repo.load(AiProvider.cloudflare), 'cf-key');
+
+      await repo.clear(AiProvider.groq);
+      expect(await repo.load(AiProvider.google), 'google-key');
+      expect(await repo.load(AiProvider.groq), isNull);
+      expect(await repo.load(AiProvider.cloudflare), 'cf-key');
+    });
+
+    test('validates, stores and clears Cloudflare Account ID', () async {
+      final repo = GeminiKeyRepository(GeminiKeyService());
+      expect(await repo.loadAccountId(), isNull);
+
+      for (final bad in ['', '   ', 'has space', 'a\nb']) {
+        final result = await repo.saveAccountId(bad);
+        expect(result, isA<Failure<String>>(), reason: bad);
+        expect((result as Failure<String>).error, GeminiKeyError.invalid);
+      }
+
+      final saved = await repo.saveAccountId('  cf-account-123 \n');
+      expect((saved as Ok<String>).value, 'cf-account-123');
+      expect(await repo.loadAccountId(), 'cf-account-123');
+
+      await repo.clearAccountId();
+      expect(await repo.loadAccountId(), isNull);
+    });
+
+    test('loadCredentials and clear(cloudflare) handle Account ID and clearAll wipes all 4 keys', () async {
+      final repo = GeminiKeyRepository(GeminiKeyService());
+      await repo.save('google-key', provider: AiProvider.google);
+      await repo.save('groq-key', provider: AiProvider.groq);
+      await repo.save('cf-key', provider: AiProvider.cloudflare);
+      await repo.saveAccountId('cf-account');
+
+      // Account ID is only loaded for providers that require it.
+      expect(
+        await repo.loadCredentials(AiProvider.google),
+        const AiCredentials(apiKey: 'google-key'),
+      );
+      expect(
+        await repo.loadCredentials(AiProvider.cloudflare),
+        const AiCredentials(apiKey: 'cf-key', accountId: 'cf-account'),
+      );
+
+      // Clearing Cloudflare also removes its Account ID, leaving others intact.
+      expect(await repo.clear(AiProvider.cloudflare), isA<Ok<void>>());
+      expect(await repo.load(AiProvider.cloudflare), isNull);
+      expect(await repo.loadAccountId(), isNull);
+      expect(await repo.load(AiProvider.google), 'google-key');
+      expect(await repo.load(AiProvider.groq), 'groq-key');
+
+      await repo.save('cf-key-2', provider: AiProvider.cloudflare);
+      await repo.saveAccountId('cf-account-2');
+      expect(await repo.clearAll(), isA<Ok<void>>());
+      expect(await repo.load(AiProvider.google), isNull);
+      expect(await repo.load(AiProvider.groq), isNull);
+      expect(await repo.load(AiProvider.cloudflare), isNull);
+      expect(await repo.loadAccountId(), isNull);
     });
   });
 
