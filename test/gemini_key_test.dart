@@ -136,50 +136,51 @@ void main() {
     expect(maskedKey('AIza-test-key-1234'), '••••1234');
   });
 
-  testWidgets(
-    'Settings > Gemini: add, mask, replace-check and remove the key',
-    (tester) async {
-      await openGemini(tester);
-      expect(find.text('Gemini'), findsOneWidget);
-      expect(find.text('Add'), findsOneWidget);
-      expect(find.byKey(const Key('apiKeyRemove')), findsNothing);
+  testWidgets('Settings > AI: add, mask, replace-check and remove the key', (
+    tester,
+  ) async {
+    await openGemini(tester);
+    expect(find.text('AI'), findsOneWidget);
+    expect(find.byKey(const Key('aiProviderButton')), findsOneWidget);
+    expect(find.byKey(const Key('aiModelButton')), findsOneWidget);
+    expect(find.text('Add'), findsOneWidget);
+    expect(find.byKey(const Key('apiKeyRemove')), findsNothing);
 
-      await tester.tap(find.byKey(const Key('apiKeyRow')));
-      await tester.pumpAndSettle();
-      final field = find.descendant(
-        of: find.byType(CardDialog),
-        matching: find.byType(TextField),
-      );
-      // A key with a space inside is refused and the dialog stays.
-      await tester.enterText(field, 'bad key');
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, 'Save'));
-      await tester.pumpAndSettle();
-      expect(find.text('That is not an API key'), findsOneWidget);
-      expect(find.byType(CardDialog), findsOneWidget);
+    await tester.tap(find.byKey(const Key('apiKeyRow')));
+    await tester.pumpAndSettle();
+    final field = find.descendant(
+      of: find.byType(CardDialog),
+      matching: find.byType(TextField),
+    );
+    // A key with a space inside is refused and the dialog stays.
+    await tester.enterText(field, 'bad key');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('That is not an API key'), findsOneWidget);
+    expect(find.byType(CardDialog), findsOneWidget);
 
-      await tester.enterText(field, ' AIza-test-key-1234 ');
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, 'Save'));
-      await tester.pumpAndSettle();
-      expect(find.byType(CardDialog), findsNothing);
-      expect(find.text('••••1234'), findsOneWidget);
-      expect(find.text('AIza-test-key-1234'), findsNothing);
-      final container = ProviderScope.containerOf(
-        tester.element(find.byType(MaterialApp)),
-      );
-      expect(
-        await container.read(geminiKeyRepositoryProvider).load(),
-        'AIza-test-key-1234',
-      );
+    await tester.enterText(field, ' AIza-test-key-1234 ');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CardDialog), findsNothing);
+    expect(find.text('••••1234'), findsOneWidget);
+    expect(find.text('AIza-test-key-1234'), findsNothing);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(MaterialApp)),
+    );
+    expect(
+      await container.read(geminiKeyRepositoryProvider).load(),
+      'AIza-test-key-1234',
+    );
 
-      await tester.ensureVisible(find.byKey(const Key('apiKeyRemove')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('apiKeyRemove')));
-      await tester.pumpAndSettle();
-      expect(find.text('Add'), findsOneWidget);
-      expect(find.byKey(const Key('apiKeyRemove')), findsNothing);
-      expect(await container.read(geminiKeyRepositoryProvider).load(), isNull);
-    },
-  );
+    await tester.ensureVisible(find.byKey(const Key('apiKeyRemove')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('apiKeyRemove')));
+    await tester.pumpAndSettle();
+    expect(find.text('Add'), findsOneWidget);
+    expect(find.byKey(const Key('apiKeyRemove')), findsNothing);
+    expect(await container.read(geminiKeyRepositoryProvider).load(), isNull);
+  });
 }

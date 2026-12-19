@@ -7,13 +7,14 @@ import '../../domain/models/gemini_outcome.dart';
 import '../view_models/drafts/drafts_view_model.dart';
 import '../view_models/drafts/name_suggestion_view_model.dart';
 import '../view_models/settings/gemini_key_view_model.dart';
+import '../view_models/settings/settings_view_model.dart';
 import '../view_models/groups/groups_view_model.dart';
 import '../view_models/list/list_view_model.dart';
 import '../widgets/accent_button.dart';
 import '../widgets/api_key_dialog.dart';
 import '../widgets/inset.dart';
 import '../widgets/toast.dart';
-import 'models_screen.dart';
+import 'settings_screen.dart';
 
 /// Several products at once: Enter turns the typed name into a draft row and the
 /// keyboard stays; "Add N" makes the drafts needed. Pops with how many products changed.
@@ -52,13 +53,9 @@ class _AddProductsScreenState extends ConsumerState<AddProductsScreen> {
   NameSuggestionViewModel get _names =>
       ref.read(nameSuggestionProvider.notifier);
 
-  /// No key yet: the key dialog first, then the camera.
+  /// Missing credentials: prompt for them first, then open the camera.
   Future<void> _camera() async {
-    if (await ref.read(geminiKeyProvider.future) == null) {
-      if (!mounted) return;
-      await showApiKeyDialog(context, ref);
-      if (!mounted || await ref.read(geminiKeyProvider.future) == null) return;
-    }
+    if (!await ensureAiCredentials(context, ref)) return;
     await _names.takePhoto(_language);
   }
 
@@ -74,11 +71,20 @@ class _AddProductsScreenState extends ConsumerState<AddProductsScreen> {
   void _showProblem(GeminiOutcome problem) {
     _names.problemShown();
     final l10n = context.l10n;
-    void openModels() => Navigator.of(context)
-        .push<void>(MaterialPageRoute(builder: (_) => const ModelsScreen()));
-    Future<void> keyThenRetry() async {
-      await showApiKeyDialog(context, ref);
-      if (mounted && await ref.read(geminiKeyProvider.future) != null) {
+    final provider = ref.read(settingsProvider).aiProvider;
+    void openSettings() => Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: (_) => const SettingsScreen()));
+    Future<void> changeKeyThenRetry() async {
+      await showApiKeyDialog(context, ref, provider: provider);
+      if (!mounted) return;
+      final creds = await ref.read(aiCredentialsProvider(provider).future);
+      if (mounted && creds.isConfigured(provider)) {
+        await _names.retry(_language);
+      }
+    }
+
+    Future<void> credentialsThenRetry() async {
+      if (await ensureAiCredentials(context, ref) && mounted) {
         await _names.retry(_language);
       }
     }
@@ -88,15 +94,15 @@ class _AddProductsScreenState extends ConsumerState<AddProductsScreen> {
         showToast(
           context,
           l10n.modelLimitReached(model),
-          actionLabel: l10n.addModels,
-          onAction: openModels,
+          actionLabel: l10n.settings,
+          onAction: openSettings,
         );
       case GeminiAllLimited():
         showToast(
           context,
           l10n.allModelsLimited,
-          actionLabel: l10n.addModels,
-          onAction: openModels,
+          actionLabel: l10n.settings,
+          onAction: openSettings,
         );
       case GeminiOffline():
         showToast(
@@ -109,12 +115,12 @@ class _AddProductsScreenState extends ConsumerState<AddProductsScreen> {
       case GeminiBadKey():
         showToast(
           context,
-          l10n.apiKeyRejected,
+          l10n.apiKeyRejected(provider.displayName),
           actionLabel: l10n.apiKey,
-          onAction: keyThenRetry,
+          onAction: changeKeyThenRetry,
         );
       case GeminiNoKey():
-        keyThenRetry();
+        credentialsThenRetry();
       case GeminiFailed() || GeminiOk():
         showToast(
           context,

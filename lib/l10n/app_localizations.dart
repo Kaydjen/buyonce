@@ -860,11 +860,11 @@ abstract class AppLocalizations {
   /// **'Update to {version}'**
   String updateTo(String version);
 
-  /// No description provided for @gemini.
+  /// No description provided for @ai.
   ///
   /// In en, this message translates to:
-  /// **'Gemini'**
-  String get gemini;
+  /// **'AI'**
+  String get ai;
 
   /// No description provided for @productDeleted.
   ///
@@ -913,12 +913,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{model}: limit reached'**
   String modelLimitReached(String model);
-
-  /// No description provided for @addModels.
-  ///
-  /// In en, this message translates to:
-  /// **'Add models'**
-  String get addModels;
 
   /// No description provided for @allModelsLimited.
   ///
@@ -1190,47 +1184,23 @@ abstract class AppLocalizations {
   /// **'Couldn\'t mark'**
   String get couldntMark;
 
-  /// No description provided for @models.
-  ///
-  /// In en, this message translates to:
-  /// **'Models'**
-  String get models;
-
-  /// No description provided for @otherModel.
-  ///
-  /// In en, this message translates to:
-  /// **'Other'**
-  String get otherModel;
-
-  /// No description provided for @modelId.
-  ///
-  /// In en, this message translates to:
-  /// **'Model ID'**
-  String get modelId;
-
-  /// No description provided for @invalidModelId.
-  ///
-  /// In en, this message translates to:
-  /// **'That is not a model ID'**
-  String get invalidModelId;
-
-  /// No description provided for @modelAlreadyAdded.
-  ///
-  /// In en, this message translates to:
-  /// **'Already in the list'**
-  String get modelAlreadyAdded;
-
-  /// No description provided for @addApiKeyFirst.
-  ///
-  /// In en, this message translates to:
-  /// **'Add an API key first'**
-  String get addApiKeyFirst;
-
   /// No description provided for @apiKeyRejected.
   ///
   /// In en, this message translates to:
-  /// **'Google did not accept the API key'**
-  String get apiKeyRejected;
+  /// **'{provider} did not accept the API key'**
+  String apiKeyRejected(String provider);
+
+  /// No description provided for @accountId.
+  ///
+  /// In en, this message translates to:
+  /// **'Account ID'**
+  String get accountId;
+
+  /// No description provided for @invalidAccountId.
+  ///
+  /// In en, this message translates to:
+  /// **'That is not an Account ID'**
+  String get invalidAccountId;
 
   /// No description provided for @reset.
   ///

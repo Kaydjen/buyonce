@@ -7,9 +7,9 @@ import 'package:buyonce/data/repositories/receipt_parsing_repository.dart';
 import 'package:buyonce/data/services/gemini_api.dart';
 import 'package:buyonce/data/services/gemini_key_service.dart';
 import 'package:buyonce/data/services/scripted_gemini_api.dart';
+import 'package:buyonce/domain/models/ai_provider.dart';
 import 'package:buyonce/domain/models/amount.dart';
 import 'package:buyonce/domain/models/gemini_outcome.dart';
-import 'package:buyonce/domain/models/gemini_task.dart';
 import 'package:buyonce/domain/models/money.dart';
 import 'package:buyonce/domain/models/receipt_reading.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -381,13 +381,13 @@ void main() {
       final out = await repo.read(
         [_photo, _photo],
         language: 'English',
-        models: defaultReceiptModels,
+        models: AiProvider.google.orderedModels(null),
         knownNames: _known,
         fallbackCurrency: 'PLN',
       );
       expect(out, isA<ParsedReceipt>());
       expect((out as ParsedReceipt).reading.lines.length, 5);
-      expect(out.model, defaultReceiptModels.first);
+      expect(out.model, AiProvider.google.defaultModelId);
       final call = api.calls.first;
       expect(call.config!['responseSchema'], ReceiptParsingRepository.schema);
       final parts =

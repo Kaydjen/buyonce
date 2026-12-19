@@ -6,8 +6,8 @@ import 'package:buyonce/data/repositories/name_suggestion_repository.dart';
 import 'package:buyonce/data/services/gemini_api.dart';
 import 'package:buyonce/data/services/gemini_key_service.dart';
 import 'package:buyonce/data/services/scripted_gemini_api.dart';
+import 'package:buyonce/domain/models/ai_provider.dart';
 import 'package:buyonce/domain/models/gemini_outcome.dart';
-import 'package:buyonce/domain/models/gemini_task.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final _photo = Uint8List.fromList([1, 2, 3]);
@@ -119,7 +119,7 @@ void main() {
         final out = await repo.suggest(
           _photo,
           language: 'English',
-          models: defaultItemModels,
+          models: AiProvider.google.orderedModels(null),
         );
         expect(out, isA<SuggestedNames>());
         expect((out as SuggestedNames).names, ['Kapusta kiszona', 'Kapusta']);

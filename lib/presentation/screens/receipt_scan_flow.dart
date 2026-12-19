@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/l10n.dart';
 import '../view_models/receipt/receipt_review_view_model.dart';
 import '../view_models/receipt/receipt_scan_view_model.dart';
-import '../view_models/settings/gemini_key_view_model.dart';
 import '../widgets/api_key_dialog.dart';
 import '../widgets/toast.dart';
 import 'receipt_camera_screen.dart';
@@ -14,13 +13,7 @@ import 'receipt_review_screen.dart';
 /// screen (shots, gallery, reading; its problems are dialogs on that screen), then the
 /// review. Photos live in memory and go when the review closes or the camera is left.
 Future<void> startReceiptScan(BuildContext context, WidgetRef ref) async {
-  if (await ref.read(geminiKeyProvider.future) == null) {
-    if (!context.mounted) return;
-    await showApiKeyDialog(context, ref);
-    if (!context.mounted || await ref.read(geminiKeyProvider.future) == null) {
-      return;
-    }
-  }
+  if (!await ensureAiCredentials(context, ref)) return;
   if (!context.mounted) return;
   final scan = ref.read(receiptScanProvider.notifier);
   if (ref.read(receiptScanProvider).busy) return;

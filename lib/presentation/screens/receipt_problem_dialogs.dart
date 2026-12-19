@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/models/gemini_outcome.dart';
-import '../../domain/models/gemini_task.dart';
 import '../../l10n/l10n.dart';
 import '../view_models/receipt/receipt_scan_view_model.dart';
 import '../view_models/settings/gemini_key_view_model.dart';
+import '../view_models/settings/settings_view_model.dart';
 import '../widgets/api_key_dialog.dart';
 import '../widgets/problem_dialog.dart';
-import 'models_screen.dart';
 import 'receipt_scan_format.dart';
+import 'settings_screen.dart';
 
 /// Reads the photos of the scan again; the camera route stays the one that is open.
 Future<void> readReceiptAgain(BuildContext context, WidgetRef ref) {
@@ -23,26 +23,34 @@ Future<void> readReceiptAgain(BuildContext context, WidgetRef ref) {
 }
 
 /// The centre dialog for a reading that gave nothing; the photos are still there, so
-/// "Try again" reads them again. The limit dialogs lead to the models screen (the
-/// camera stays under it with its photos), a rejected key to the key dialog.
+/// "Try again" reads them again. The limit dialogs lead to Settings (the camera stays
+/// under it with its photos), a rejected key to the key dialog.
 Future<void> showReceiptProblem(
   BuildContext context,
   WidgetRef ref,
   GeminiOutcome problem,
 ) async {
   final l10n = context.l10n;
+  final provider = ref.read(settingsProvider).aiProvider;
   Future<void> retry() async {
     if (context.mounted) await readReceiptAgain(context, ref);
   }
 
-  Future<void> keyThenRetry() async {
-    await showApiKeyDialog(context, ref);
-    if (context.mounted && await ref.read(geminiKeyProvider.future) != null) {
+  if (problem is GeminiNoKey) {
+    if (await ensureAiCredentials(context, ref) && context.mounted) {
+      await retry();
+    }
+    return;
+  }
+
+  Future<void> changeKeyThenRetry() async {
+    await showApiKeyDialog(context, ref, provider: provider);
+    if (!context.mounted) return;
+    final creds = await ref.read(aiCredentialsProvider(provider).future);
+    if (context.mounted && creds.isConfigured(provider)) {
       await retry();
     }
   }
-
-  if (problem is GeminiNoKey) return keyThenRetry();
 
   final (
     IconData icon,
@@ -53,13 +61,11 @@ Future<void> showReceiptProblem(
     GeminiLimited() || GeminiAllLimited() => (
       Icons.hourglass_empty,
       l10n.readingLimitReached,
-      l10n.addModels,
+      l10n.settings,
       () async {
-        await Navigator.of(context).push<void>(
-          MaterialPageRoute(
-            builder: (_) => const ModelsScreen(task: GeminiTask.receipts),
-          ),
-        );
+        await Navigator.of(
+          context,
+        ).push<void>(MaterialPageRoute(builder: (_) => const SettingsScreen()));
       },
     ),
     GeminiOffline() => (
@@ -70,9 +76,9 @@ Future<void> showReceiptProblem(
     ),
     GeminiBadKey() => (
       Icons.key,
-      l10n.apiKeyRejected,
+      l10n.apiKeyRejected(provider.displayName),
       l10n.changeKey,
-      keyThenRetry,
+      changeKeyThenRetry,
     ),
     _ => (
       Icons.warning_amber_outlined,

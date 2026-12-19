@@ -33,12 +33,6 @@ abstract interface class GeminiApi {
     Duration? timeout,
   });
 
-  /// One page of the models this key can see (`ListModels`).
-  Future<Result<GeminiReply>> listModels({
-    required String apiKey,
-    String? pageToken,
-  });
-
   /// Opens the connection ahead of the first call (while the camera is open), so the
   /// call does not pay for the TLS handshake. Never fails and never waits for long.
   Future<void> warmUp({AiProvider provider = AiProvider.google});
@@ -124,20 +118,6 @@ class HttpGeminiApi implements GeminiApi {
     };
     return _send('POST', uri, authHeader, authValue, body, effectiveTimeout);
   }
-
-  @override
-  Future<Result<GeminiReply>> listModels({
-    required String apiKey,
-    String? pageToken,
-  }) => _send(
-    'GET',
-    Uri.parse('$baseUrl/models')
-        .replace(queryParameters: {'pageSize': '100', 'pageToken': ?pageToken}),
-    'x-goog-api-key',
-    apiKey,
-    null,
-    timeout ?? AiProvider.google.timeout,
-  );
 
   /// A kept connection may have been closed by the server meanwhile: a broken
   /// connection is tried once more on a new one before it counts as "no network".

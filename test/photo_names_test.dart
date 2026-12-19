@@ -30,7 +30,6 @@ Future<(ScriptedPhotoService, ScriptedGeminiApi)> openAdd(
   bool photoError = false,
   bool withKey = true,
   AiProvider provider = AiProvider.google,
-  List<String>? models,
   bool narrow = false,
   bool design7 = false,
 }) async {
@@ -40,17 +39,10 @@ Future<(ScriptedPhotoService, ScriptedGeminiApi)> openAdd(
     addTearDown(tester.view.reset);
   }
   if (withKey) {
-    await GeminiKeyService().write('key-1');
-    if (provider != AiProvider.google) {
-      await GeminiKeyService().write('key-1', provider: provider);
-    }
+    await GeminiKeyService().write('key-1', provider: provider);
   }
-  if (provider != AiProvider.google || models != null) {
-    SharedPreferences.setMockInitialValues({
-      if (provider != AiProvider.google) 'aiProvider': provider.name,
-      if (models != null)
-        'geminiModels.items': '[${[for (final m in models) '"$m"'].join(',')}]',
-    });
+  if (provider != AiProvider.google) {
+    SharedPreferences.setMockInitialValues({'aiProvider': provider.name});
   }
   final camera = ScriptedPhotoService(photos ?? [_jpeg], error: photoError);
   final api = ScriptedGeminiApi((c) => script(c));
@@ -189,25 +181,20 @@ void main() {
 
   group('what the user is told', () {
     testWidgets(
-      'the only model is limited: its name, and a way to add models',
+      'the only model is limited: its name, and a way to open Settings',
       (tester) async {
         await openAdd(
           tester,
           provider: AiProvider.groq,
-          models: ['qwen/qwen3.8-27b'],
           script: (_) => ScriptedGeminiApi.raw(429, {
             'error': {'message': 'Rate limit per day'},
           }),
         );
         await tapCamera(tester);
         expect(find.text('qwen/qwen3.8-27b: limit reached'), findsOneWidget);
-        await tester.tap(find.text('Add models'));
+        await tester.tap(find.text('Settings'));
         await tester.pumpAndSettle();
-        expect(
-          find.byKey(const Key('addModel')),
-          findsOneWidget,
-        ); // Models screen
-        expect(find.text('qwen/qwen3.8-27b'), findsOneWidget);
+        expect(find.byKey(const Key('aiProviderButton')), findsOneWidget);
       },
     );
 
@@ -223,7 +210,7 @@ void main() {
       );
       await tapCamera(tester);
       expect(find.text('All models reached their limit'), findsOneWidget);
-      expect(find.text('Add models'), findsOneWidget);
+      expect(find.text('Settings'), findsOneWidget);
     });
 
     testWidgets('no network: Retry asks about the same photo, no new shot', (
@@ -303,6 +290,65 @@ void main() {
       expect(api.calls.last.apiKey, 'AIza-new');
       expect(find.byKey(const ValueKey('chip-Salt')), findsOneWidget);
     });
+
+    testWidgets('a refused Groq key names Groq in the message', (tester) async {
+      await openAdd(
+        tester,
+        provider: AiProvider.groq,
+        script: (_) => ScriptedGeminiApi.raw(401, {
+          'error': {'message': 'Invalid API Key'},
+        }),
+      );
+      await tapCamera(tester);
+      expect(find.text('Groq did not accept the API key'), findsOneWidget);
+    });
+
+    testWidgets(
+      'Cloudflare missing Account ID prompts for Account ID after saving key',
+      (tester) async {
+        final (camera, api) = await openAdd(
+          tester,
+          provider: AiProvider.cloudflare,
+          withKey: false,
+          script: (_) =>
+              ScriptedGeminiApi.cloudflareText('{"names":["CloudBread"]}'),
+        );
+        await tapCamera(tester);
+        expect(camera.taken, 0);
+        expect(find.text('API key'), findsWidgets);
+
+        await tester.enterText(
+          find.descendant(
+            of: find.byType(CardDialog),
+            matching: find.byType(TextField),
+          ),
+          'cf-key-1234',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.pumpAndSettle();
+
+        // Key saved -> Account ID dialog opens immediately.
+        expect(camera.taken, 0);
+        expect(find.text('Account ID'), findsWidgets);
+        await tester.enterText(
+          find.descendant(
+            of: find.byType(CardDialog),
+            matching: find.byType(TextField),
+          ),
+          'cf-acc-5678',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.pumpAndSettle();
+
+        expect(camera.taken, 1);
+        expect(api.calls.single.provider, AiProvider.cloudflare);
+        expect(api.calls.single.apiKey, 'cf-key-1234');
+        expect(api.calls.single.accountId, 'cf-acc-5678');
+        expect(find.byKey(const ValueKey('chip-CloudBread')), findsOneWidget);
+      },
+    );
   });
 
   testWidgets('a photo saved before the app was killed is read on opening', (

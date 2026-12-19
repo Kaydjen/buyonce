@@ -454,7 +454,7 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get gemini => 'Gemini';
+  String get ai => 'ШІ';
 
   @override
   String productDeleted(String name) {
@@ -483,9 +483,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String modelLimitReached(String model) {
     return '$model: ліміт вичерпано';
   }
-
-  @override
-  String get addModels => 'Додати моделі';
 
   @override
   String get allModelsLimited => 'Ліміти всіх моделей вичерпано';
@@ -651,25 +648,15 @@ class AppLocalizationsUk extends AppLocalizations {
   String get couldntMark => 'Не вдалося відмітити';
 
   @override
-  String get models => 'Моделі';
+  String apiKeyRejected(String provider) {
+    return '$provider не прийняв ключ API';
+  }
 
   @override
-  String get otherModel => 'Інша';
+  String get accountId => 'ID облікового запису';
 
   @override
-  String get modelId => 'ID моделі';
-
-  @override
-  String get invalidModelId => 'Це не ID моделі';
-
-  @override
-  String get modelAlreadyAdded => 'Вже є в списку';
-
-  @override
-  String get addApiKeyFirst => 'Спершу додайте ключ API';
-
-  @override
-  String get apiKeyRejected => 'Google не прийняв ключ API';
+  String get invalidAccountId => 'Це не схоже на ID облікового запису';
 
   @override
   String get reset => 'Скинути';

@@ -4,12 +4,14 @@ import 'dart:typed_data';
 import 'package:buyonce/core/utils/result.dart';
 import 'package:buyonce/data/services/camera_permission.dart';
 import 'package:buyonce/data/services/gemini_api.dart';
+import 'package:buyonce/data/services/gemini_key_service.dart';
 import 'package:buyonce/data/services/receipt_camera.dart';
 import 'package:buyonce/data/services/scripted_gemini_api.dart';
 import 'package:buyonce/core/theme/style_variant.dart';
+import 'package:buyonce/domain/models/ai_provider.dart';
 import 'package:buyonce/domain/models/app_settings.dart';
-import 'package:buyonce/presentation/screens/models_screen.dart';
 import 'package:buyonce/presentation/screens/receipt_camera_screen.dart';
+import 'package:buyonce/presentation/screens/settings_screen.dart';
 import 'package:buyonce/presentation/view_models/receipt/receipt_scan_view_model.dart';
 import 'package:buyonce/presentation/view_models/settings/settings_view_model.dart';
 import 'package:buyonce/presentation/view_models/settings/style_variant_view_model.dart';
@@ -641,7 +643,7 @@ void main() {
       expect(bytesOf(rig), [1]);
     });
 
-    testWidgets('the photos survive the trip to Add models', (tester) async {
+    testWidgets('the photos survive the trip to Settings', (tester) async {
       final rig = await openCamera(
         tester,
         script: (_) => ScriptedGeminiApi.error(
@@ -654,12 +656,12 @@ void main() {
       await tapKey(tester, 'cameraShutter');
       await tapKey(tester, 'cameraRead');
       expect(dialogTitle(tester), 'Reading limit reached');
-      await tester.tap(find.text('Add models'));
+      await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
-      expect(find.byType(ModelsScreen), findsOneWidget);
+      expect(find.byType(SettingsScreen), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(find.byType(ModelsScreen), findsNothing);
+      expect(find.byType(SettingsScreen), findsNothing);
       expect(find.byKey(const Key('cameraShutter')), findsOneWidget);
       expect(bytesOf(rig), [1, 2]);
       expect(enabled(tester, 'cameraRead'), isTrue);
@@ -881,7 +883,7 @@ void main() {
       expect(rig.camera.taken, 1);
     });
 
-    testWidgets('limit: Add models opens the models, no model id shown', (
+    testWidgets('limit: Settings opens Settings, no model id shown', (
       tester,
     ) async {
       await openCamera(
@@ -896,10 +898,10 @@ void main() {
       await tapKey(tester, 'cameraRead');
       expect(dialogTitle(tester), 'Reading limit reached');
       expect(find.textContaining('gemini'), findsNothing);
-      expect(find.text('Add models'), findsOneWidget);
+      expect(find.text('Settings'), findsOneWidget);
       await tester.tap(find.byKey(const Key('problemAction')));
       await tester.pumpAndSettle();
-      expect(find.byType(ModelsScreen), findsOneWidget);
+      expect(find.byType(SettingsScreen), findsOneWidget);
     });
 
     testWidgets('key rejected: Change key opens the key dialog', (
@@ -916,6 +918,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(CardDialog), findsOneWidget);
       expect(find.byType(ProblemDialog), findsNothing);
+    });
+
+    testWidgets('key rejected names the active provider', (tester) async {
+      await GeminiKeyService().write('groq-key', provider: AiProvider.groq);
+      final rig = await openCamera(
+        tester,
+        script: (_) => ScriptedGeminiApi.raw(401, {
+          'error': {'message': 'Invalid API Key'},
+        }),
+      );
+      await rig.container
+          .read(settingsProvider.notifier)
+          .setAiProvider(AiProvider.groq);
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'cameraShutter');
+      await tapKey(tester, 'cameraRead');
+      expect(dialogTitle(tester), 'Groq did not accept the API key');
     });
 
     testWidgets('a failed gallery pick: its own dialog, Try again picks', (

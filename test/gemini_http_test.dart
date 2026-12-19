@@ -66,21 +66,6 @@ void main() {
     expect(reply.json, {'ok': true});
   });
 
-  test('listModels asks for a page and passes the token', () async {
-    Uri? uri;
-    final s = await _Server((r, _) async {
-      uri = r.uri;
-      await _json(r, {'models': []});
-    }).start();
-    addTearDown(s.stop);
-    final api = HttpGeminiApi(baseUrl: s.url);
-    addTearDown(api.close);
-
-    await api.listModels(apiKey: 'k', pageToken: 'p2');
-    expect(uri!.path, '/v1/models');
-    expect(uri!.queryParameters, {'pageSize': '100', 'pageToken': 'p2'});
-  });
-
   test(
     'an error status and a body that is not JSON are returned as they are',
     () async {

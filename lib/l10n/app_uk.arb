@@ -127,7 +127,7 @@
   "licenses": "Ліцензії",
   "version": "Версія",
   "updateTo": "Оновити до {version}",
-  "gemini": "Gemini",
+  "ai": "ШІ",
   "productDeleted": "Видалено: {name}",
   "@productDeleted": {"placeholders": {"name": {"type": "String"}}},
   "nameTaken": "Вже є в списку",
@@ -138,7 +138,6 @@
   "couldntSavePhoto": "Не вдалося зберегти фото",
   "modelLimitReached": "{model}: ліміт вичерпано",
   "@modelLimitReached": {"placeholders": {"model": {"type": "String"}}},
-  "addModels": "Додати моделі",
   "allModelsLimited": "Ліміти всіх моделей вичерпано",
   "couldntNameItem": "Не вдалося назвати предмет",
   "scanReceiptTooltip": "Сканувати чек",
@@ -190,13 +189,16 @@
   "@markAsBought": {"placeholders": {"count": {"type": "int"}}},
   "nothingToMark": "Нічого відмічати",
   "couldntMark": "Не вдалося відмітити",
-  "models": "Моделі",
-  "otherModel": "Інша",
-  "modelId": "ID моделі",
-  "invalidModelId": "Це не ID моделі",
-  "modelAlreadyAdded": "Вже є в списку",
-  "addApiKeyFirst": "Спершу додайте ключ API",
-  "apiKeyRejected": "Google не прийняв ключ API",
+  "apiKeyRejected": "{provider} не прийняв ключ API",
+  "@apiKeyRejected": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "accountId": "ID облікового запису",
+  "invalidAccountId": "Це не схоже на ID облікового запису",
   "reset": "Скинути",
   "apiKey": "Ключ API",
   "invalidApiKey": "Це не схоже на ключ API",

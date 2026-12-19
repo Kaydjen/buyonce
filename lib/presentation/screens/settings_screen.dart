@@ -5,14 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_info.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/theme/style_variant.dart';
+import '../../domain/models/ai_provider.dart';
 import '../../domain/models/app_settings.dart';
 import '../../l10n/l10n.dart';
-import '../../domain/models/gemini_task.dart';
 import '../view_models/settings/gemini_key_view_model.dart';
-import '../view_models/settings/gemini_models_view_model.dart';
 import '../view_models/settings/settings_view_model.dart';
 import '../view_models/settings/style_variant_view_model.dart';
 import '../widgets/account_section.dart';
+import '../widgets/anchored_dropdown.dart';
 import '../widgets/card_action.dart';
 import '../widgets/api_key_dialog.dart';
 import '../widgets/card_sheet.dart';
@@ -21,7 +21,6 @@ import '../widgets/groove.dart';
 import '../widgets/segment_choice.dart';
 import '../widgets/soft_switch_tile.dart';
 import '../widgets/titled_card.dart';
-import 'models_screen.dart';
 import '../widgets/version_row.dart';
 
 /// "30 s", "5 min".
@@ -57,52 +56,100 @@ class _ValuePill extends StatelessWidget {
   }
 }
 
-/// Settings > Gemini: the user's own API key (masked once set) and, when there is one,
-/// a way to remove it.
-class _GeminiRows extends StatelessWidget {
-  const _GeminiRows({
-    required this.apiKey,
-    required this.modelCount,
-    required this.onEdit,
-    required this.onModels,
+/// Settings > AI: provider and model selectors, per-provider API key (and Account ID
+/// for Cloudflare), and a button to clear the active provider's credentials.
+class _AiSection extends StatelessWidget {
+  const _AiSection({
+    required this.provider,
+    required this.selectedModel,
+    required this.credentials,
+    required this.onSelectProvider,
+    required this.onSelectModel,
+    required this.onEditKey,
+    required this.onEditAccountId,
     required this.onClear,
   });
 
-  final String? apiKey;
-  final int? modelCount;
-  final VoidCallback onEdit;
-  final VoidCallback onModels;
+  final AiProvider provider;
+  final String selectedModel;
+  final AiCredentials credentials;
+  final ValueChanged<AiProvider> onSelectProvider;
+  final ValueChanged<String> onSelectModel;
+  final VoidCallback onEditKey;
+  final VoidCallback onEditAccountId;
   final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
-    final key = apiKey;
+    final apiKey = credentials.apiKey;
+    final accountId = credentials.accountId;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 12, bottom: 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: AnchoredDropdown<AiProvider>(
+                  key: const Key('aiProviderButton'),
+                  items: [
+                    for (final p in AiProvider.values)
+                      AnchoredDropdownItem(
+                        p,
+                        p.displayName,
+                        key: Key('aiProvider-${p.name}'),
+                      ),
+                  ],
+                  selected: provider,
+                  onSelected: onSelectProvider,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: AnchoredDropdown<String>(
+                  key: const Key('aiModelButton'),
+                  items: [
+                    for (final m in provider.models)
+                      AnchoredDropdownItem(
+                        m.id,
+                        m.label,
+                        key: Key('aiModel-${m.id}'),
+                      ),
+                  ],
+                  selected: selectedModel,
+                  onSelected: onSelectModel,
+                ),
+              ),
+            ],
+          ),
+        ),
         ListTile(
           key: const Key('apiKeyRow'),
           contentPadding: EdgeInsets.zero,
           title: Text(context.l10n.apiKey),
           trailing: _ValuePill(
-            label: key == null ? context.l10n.add : maskedKey(key),
+            label: apiKey == null ? context.l10n.add : maskedKey(apiKey),
             enabled: true,
-            onPressed: onEdit,
+            onPressed: onEditKey,
           ),
-          onTap: onEdit,
+          onTap: onEditKey,
         ),
-        ListTile(
-          key: const Key('modelsRow'),
-          contentPadding: EdgeInsets.zero,
-          title: Text(context.l10n.models),
-          trailing: _ValuePill(
-            label: '${modelCount ?? GeminiTask.items.defaultModels.length}',
-            enabled: true,
-            onPressed: onModels,
+        if (provider.requiresAccountId)
+          ListTile(
+            key: const Key('accountIdRow'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(context.l10n.accountId),
+            trailing: _ValuePill(
+              label: accountId == null
+                  ? context.l10n.add
+                  : maskedKey(accountId),
+              enabled: true,
+              onPressed: onEditAccountId,
+            ),
+            onTap: onEditAccountId,
           ),
-          onTap: onModels,
-        ),
-        if (key != null) ...[
+        if (credentials.hasAny) ...[
           const Groove(),
           TextButton(
             key: const Key('apiKeyRemove'),
@@ -248,19 +295,27 @@ class SettingsScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 16),
               TitledCard(
-                title: context.l10n.gemini,
+                title: context.l10n.ai,
                 padding: _inner,
-                child: _GeminiRows(
-                  apiKey: ref.watch(geminiKeyProvider).value,
-                  modelCount: ref
-                      .watch(geminiModelsProvider(GeminiTask.items))
-                      .value
-                      ?.length,
-                  onEdit: () => showApiKeyDialog(context, ref),
-                  onModels: () => Navigator.of(context).push<void>(
-                    MaterialPageRoute(builder: (_) => const ModelsScreen()),
+                child: _AiSection(
+                  provider: settings.aiProvider,
+                  selectedModel: settings.selectedModel(),
+                  credentials:
+                      ref
+                          .watch(aiCredentialsProvider(settings.aiProvider))
+                          .value ??
+                      const AiCredentials(),
+                  onSelectProvider: vm.setAiProvider,
+                  onSelectModel: (id) => vm.setAiModel(settings.aiProvider, id),
+                  onEditKey: () => showApiKeyDialog(
+                    context,
+                    ref,
+                    provider: settings.aiProvider,
                   ),
-                  onClear: ref.read(geminiKeyProvider.notifier).clear,
+                  onEditAccountId: () => showAccountIdDialog(context, ref),
+                  onClear: ref
+                      .read(aiCredentialsProvider(settings.aiProvider).notifier)
+                      .clear,
                 ),
               ),
               const SizedBox(height: 16),

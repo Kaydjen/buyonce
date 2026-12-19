@@ -452,7 +452,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get gemini => 'Gemini';
+  String get ai => 'AI';
 
   @override
   String productDeleted(String name) {
@@ -481,9 +481,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String modelLimitReached(String model) {
     return '$model: limit reached';
   }
-
-  @override
-  String get addModels => 'Add models';
 
   @override
   String get allModelsLimited => 'All models reached their limit';
@@ -647,25 +644,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get couldntMark => 'Couldn\'t mark';
 
   @override
-  String get models => 'Models';
+  String apiKeyRejected(String provider) {
+    return '$provider did not accept the API key';
+  }
 
   @override
-  String get otherModel => 'Other';
+  String get accountId => 'Account ID';
 
   @override
-  String get modelId => 'Model ID';
-
-  @override
-  String get invalidModelId => 'That is not a model ID';
-
-  @override
-  String get modelAlreadyAdded => 'Already in the list';
-
-  @override
-  String get addApiKeyFirst => 'Add an API key first';
-
-  @override
-  String get apiKeyRejected => 'Google did not accept the API key';
+  String get invalidAccountId => 'That is not an Account ID';
 
   @override
   String get reset => 'Reset';

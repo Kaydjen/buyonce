@@ -322,7 +322,7 @@
       }
     }
   },
-  "gemini": "Gemini",
+  "ai": "AI",
   "productDeleted": "Deleted: {name}",
   "@productDeleted": {"placeholders": {"name": {"type": "String"}}},
   "nameTaken": "Already in the list",
@@ -333,7 +333,6 @@
   "couldntSavePhoto": "Couldn't save the photo",
   "modelLimitReached": "{model}: limit reached",
   "@modelLimitReached": {"placeholders": {"model": {"type": "String"}}},
-  "addModels": "Add models",
   "allModelsLimited": "All models reached their limit",
   "couldntNameItem": "Couldn't name this item",
   "scanReceiptTooltip": "Scan receipt",
@@ -386,13 +385,16 @@
   "@markAsBought": {"placeholders": {"count": {"type": "int"}}},
   "nothingToMark": "Nothing to mark",
   "couldntMark": "Couldn't mark",
-  "models": "Models",
-  "otherModel": "Other",
-  "modelId": "Model ID",
-  "invalidModelId": "That is not a model ID",
-  "modelAlreadyAdded": "Already in the list",
-  "addApiKeyFirst": "Add an API key first",
-  "apiKeyRejected": "Google did not accept the API key",
+  "apiKeyRejected": "{provider} did not accept the API key",
+  "@apiKeyRejected": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "accountId": "Account ID",
+  "invalidAccountId": "That is not an Account ID",
   "reset": "Reset",
   "apiKey": "API key",
   "invalidApiKey": "That is not an API key",
