@@ -46,8 +46,11 @@ class AiCredentialsViewModel extends AsyncNotifier<AiCredentials> {
   }
 
   Future<void> clear() async {
-    final result = await ref.read(geminiKeyRepositoryProvider).clear(provider);
-    if (result is Ok<void>) state = const AsyncData(AiCredentials());
+    final repo = ref.read(geminiKeyRepositoryProvider);
+    final result = await repo.clear(provider);
+    if (result is Ok<void>) {
+      state = AsyncData(await repo.loadCredentials(provider));
+    }
   }
 }
 

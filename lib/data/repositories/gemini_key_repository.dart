@@ -41,7 +41,12 @@ class GeminiKeyRepository {
   Future<AiCredentials> loadCredentials(AiProvider provider) async {
     final apiKey = await load(provider);
     final accountId = provider.requiresAccountId ? await loadAccountId() : null;
-    return AiCredentials(apiKey: apiKey, accountId: accountId);
+    final stored = await _service.hasStored(provider);
+    return AiCredentials(
+      apiKey: apiKey,
+      accountId: accountId,
+      bundledOnly: (apiKey != null || accountId != null) && !stored,
+    );
   }
 
   Future<Result<void>> clearAll() => _service.deleteAll();

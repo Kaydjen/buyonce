@@ -1,7 +1,10 @@
 import 'package:buyonce/core/utils/result.dart';
+import 'package:buyonce/data/repositories/gemini_client.dart';
 import 'package:buyonce/data/repositories/gemini_key_repository.dart';
 import 'package:buyonce/data/services/gemini_key_service.dart';
+import 'package:buyonce/data/services/scripted_gemini_api.dart';
 import 'package:buyonce/domain/models/ai_provider.dart';
+import 'package:buyonce/domain/models/gemini_outcome.dart';
 import 'package:buyonce/main.dart';
 import 'package:buyonce/presentation/view_models/settings/gemini_key_view_model.dart';
 import 'package:buyonce/presentation/widgets/card_dialog.dart';
@@ -130,6 +133,107 @@ void main() {
       expect(await repo.load(AiProvider.cloudflare), isNull);
       expect(await repo.loadAccountId(), isNull);
     });
+
+    test('falls back to bundled keys, allows manual override, and reverts on clear', () async {
+      const bundled = BundledAiKeys(
+        googleApiKey: 'goog-bundled-1111',
+        groqApiKey: 'groq-bundled-2222',
+        cloudflareApiKey: 'cf-bundled-3333',
+        cloudflareAccountId: 'cf-acc-4444',
+      );
+      final service = GeminiKeyService(null, bundled);
+      final repo = GeminiKeyRepository(service);
+
+      expect(await repo.load(AiProvider.google), 'goog-bundled-1111');
+      expect(await repo.load(AiProvider.groq), 'groq-bundled-2222');
+      expect(await repo.load(AiProvider.cloudflare), 'cf-bundled-3333');
+      expect(await repo.loadAccountId(), 'cf-acc-4444');
+
+      final cfCreds = await repo.loadCredentials(AiProvider.cloudflare);
+      expect(cfCreds.bundledOnly, isTrue);
+      expect(cfCreds.canRemove, isFalse);
+      expect(cfCreds.isConfigured(AiProvider.cloudflare), isTrue);
+
+      // Manual override replaces the bundled key and can be removed.
+      await repo.save('groq-manual-9999', provider: AiProvider.groq);
+      expect(await repo.load(AiProvider.groq), 'groq-manual-9999');
+      final overridden = await repo.loadCredentials(AiProvider.groq);
+      expect(overridden.bundledOnly, isFalse);
+      expect(overridden.canRemove, isTrue);
+
+      // Clearing the stored override reverts cleanly to the bundled key.
+      await repo.clear(AiProvider.groq);
+      expect(await repo.load(AiProvider.groq), 'groq-bundled-2222');
+      final reverted = await repo.loadCredentials(AiProvider.groq);
+      expect(reverted.bundledOnly, isTrue);
+      expect(reverted.canRemove, isFalse);
+
+      // GeminiClient uses bundled keys when secure storage is empty.
+      final api = ScriptedGeminiApi((_) => ScriptedGeminiApi.groqText('{}'));
+      final client = GeminiClient(
+        api,
+        service,
+        provider: () => AiProvider.groq,
+      );
+      final outcome = await client.generate(
+        const GeminiRequest(prompt: 'hi', schema: {}),
+        AiProvider.groq.orderedModels(null),
+      );
+      expect(outcome, isA<GeminiOk>());
+      expect(api.calls.single.apiKey, 'groq-bundled-2222');
+    });
+
+    test(
+      'falls back to bundled keys, allows manual override, and reverts on clear',
+      () async {
+        const bundled = BundledAiKeys(
+          googleApiKey: 'goog-bundled-1111',
+          groqApiKey: 'groq-bundled-2222',
+          cloudflareApiKey: 'cf-bundled-3333',
+          cloudflareAccountId: 'cf-acc-4444',
+        );
+        final service = GeminiKeyService(null, bundled);
+        final repo = GeminiKeyRepository(service);
+
+        expect(await repo.load(AiProvider.google), 'goog-bundled-1111');
+        expect(await repo.load(AiProvider.groq), 'groq-bundled-2222');
+        expect(await repo.load(AiProvider.cloudflare), 'cf-bundled-3333');
+        expect(await repo.loadAccountId(), 'cf-acc-4444');
+
+        final cfCreds = await repo.loadCredentials(AiProvider.cloudflare);
+        expect(cfCreds.bundledOnly, isTrue);
+        expect(cfCreds.canRemove, isFalse);
+        expect(cfCreds.isConfigured(AiProvider.cloudflare), isTrue);
+
+        // Manual override replaces the bundled key and can be removed.
+        await repo.save('groq-manual-9999', provider: AiProvider.groq);
+        expect(await repo.load(AiProvider.groq), 'groq-manual-9999');
+        final overridden = await repo.loadCredentials(AiProvider.groq);
+        expect(overridden.bundledOnly, isFalse);
+        expect(overridden.canRemove, isTrue);
+
+        // Clearing the stored override reverts cleanly to the bundled key.
+        await repo.clear(AiProvider.groq);
+        expect(await repo.load(AiProvider.groq), 'groq-bundled-2222');
+        final reverted = await repo.loadCredentials(AiProvider.groq);
+        expect(reverted.bundledOnly, isTrue);
+        expect(reverted.canRemove, isFalse);
+
+        // GeminiClient uses bundled keys when secure storage is empty.
+        final api = ScriptedGeminiApi((_) => ScriptedGeminiApi.groqText('{}'));
+        final client = GeminiClient(
+          api,
+          service,
+          provider: () => AiProvider.groq,
+        );
+        final outcome = await client.generate(
+          const GeminiRequest(prompt: 'hi', schema: {}),
+          AiProvider.groq.orderedModels(null),
+        );
+        expect(outcome, isA<GeminiOk>());
+        expect(api.calls.single.apiKey, 'groq-bundled-2222');
+      },
+    );
   });
 
   test('maskedKey shows only the last four characters', () {

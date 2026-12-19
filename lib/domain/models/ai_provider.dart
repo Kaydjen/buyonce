@@ -81,12 +81,16 @@ enum AiProvider {
   }
 }
 
-/// Stored credentials for one [AiProvider].
+/// Stored or bundled credentials for one [AiProvider].
 class AiCredentials {
-  const AiCredentials({this.apiKey, this.accountId});
+  const AiCredentials({this.apiKey, this.accountId, this.bundledOnly = false});
 
   final String? apiKey;
   final String? accountId;
+
+  /// True when the active credentials come solely from build-time defines, so
+  /// there is nothing stored on the device to remove.
+  final bool bundledOnly;
 
   bool isConfigured(AiProvider provider) {
     final hasKey = apiKey != null && apiKey!.isNotEmpty;
@@ -99,12 +103,15 @@ class AiCredentials {
       (apiKey != null && apiKey!.isNotEmpty) ||
       (accountId != null && accountId!.isNotEmpty);
 
+  bool get canRemove => hasAny && !bundledOnly;
+
   @override
   bool operator ==(Object other) =>
       other is AiCredentials &&
       other.apiKey == apiKey &&
-      other.accountId == accountId;
+      other.accountId == accountId &&
+      other.bundledOnly == bundledOnly;
 
   @override
-  int get hashCode => Object.hash(apiKey, accountId);
+  int get hashCode => Object.hash(apiKey, accountId, bundledOnly);
 }

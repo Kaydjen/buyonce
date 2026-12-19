@@ -149,7 +149,7 @@ class _AiSection extends StatelessWidget {
             ),
             onTap: onEditAccountId,
           ),
-        if (credentials.hasAny) ...[
+        if (credentials.canRemove) ...[
           const Groove(),
           TextButton(
             key: const Key('apiKeyRemove'),

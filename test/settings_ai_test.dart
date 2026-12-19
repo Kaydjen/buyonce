@@ -3,6 +3,7 @@ import 'package:buyonce/core/theme/style_variant.dart';
 import 'package:buyonce/core/utils/result.dart';
 import 'package:buyonce/data/repositories/gemini_key_repository.dart';
 import 'package:buyonce/data/repositories/settings_repository.dart';
+import 'package:buyonce/data/services/gemini_key_service.dart';
 import 'package:buyonce/data/services/settings_service.dart';
 import 'package:buyonce/domain/models/ai_provider.dart';
 import 'package:buyonce/domain/models/app_settings.dart';
@@ -294,4 +295,62 @@ void main() {
       );
     }
   }
+
+  testWidgets(
+    'Settings > AI hides Remove for bundled-only key and reverts after removing manual override',
+    (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            geminiKeyServiceProvider.overrideWithValue(
+              GeminiKeyService(
+                null,
+                const BundledAiKeys(groqApiKey: 'gsk-bundled-9999'),
+              ),
+            ),
+          ],
+          child: const BuyOnceApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('menuButton')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('aiProviderButton')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('aiProviderButton')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('aiProvider-groq')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('••••9999'), findsOneWidget);
+      expect(find.byKey(const Key('apiKeyRemove')), findsNothing);
+
+      // Save a manual override: masked key updates and Remove appears.
+      await tester.tap(find.byKey(const Key('apiKeyRow')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(CardDialog),
+          matching: find.byType(TextField),
+        ),
+        'gsk-manual-1234',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('••••1234'), findsOneWidget);
+      expect(find.byKey(const Key('apiKeyRemove')), findsOneWidget);
+
+      // Remove clears the manual override and falls back to the bundled key.
+      await tester.ensureVisible(find.byKey(const Key('apiKeyRemove')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('apiKeyRemove')));
+      await tester.pumpAndSettle();
+      expect(find.text('••••9999'), findsOneWidget);
+      expect(find.byKey(const Key('apiKeyRemove')), findsNothing);
+    },
+  );
 }
