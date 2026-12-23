@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../core/utils/result.dart';
 import '../../domain/models/ai_provider.dart';
 import 'gemini_api.dart';
@@ -65,6 +67,41 @@ class ScriptedGeminiApi implements GeminiApi {
     if (slow != null) await slow;
     return respond(call);
   }
+
+  /// Seen like a request to the Whisper model, the recording in its body.
+  @override
+  Future<Result<GeminiReply>> transcribe({
+    required String apiKey,
+    required AiProvider provider,
+    required Uint8List audio,
+    required String fileName,
+    required String mimeType,
+    String? accountId,
+    Duration? timeout,
+  }) => generate(
+    apiKey: apiKey,
+    model: provider.transcriptionModel,
+    body: {'audio': audio, 'fileName': fileName, 'mimeType': mimeType},
+    provider: provider,
+    accountId: accountId,
+    timeout: timeout,
+  );
+
+  /// A 200 answer of Whisper, on Groq or (with [cloudflare]) on Cloudflare.
+  static Result<GeminiReply> transcript(
+    String text, {
+    bool cloudflare = false,
+  }) => Ok(
+    GeminiReply(
+      200,
+      cloudflare
+          ? {
+              'success': true,
+              'result': {'text': text},
+            }
+          : {'text': text},
+    ),
+  );
 
   /// A 200 answer with [text] as the model's reply.
   static Result<GeminiReply> text(String text) => Ok(

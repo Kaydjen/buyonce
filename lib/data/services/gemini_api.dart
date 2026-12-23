@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -29,6 +30,17 @@ abstract interface class GeminiApi {
     required String model,
     required Map<String, Object?> body,
     AiProvider provider = AiProvider.google,
+    String? accountId,
+    Duration? timeout,
+  });
+
+  /// Speech to text with the Whisper model of [provider] (Groq or Cloudflare).
+  Future<Result<GeminiReply>> transcribe({
+    required String apiKey,
+    required AiProvider provider,
+    required Uint8List audio,
+    required String fileName,
+    required String mimeType,
     String? accountId,
     Duration? timeout,
   });
@@ -116,23 +128,91 @@ class HttpGeminiApi implements GeminiApi {
         'Bearer $apiKey',
       ),
     };
-    return _send('POST', uri, authHeader, authValue, body, effectiveTimeout);
+    return _send(uri, authHeader, authValue, _json(body), effectiveTimeout);
+  }
+
+  @override
+  Future<Result<GeminiReply>> transcribe({
+    required String apiKey,
+    required AiProvider provider,
+    required Uint8List audio,
+    required String fileName,
+    required String mimeType,
+    String? accountId,
+    Duration? timeout,
+  }) {
+    final (uri, content) = switch (provider) {
+      AiProvider.google => throw ArgumentError.value(provider, 'provider'),
+      AiProvider.groq => (
+        Uri.parse('$groqBaseUrl/audio/transcriptions'),
+        _form(
+          {'model': provider.transcriptionModel},
+          audio,
+          fileName,
+          mimeType,
+        ),
+      ),
+      AiProvider.cloudflare => (
+        Uri.parse(
+          '$cloudflareBaseUrl/accounts/$accountId/ai/run/'
+          '${provider.transcriptionModel}',
+        ),
+        _json({'audio': base64Encode(audio)}),
+      ),
+    };
+    return _send(
+      uri,
+      'authorization',
+      'Bearer $apiKey',
+      content,
+      timeout ?? this.timeout ?? provider.timeout,
+    );
+  }
+
+  static (ContentType, List<int>) _json(Map<String, Object?> body) =>
+      (ContentType.json, utf8.encode(jsonEncode(body)));
+
+  /// A `multipart/form-data` body with text [fields] and the file.
+  static (ContentType, List<int>) _form(
+    Map<String, String> fields,
+    Uint8List file,
+    String fileName,
+    String mimeType,
+  ) {
+    final boundary = 'form-${DateTime.now().microsecondsSinceEpoch}';
+    final bytes = BytesBuilder();
+    void text(String value) => bytes.add(utf8.encode(value));
+    for (final field in fields.entries) {
+      text(
+        '--$boundary\r\nContent-Disposition: form-data; name="${field.key}"'
+        '\r\n\r\n${field.value}\r\n',
+      );
+    }
+    text(
+      '--$boundary\r\nContent-Disposition: form-data; name="file"; '
+      'filename="$fileName"\r\nContent-Type: $mimeType\r\n\r\n',
+    );
+    bytes.add(file);
+    text('\r\n--$boundary--\r\n');
+    return (
+      ContentType('multipart', 'form-data', parameters: {'boundary': boundary}),
+      bytes.takeBytes(),
+    );
   }
 
   /// A kept connection may have been closed by the server meanwhile: a broken
   /// connection is tried once more on a new one before it counts as "no network".
   Future<Result<GeminiReply>> _send(
-    String method,
     Uri uri,
     String authHeader,
     String authValue,
-    Map<String, Object?>? body,
+    (ContentType, List<int>) content,
     Duration timeout,
   ) async {
-    var result = await _once(method, uri, authHeader, authValue, body, timeout);
+    var result = await _once(uri, authHeader, authValue, content, timeout);
     if (result case Failure(error: _BrokenConnection())) {
       close();
-      result = await _once(method, uri, authHeader, authValue, body, timeout);
+      result = await _once(uri, authHeader, authValue, content, timeout);
     }
     return switch (result) {
       Failure(error: _BrokenConnection()) => const Failure(
@@ -143,22 +223,21 @@ class HttpGeminiApi implements GeminiApi {
   }
 
   Future<Result<GeminiReply>> _once(
-    String method,
     Uri uri,
     String authHeader,
     String authValue,
-    Map<String, Object?>? body,
+    (ContentType, List<int>) content,
     Duration timeout,
   ) async {
     HttpClientRequest? request;
     Future<Result<GeminiReply>> call() async {
-      final opened = await _open().openUrl(method, uri);
+      final opened = await _open().postUrl(uri);
       request = opened;
       opened.headers.set(authHeader, authValue);
-      if (body != null) {
-        opened.headers.contentType = ContentType.json;
-        opened.write(jsonEncode(body));
-      }
+      final (type, bytes) = content;
+      opened.headers.contentType = type;
+      opened.contentLength = bytes.length;
+      opened.add(bytes);
       final response = await opened.close();
       final headers = <String, String>{};
       response.headers.forEach(

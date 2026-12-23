@@ -75,6 +75,13 @@ Future<(ProviderContainer, ScriptedPhotoService, ScriptedGeminiApi)> _rig({
     ],
   );
   addTearDown(container.dispose);
+  // This flow is scripted in Google's shapes, which Settings does not offer now.
+  // The stored settings are read first, so that they do not undo the choice.
+  container.read(settingsProvider);
+  await pumpEventQueue();
+  await container
+      .read(settingsProvider.notifier)
+      .setAiProvider(AiProvider.google);
   await container.read(listViewModelProvider.future);
   return (container, camera, api);
 }

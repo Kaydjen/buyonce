@@ -85,10 +85,12 @@ class SettingsRepository {
           (t) => t.name == storedLanguage,
           orElse: () => defaults.language,
         ),
-        aiProvider: AiProvider.values.firstWhere(
-          (p) => p.name == storedProvider,
-          orElse: () => defaults.aiProvider,
-        ),
+        aiProvider: AiProvider.values
+            .firstWhere(
+              (p) => p.name == storedProvider,
+              orElse: () => defaults.aiProvider,
+            )
+            .offeredOrDefault,
         aiModels: Map.unmodifiable(aiModels),
       ),
     );

@@ -180,7 +180,6 @@ class GeminiClient {
 
   /// Extracts a retry duration from Groq's "... try again in 9.54s." messages
   /// (also `1m2.5s`, `2m`, `250ms`), clamped to `0..3600` seconds.
-  @visibleForTesting
   static Duration? parseGroqRetryDelay(String body) {
     final idx = body.toLowerCase().indexOf('try again in ');
     if (idx < 0) return null;
@@ -465,7 +464,7 @@ class GeminiClient {
       }
       final status = reply.status;
       if (status == 200) {
-        final text = _choicesText(reply.json);
+        final text = choicesText(reply.json);
         if (text == null) return const _Transient();
         health.rung = rung;
         return _Answer(text);
@@ -478,7 +477,7 @@ class GeminiClient {
           return const _Limit(LimitScope.day, null);
         }
         final retryIn =
-            _parseRetryAfter(reply.headers) ??
+            parseRetryAfter(reply.headers) ??
             parseGroqRetryDelay(message) ??
             const Duration(seconds: 1);
         return _Limit(LimitScope.minute, retryIn);
@@ -571,7 +570,7 @@ class GeminiClient {
         return const _Limit(LimitScope.day, null);
       }
       final retryIn =
-          _parseRetryAfter(reply.headers) ?? const Duration(seconds: 20);
+          parseRetryAfter(reply.headers) ?? const Duration(seconds: 20);
       return _Limit(LimitScope.minute, retryIn);
     }
     if (reply.status == 401 || reply.status == 403) {
@@ -643,7 +642,7 @@ class GeminiClient {
     return inner.isEmpty ? null : inner;
   }
 
-  static String? _contentText(Object? content) {
+  static String? contentText(Object? content) {
     if (content is String) return _cleanText(content);
     if (content is List) {
       final buffer = StringBuffer();
@@ -657,7 +656,7 @@ class GeminiClient {
     return null;
   }
 
-  static String? _choicesText(Object? container) {
+  static String? choicesText(Object? container) {
     if (container is! Map) return null;
     final choices = container['choices'];
     if (choices is! List || choices.isEmpty) return null;
@@ -665,7 +664,7 @@ class GeminiClient {
       if (choice is! Map) continue;
       final message = choice['message'];
       if (message is! Map) continue;
-      final text = _contentText(message['content']);
+      final text = contentText(message['content']);
       if (text != null) return text;
     }
     return null;
@@ -690,13 +689,13 @@ class GeminiClient {
   String? _cloudflareAnswerText(Map<String, Object?>? json) {
     if (json == null) return null;
     final result = json['result'];
-    return _choicesText(result) ??
-        _choicesText(json) ??
+    return choicesText(result) ??
+        choicesText(json) ??
         (result is Map
-            ? _contentText(result['response']) ??
-                  _contentText(result['generated_text'])
+            ? contentText(result['response']) ??
+                  contentText(result['generated_text'])
             : null) ??
-        _contentText(json['response']);
+        contentText(json['response']);
   }
 
   String _errorMessage(Map<String, Object?>? json) {
@@ -705,7 +704,7 @@ class GeminiClient {
     return message is String ? message : '';
   }
 
-  static Duration? _parseRetryAfter(Map<String, String> headers) {
+  static Duration? parseRetryAfter(Map<String, String> headers) {
     final raw = headers['retry-after']?.trim();
     if (raw == null || raw.isEmpty) return null;
     final seconds = double.tryParse(raw);

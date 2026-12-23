@@ -9,12 +9,12 @@ import 'package:buyonce/data/services/scripted_gemini_api.dart';
 import 'package:buyonce/domain/models/ai_provider.dart';
 import 'package:buyonce/core/theme/style_variant.dart';
 import 'package:buyonce/main.dart';
+import 'package:buyonce/presentation/view_models/settings/settings_view_model.dart';
 import 'package:buyonce/presentation/view_models/settings/style_variant_view_model.dart';
 import 'package:buyonce/presentation/widgets/card_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 final _jpeg = Uint8List.fromList([9, 8, 7]);
 
@@ -41,9 +41,6 @@ Future<(ScriptedPhotoService, ScriptedGeminiApi)> openAdd(
   if (withKey) {
     await GeminiKeyService().write('key-1', provider: provider);
   }
-  if (provider != AiProvider.google) {
-    SharedPreferences.setMockInitialValues({'aiProvider': provider.name});
-  }
   final camera = ScriptedPhotoService(photos ?? [_jpeg], error: photoError);
   final api = ScriptedGeminiApi((c) => script(c));
   await tester.pumpWidget(
@@ -62,11 +59,21 @@ Future<(ScriptedPhotoService, ScriptedGeminiApi)> openAdd(
         .select(StyleVariant.d7);
   }
   await tester.pumpAndSettle();
+  await choose(tester, provider);
   await tester.tap(find.byKey(const Key('tabPlan')));
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(const Key('addProducts')));
   await tester.pumpAndSettle();
   return (camera, api);
+}
+
+/// Sets the provider in memory: Google, whose shapes most scripts answer in, is not
+/// offered now and a stored choice of it would read as Groq.
+Future<void> choose(WidgetTester tester, AiProvider provider) async {
+  await ProviderScope.containerOf(tester.element(find.byType(MaterialApp)))
+      .read(settingsProvider.notifier)
+      .setAiProvider(provider);
+  await tester.pumpAndSettle();
 }
 
 Future<void> tapCamera(WidgetTester tester) async {
@@ -368,6 +375,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await choose(tester, AiProvider.google);
     await tester.tap(find.byKey(const Key('tabPlan')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('addProducts')));

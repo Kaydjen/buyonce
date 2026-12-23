@@ -69,24 +69,14 @@ void main() {
   ) async {
     await _openSettings(tester);
 
-    // Default: Google, gemini-3.5-flash-lite.
-    expect(find.text('Google'), findsOneWidget);
-    expect(find.text('gemini-3.5-flash-lite'), findsOneWidget);
-
-    // Pick another Google model.
-    await tester.tap(find.byKey(const Key('aiModelButton')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('aiModel-gemini-3.8-flash')));
-    await tester.pumpAndSettle();
-    expect(find.text('gemini-3.8-flash'), findsOneWidget);
-
-    // Switch provider to Groq: model updates to Groq's model.
-    await tester.tap(find.byKey(const Key('aiProviderButton')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('aiProvider-groq')));
-    await tester.pumpAndSettle();
+    // Default: Groq. Google is not offered.
     expect(find.text('Groq'), findsOneWidget);
     expect(find.text('qwen3.8-27b'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('aiProviderButton')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('aiProvider-google')), findsNothing);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
 
     // Switch provider to Cloudflare: model updates to Cloudflare's model.
     await tester.tap(find.byKey(const Key('aiProviderButton')));
@@ -101,7 +91,6 @@ void main() {
         (await SettingsRepository(SettingsService()).load() as Ok<AppSettings>)
             .value;
     expect(stored.aiProvider, AiProvider.cloudflare);
-    expect(stored.selectedModel(AiProvider.google), 'gemini-3.8-flash');
     expect(
       stored.selectedModel(AiProvider.cloudflare),
       '@cf/google/gemma-4-26b-a4b-it',
@@ -182,7 +171,7 @@ void main() {
       final container = await _openSettings(tester);
       final repo = container.read(geminiKeyRepositoryProvider);
 
-      // Save Google key.
+      // Save the key of Groq, the default.
       await tester.tap(find.byKey(const Key('apiKeyRow')));
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -190,22 +179,13 @@ void main() {
           of: find.byType(CardDialog),
           matching: find.byType(TextField),
         ),
-        'goog-key-1111',
+        'groq-key-1111',
       );
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(TextButton, 'Save'));
       await tester.pumpAndSettle();
       expect(find.text('••••1111'), findsOneWidget);
       expect(find.byKey(const Key('accountIdRow')), findsNothing);
-
-      // Switch to Groq: no key shown yet, no accountIdRow.
-      await tester.tap(find.byKey(const Key('aiProviderButton')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('aiProvider-groq')));
-      await tester.pumpAndSettle();
-      expect(find.text('Add'), findsOneWidget);
-      expect(find.byKey(const Key('accountIdRow')), findsNothing);
-      expect(find.byKey(const Key('apiKeyRemove')), findsNothing);
 
       // Switch to Cloudflare: accountIdRow appears, add both key and Account ID.
       await tester.tap(find.byKey(const Key('aiProviderButton')));
@@ -245,21 +225,21 @@ void main() {
       expect(find.text('••••2222'), findsOneWidget);
       expect(find.text('••••3333'), findsOneWidget);
 
-      // Remove clears Cloudflare only, preserving Google.
+      // Remove clears Cloudflare only, preserving Groq.
       await tester.ensureVisible(find.byKey(const Key('apiKeyRemove')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('apiKeyRemove')));
       await tester.pumpAndSettle();
       expect(await repo.load(AiProvider.cloudflare), isNull);
       expect(await repo.loadAccountId(), isNull);
-      expect(await repo.load(AiProvider.google), 'goog-key-1111');
+      expect(await repo.load(AiProvider.groq), 'groq-key-1111');
 
-      // Switch back to Google: Google key is still there.
+      // Switch back to Groq: its key is still there.
       await tester.ensureVisible(find.byKey(const Key('aiProviderButton')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('aiProviderButton')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('aiProvider-google')));
+      await tester.tap(find.byKey(const Key('aiProvider-groq')));
       await tester.pumpAndSettle();
       expect(find.text('••••1111'), findsOneWidget);
     },

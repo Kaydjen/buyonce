@@ -275,7 +275,7 @@ void main() {
       tester.element(find.byType(MaterialApp)),
     );
     expect(
-      await container.read(geminiKeyRepositoryProvider).load(),
+      await container.read(geminiKeyRepositoryProvider).load(AiProvider.groq),
       'AIza-test-key-1234',
     );
 
@@ -285,6 +285,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Add'), findsOneWidget);
     expect(find.byKey(const Key('apiKeyRemove')), findsNothing);
-    expect(await container.read(geminiKeyRepositoryProvider).load(), isNull);
+    expect(await container.read(geminiKeyRepositoryProvider).load(AiProvider.groq), isNull);
   });
 }

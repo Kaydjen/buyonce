@@ -94,7 +94,7 @@ class _AiSection extends StatelessWidget {
                 child: AnchoredDropdown<AiProvider>(
                   key: const Key('aiProviderButton'),
                   items: [
-                    for (final p in AiProvider.values)
+                    for (final p in AiProvider.offered)
                       AnchoredDropdownItem(
                         p,
                         p.displayName,

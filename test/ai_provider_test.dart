@@ -123,14 +123,13 @@ void main() {
   group('AppSettings AI fields', () {
     test('selectedModel, activeModels, copyWith and equality', () {
       const defaults = AppSettings();
-      expect(defaults.aiProvider, AiProvider.google);
-      expect(defaults.selectedModel(), 'gemini-3.5-flash-lite');
-      expect(defaults.selectedModel(AiProvider.groq), 'qwen/qwen3.8-27b');
-      expect(defaults.activeModels(), [
+      expect(defaults.aiProvider, AiProvider.groq);
+      expect(defaults.selectedModel(), 'qwen/qwen3.8-27b');
+      expect(
+        defaults.selectedModel(AiProvider.google),
         'gemini-3.5-flash-lite',
-        'gemini-3.1-flash-lite',
-        'gemini-3.8-flash',
-      ]);
+      );
+      expect(defaults.activeModels(), ['qwen/qwen3.8-27b']);
 
       final updated = defaults.copyWith(
         aiProvider: AiProvider.google,
@@ -193,9 +192,19 @@ void main() {
           (await SettingsRepository(SettingsService()).load()
                   as Ok<AppSettings>)
               .value;
-      expect(loaded.aiProvider, AiProvider.google);
+      expect(loaded.aiProvider, AiProvider.groq);
       expect(loaded.aiModels, const {AiProvider.groq: 'qwen/qwen3.8-27b'});
-      expect(loaded.selectedModel(), 'gemini-3.5-flash-lite');
+      expect(loaded.selectedModel(), 'qwen/qwen3.8-27b');
+    });
+
+    test('a saved Google reads as Groq, which is offered instead', () async {
+      SharedPreferences.setMockInitialValues({'aiProvider': 'google'});
+      final loaded =
+          (await SettingsRepository(SettingsService()).load()
+                  as Ok<AppSettings>)
+              .value;
+      expect(loaded.aiProvider, AiProvider.groq);
+      expect(AiProvider.offered, [AiProvider.groq, AiProvider.cloudflare]);
     });
   });
 

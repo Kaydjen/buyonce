@@ -58,6 +58,18 @@ enum AiProvider {
   final bool requiresAccountId;
   final bool hasFallback;
 
+  /// The providers Settings offers. Google is not offered for now; the value and its
+  /// stored name stay.
+  static const offered = [groq, cloudflare];
+
+  /// What a stored or default choice stands for.
+  AiProvider get offeredOrDefault => offered.contains(this) ? this : groq;
+
+  /// Speech to text; Google has none here.
+  String get transcriptionModel => this == cloudflare
+      ? '@cf/openai/whisper-large-v3-turbo'
+      : 'whisper-large-v3-turbo';
+
   String get defaultModelId => models.first.id;
 
   /// Info for [id], or the provider's first model when [id] is null or unknown.

@@ -8,11 +8,13 @@ import 'package:buyonce/data/services/gemini_key_service.dart';
 import 'package:buyonce/data/services/photo_service.dart';
 import 'package:buyonce/data/services/receipt_camera.dart';
 import 'package:buyonce/data/services/scripted_gemini_api.dart';
+import 'package:buyonce/domain/models/ai_provider.dart';
 import 'package:buyonce/main.dart';
 
 import 'receipt_fixtures.dart';
 
 import 'package:buyonce/presentation/view_models/receipt/receipt_scan_view_model.dart';
+import 'package:buyonce/presentation/view_models/settings/settings_view_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -93,6 +95,11 @@ Future<Rig> openShop(
   final container = ProviderScope.containerOf(
     tester.element(find.byType(MaterialApp)),
   );
+  // This flow is scripted in Google's shapes, which Settings does not offer now.
+  await container
+      .read(settingsProvider.notifier)
+      .setAiProvider(AiProvider.google);
+  await tester.pumpAndSettle();
   return Rig(container, camera, gallery, api, perm);
 }
 

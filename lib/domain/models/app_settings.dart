@@ -26,7 +26,7 @@ class AppSettings {
     this.theme = ThemeChoice.light,
     this.textScale = TextScaleChoice.system,
     this.language = LanguageChoice.system,
-    this.aiProvider = AiProvider.google,
+    this.aiProvider = AiProvider.groq,
     this.aiModels = const {},
   });
 
