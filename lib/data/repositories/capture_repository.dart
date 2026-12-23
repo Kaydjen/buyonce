@@ -270,11 +270,12 @@ class CaptureRepository {
         'For kind receipt n is the name in the language of the receipt, never '
         'translated: the printed words with every shortened word written out in full '
         'and its accents restored; a word you cannot complete stays as printed. '
-        'u = only for kind receipt: n translated into $language, a short everyday '
-        'name; left out when the receipt is in $language. '
-        'For kind items n is a list of 1 to 3 different short everyday names in '
-        '$language for the same product, most likely first; a brand only when it '
-        'defines the product. '
+        'u = n translated into $language, a short everyday name; left out when n is '
+        'in $language already. '
+        'For kind items n is the printed words that say what the product is, short, in '
+        'the language of the package, never translated, never the brand alone. Only '
+        'when no such words can be read (loose fruit, a sticker with a brand) n is '
+        'left out and u is a list of 1 to 3 different names, most likely first. '
         'm = the number of the same product in the catalog, only when surely the same: '
         'a wrong m is much worse than none, so abbreviated, garbled or merely similar '
         'text has no m. '
@@ -761,12 +762,16 @@ class CaptureRepository {
       }
       products++;
 
-      final n = item['n'];
       final names = <String>[];
-      // A receipt line: the full name in its own language, then the translation.
+      // The name in the language of the receipt or package, then the app language.
       for (final candidate in [
-        if (n is! List) n else if (receipt) n.firstOrNull else ...n,
-        if (receipt) item['u'],
+        for (final field in [item['n'], item['u']])
+          if (field is! List)
+            field
+          else if (receipt)
+            field.firstOrNull
+          else
+            ...field,
       ]) {
         final name = _name(candidate);
         if (name.isNotEmpty &&
@@ -775,8 +780,16 @@ class CaptureRepository {
           names.add(name);
         }
       }
+      // Loose fruit: a name in some other language that nothing in the photo says.
+      if (!receipt &&
+          names.length > 1 &&
+          item['n'] is String &&
+          item['u'] != null &&
+          !_sharesWord(printed ?? '', names.first)) {
+        names.removeAt(0);
+      }
       var proposed = _proposal(item['m'], names.firstOrNull ?? '', catalog);
-      if (receipt && names.length > 1) {
+      if (names.length > 1) {
         proposed ??= _proposal(null, names[1], catalog);
       }
       if (names.isEmpty) {
@@ -847,6 +860,13 @@ class CaptureRepository {
     final sum = lines.fold<int>(0, (s, l) => s + (l.price?.minor ?? 0));
     final i = lines.lastIndexWhere((l) => l.price?.minor == total);
     if (i >= 0 && sum - total - unattached == total) lines.removeAt(i);
+  }
+
+  static bool _sharesWord(String printed, String name) {
+    final read = printedKey(printed).split(' ').toSet();
+    return printedKey(name)
+        .split(' ')
+        .any((w) => w.isNotEmpty && read.contains(w));
   }
 
   /// Is the printed text a name of its own (shortened, a local word), and not one of

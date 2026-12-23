@@ -304,6 +304,26 @@ void main() {
       expect(line.amount, const Amount(count: 5));
     });
 
+    test('a package keeps its own language', () async {
+      final r = await _rig(
+        (c) => _reply(
+          c,
+          '{"kind":"items","lines":['
+          '{"t":"MLEKO świeże","n":"Mleko świeże","u":"Молоко"},'
+          '{"u":["Груша","Дуля"]},'
+          // Not on the sticker: the model made the Polish name up.
+          '{"t":"Dole","n":"Banany","u":"Банани","c":5}]}',
+        ),
+      );
+      final lines = _capture(await r.photo()).lines;
+      expect(lines.map((l) => l.names), [
+        ['Mleko świeże', 'Молоко'],
+        ['Груша', 'Дуля'],
+        ['Банани'],
+      ]);
+      expect(lines.first.match, 'Молоко');
+    });
+
     test('a photo without products is nothing', () async {
       final r = await _rig((c) => _reply(c, '{"kind":"none","lines":[]}'));
       expect(await r.photo(), isA<CaptureNothing>());
