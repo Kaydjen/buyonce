@@ -1271,7 +1271,7 @@ abstract class AppLocalizations {
   /// No description provided for @unitL.
   ///
   /// In en, this message translates to:
-  /// **'l'**
+  /// **'L'**
   String get unitL;
 
   /// No description provided for @unitMl.
@@ -1795,6 +1795,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Model'**
   String get aiModel;
+
+  /// No description provided for @onePiece.
+  ///
+  /// In en, this message translates to:
+  /// **'1 pc'**
+  String get onePiece;
 }
 
 class _AppLocalizationsDelegate

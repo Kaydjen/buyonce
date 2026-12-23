@@ -23,6 +23,7 @@ import '../kit/kit_icons.dart';
 import '../kit/kit_row_menu.dart';
 import '../screens/list_screen.dart';
 import '../screens/product_photo_screen.dart';
+import '../view_models/capture/voice_view_model.dart';
 import '../view_models/groups/groups_view_model.dart';
 import '../view_models/list/list_state.dart';
 import '../view_models/list/list_view_model.dart';
@@ -284,10 +285,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       // The keyboard belongs to a card above; the lists stay where they are.
       resizeToAvoidBottomInset: false,
       backgroundColor: context.kit.ground,
-      body: SafeArea(
-        child: Stack(
-          children: [
-            Column(
+      body: Stack(
+        children: [
+          SafeArea(
+            child: Column(
               children: [
                 if (kDebugMode &&
                     ref.watch(userSlotProvider) != groupUserIds.first)
@@ -296,18 +297,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     style: context.kit.note,
                   ),
                 Expanded(child: _cards(state, failed)),
-                HomeBottomRow(onDebugMenu: _debugUser, onDebugSend: _oldScreen),
+                const SizedBox(height: HomeBottomRow.height),
               ],
             ),
-            const Positioned(
-              left: 0,
-              right: 0,
-              bottom: 90,
-              child: CaptureLayer(),
+          ),
+          const _VoiceVeil(),
+          SafeArea(
+            child: Stack(
+              children: [
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: HomeBottomRow(
+                    onDebugMenu: _debugUser,
+                    onDebugSend: _oldScreen,
+                  ),
+                ),
+                const Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 90,
+                  child: CaptureLayer(),
+                ),
+                Positioned.fill(child: HomeNoticeSlot(controller: _deck)),
+              ],
             ),
-            Positioned.fill(child: HomeNoticeSlot(controller: _deck)),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -368,6 +383,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       onRowSwiped: _swiped,
       onRowReordered: _reordered,
       onRowMenu: _menu,
+    );
+  }
+}
+
+/// Dims the cards while the voice card is open; nothing under it can be touched.
+class _VoiceVeil extends ConsumerWidget {
+  const _VoiceVeil();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final open = ref.watch(voiceOpenProvider);
+    return Positioned.fill(
+      child: IgnorePointer(
+        ignoring: !open,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          color: context.kit.scrim.withValues(
+            alpha: open ? context.kit.scrim.a * 0.75 : 0,
+          ),
+        ),
+      ),
     );
   }
 }

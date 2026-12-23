@@ -413,7 +413,7 @@
   },
   "unitKg": "kg",
   "unitG": "g",
-  "unitL": "l",
+  "unitL": "L",
   "unitMl": "ml",
   "unitWeight": "kg/g",
   "unitVolume": "l/ml",
@@ -517,5 +517,6 @@
   "showPlan": "Show Plan",
   "rowBought": "Bought",
   "noTemplates": "No templates yet",
-  "aiModel": "Model"
+  "aiModel": "Model",
+  "onePiece": "1 pc"
 }

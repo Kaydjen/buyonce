@@ -8,6 +8,7 @@ import '../capture/capture_buttons.dart';
 import '../kit/kit_buttons.dart';
 import '../kit/kit_icons.dart';
 import '../menu/menu_panel.dart';
+import '../view_models/capture/voice_view_model.dart';
 import '../view_models/groups/groups_view_model.dart';
 import '../view_models/list/list_view_model.dart';
 import '../view_models/update/update_view_model.dart';
@@ -19,6 +20,8 @@ import 'home_notice.dart';
 class HomeBottomRow extends StatelessWidget {
   const HomeBottomRow({super.key, this.onDebugMenu, this.onDebugSend});
 
+  static const height = 10 + KitSize.fab + 22;
+
   /// Debug builds only: long presses on the two side tiles.
   final VoidCallback? onDebugMenu;
   final VoidCallback? onDebugSend;
@@ -29,9 +32,9 @@ class HomeBottomRow extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(28, 10, 28, 22),
     child: Row(
       children: [
-        _debugHold(const _MenuTile(), onDebugMenu),
+        _Quiet(child: _debugHold(const _MenuTile(), onDebugMenu)),
         const Expanded(child: Center(child: CaptureButtons())),
-        _debugHold(const SendTile(), onDebugSend),
+        _Quiet(child: _debugHold(const SendTile(), onDebugSend)),
       ],
     ),
   );
@@ -40,6 +43,26 @@ class HomeBottomRow extends StatelessWidget {
       kDebugMode && onHold != null
       ? GestureDetector(onLongPress: onHold, child: child)
       : child;
+}
+
+/// The side tiles rest while the voice card is open.
+class _Quiet extends ConsumerWidget {
+  const _Quiet({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final voice = ref.watch(voiceOpenProvider);
+    return IgnorePointer(
+      ignoring: voice,
+      child: AnimatedOpacity(
+        opacity: voice ? 0.35 : 1,
+        duration: const Duration(milliseconds: 200),
+        child: child,
+      ),
+    );
+  }
 }
 
 class _MenuTile extends ConsumerWidget {

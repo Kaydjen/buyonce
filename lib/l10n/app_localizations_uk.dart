@@ -1004,4 +1004,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get aiModel => 'Модель';
+
+  @override
+  String get onePiece => '1 шт';
 }

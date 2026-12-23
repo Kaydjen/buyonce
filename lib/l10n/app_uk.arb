@@ -297,5 +297,6 @@
   "showPlan": "Показати план",
   "rowBought": "Куплено",
   "noTemplates": "Ще немає шаблонів",
-  "aiModel": "Модель"
+  "aiModel": "Модель",
+  "onePiece": "1 шт"
 }

@@ -71,12 +71,12 @@ void main() {
       expect(textOf(tester, 'amountSize'), '1.1 kg');
       await tester.tap(find.byKey(const Key('unitL')));
       await tester.pump();
-      expect(textOf(tester, 'amountSize'), '1.1 l');
+      expect(textOf(tester, 'amountSize'), '1.1 L');
       await closeEditor(tester);
       expect(
         find.descendant(
           of: rowAmount('Bread'),
-          matching: find.text('2 × 1.1 l'),
+          matching: find.text('2 × 1.1 L'),
         ),
         findsOneWidget,
       );
@@ -84,13 +84,13 @@ void main() {
       await tester.tap(rowAmount('Bread'));
       await tester.pumpAndSettle();
       expect(textOf(tester, 'amountCount'), 'x2');
-      expect(textOf(tester, 'amountSize'), '1.1 l');
+      expect(textOf(tester, 'amountSize'), '1.1 L');
       await times(tester, 'countLess', 3);
       expect(textOf(tester, 'amountCount'), 'x1');
       await closeEditor(tester);
       // Count 1: no sign at all, only the size.
       expect(
-        find.descendant(of: rowAmount('Bread'), matching: find.text('1.1 l')),
+        find.descendant(of: rowAmount('Bread'), matching: find.text('1.1 L')),
         findsOneWidget,
       );
     },

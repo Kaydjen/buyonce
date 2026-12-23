@@ -104,7 +104,17 @@ enum KitIcons {
   ]),
   close(2, [_Shape('M6 6l12 12M18 6 6 18')]),
   back(2, [_Shape('M15 6 9 12l6 6')]),
-  chevron(2, [_Shape('M6 4l4 4-4 4')], box: 16);
+  chevron(2, [_Shape('M6 4l4 4-4 4')], box: 16),
+  minus(2, [_Shape('M5 12h14')]),
+  gallery(1.9, [
+    _Shape(
+      'M6.5 4.5h11a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-11a3 3 0 0 1-3-3v-9a3 3 0 0 1 '
+      '3-3Z',
+    ),
+    _Shape('M7.25 9.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0Z'),
+    _Shape('M5 18l5-5 3.5 3.5 2.5-2.5 4.5 4'),
+  ]),
+  lamp(1.9, [_Shape('M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z')]);
 
   const KitIcons(this.stroke, this._shapes, {this.box = 24});
 

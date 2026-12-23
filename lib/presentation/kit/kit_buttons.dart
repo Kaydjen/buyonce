@@ -237,7 +237,7 @@ class KitButton extends StatelessWidget {
       KitButtonStyle.card => (
         kit.panelButton,
         KitRadius.button,
-        const EdgeInsets.all(12),
+        const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
         KitSize.target,
         18.0,
       ),

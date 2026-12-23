@@ -690,7 +690,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get unitG => 'g';
 
   @override
-  String get unitL => 'l';
+  String get unitL => 'L';
 
   @override
   String get unitMl => 'ml';
@@ -998,4 +998,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiModel => 'Model';
+
+  @override
+  String get onePiece => '1 pc';
 }
