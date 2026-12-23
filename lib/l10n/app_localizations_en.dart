@@ -19,9 +19,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tabPlan => 'Plan';
 
   @override
-  String get tabShop => 'Shop';
-
-  @override
   String get delete => 'Delete';
 
   @override
@@ -32,9 +29,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nameHint => 'Name';
-
-  @override
-  String get search => 'Search';
 
   @override
   String get save => 'Save';
@@ -64,22 +58,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get failedToLoad => 'Failed to load';
 
   @override
-  String get addProductsTitle => 'Add products';
-
-  @override
-  String addCount(int count) {
-    return 'Add $count';
-  }
-
-  @override
-  String removeProductTooltip(String name) {
-    return 'Remove $name';
-  }
-
-  @override
-  String get members => 'Members';
-
-  @override
   String get owner => 'Owner';
 
   @override
@@ -90,9 +68,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get copyCode => 'Copy code';
-
-  @override
-  String get muteNotifications => 'Mute notifications';
 
   @override
   String get leaveGroup => 'Leave group';
@@ -176,18 +151,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String sentCount(int n) {
-    return 'Sent $n';
-  }
-
-  @override
   String doneCount(int n) {
     return 'Done $n';
-  }
-
-  @override
-  String notifiedCount(int n) {
-    return 'Notified $n';
   }
 
   @override
@@ -203,38 +168,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notify => 'Notify';
 
   @override
-  String get toBuy => 'To buy';
-
-  @override
-  String get toBuyWord => 'to buy';
-
-  @override
-  String get frequent => 'Frequent';
-
-  @override
   String get select => 'Select';
-
-  @override
-  String addQuery(String query) {
-    return 'Add \"$query\"';
-  }
-
-  @override
-  String get find => 'Find';
-
-  @override
-  String get closeSearch => 'Close search';
-
-  @override
-  String shoppingTaken(String name, int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$n items',
-      one: '$n item',
-    );
-    return '$name is at the store, $_temp0 marked';
-  }
 
   @override
   String get menu => 'Menu';
@@ -252,25 +186,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settings => 'Settings';
 
   @override
-  String get newLabel => 'New';
-
-  @override
-  String newBy(String authors) {
-    return 'New · $authors';
-  }
-
-  @override
-  String get markAll => 'Mark all';
-
-  @override
-  String alreadyBoughtBy(String name) {
-    return '$name already bought this';
-  }
-
-  @override
-  String get youAlreadyBought => 'You already bought this';
-
-  @override
   String get signInWithGoogle => 'Sign in with Google';
 
   @override
@@ -280,9 +195,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String enterNameLength(int max) {
     return 'Enter 1-$max characters';
   }
-
-  @override
-  String get sending => 'Sending';
 
   @override
   String get autoSend => 'Auto-send';
@@ -306,12 +218,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get language => 'Language';
 
   @override
-  String get account => 'Account';
-
-  @override
-  String get about => 'About';
-
-  @override
   String secondsShort(int n) {
     return '$n s';
   }
@@ -320,9 +226,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String minutesShort(int n) {
     return '$n min';
   }
-
-  @override
-  String get googleAccount => 'Google account';
 
   @override
   String get signOut => 'Sign out';
@@ -348,21 +251,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get failedDeleteAccount => 'Failed to delete the account';
-
-  @override
-  String autoInSeconds(int n) {
-    return 'Auto · in $n s';
-  }
-
-  @override
-  String autoInMinutes(int n) {
-    return 'Auto · in $n min';
-  }
-
-  @override
-  String autoAt(String time) {
-    return 'Auto · $time';
-  }
 
   @override
   String get enterName => 'Enter a name';
@@ -398,26 +286,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get groupSettings => 'Group settings';
 
   @override
-  String noticeBought(String name, String items) {
-    return '$name bought: $items';
-  }
-
-  @override
-  String noticeNeeded(String name, String items) {
-    return '$name needs: $items';
-  }
-
-  @override
-  String get recent => 'Recent';
-
-  @override
   String get deleted => 'Deleted';
-
-  @override
-  String get pin => 'Pin';
-
-  @override
-  String get unpin => 'Unpin';
 
   @override
   String get couldntSignIn => 'Couldn\'t sign in';
@@ -455,15 +324,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ai => 'AI';
 
   @override
-  String productDeleted(String name) {
-    return 'Deleted: $name';
-  }
-
-  @override
   String get nameTaken => 'Already in the list';
-
-  @override
-  String get moveProduct => 'Move';
 
   @override
   String get archive => 'Archive';
@@ -476,23 +337,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get couldntSavePhoto => 'Couldn\'t save the photo';
-
-  @override
-  String modelLimitReached(String model) {
-    return '$model: limit reached';
-  }
-
-  @override
-  String get allModelsLimited => 'All models reached their limit';
-
-  @override
-  String get couldntNameItem => 'Couldn\'t name this item';
-
-  @override
-  String get scanReceiptTooltip => 'Scan receipt';
-
-  @override
-  String get readReceipt => 'Read';
 
   @override
   String get cameraDenied => 'No access to the camera';
@@ -528,58 +372,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get couldntOpenPhoto => 'Couldn\'t open the photo';
 
   @override
-  String readingReceipt(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Reading the receipts…',
-      one: 'Reading the receipt…',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get stillReading => 'Still reading, please wait';
-
-  @override
-  String get discardPhotos => 'Discard the photos?';
-
-  @override
-  String get discard => 'Discard';
-
-  @override
-  String get readingLimitReached => 'Reading limit reached';
-
-  @override
   String get retakePhoto => 'Retake';
-
-  @override
-  String receiptPhotoSlot(int n) {
-    return 'Photo $n';
-  }
-
-  @override
-  String get couldntReadReceipt => 'Couldn\'t read this receipt';
-
-  @override
-  String get receiptTitle => 'Receipt';
-
-  @override
-  String get receiptNoneOfThese => 'None of these';
-
-  @override
-  String get receiptViewTooltip => 'Receipt photo';
-
-  @override
-  String receiptCheckItems(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Check $count items',
-      one: 'Check $count item',
-    );
-    return '$_temp0';
-  }
 
   @override
   String receiptIsThisYour(String name) {
@@ -587,61 +380,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get receiptNoOther => 'No, other';
-
-  @override
   String get receiptYes => 'Yes';
-
-  @override
-  String receiptOtherAnswer(String name) {
-    return 'Other: $name';
-  }
-
-  @override
-  String get receiptNotOnList => 'Not on the list';
-
-  @override
-  String get receiptAllYes => 'All yes';
-
-  @override
-  String get receiptNext => 'Next';
-
-  @override
-  String get receiptLeaveTitle => 'Leave without marking?';
-
-  @override
-  String get receiptLeave => 'Leave';
-
-  @override
-  String get receiptFoundTitle => 'Found on the receipt';
-
-  @override
-  String get receiptAlreadyMarked => 'Already marked as bought';
-
-  @override
-  String get receiptAddsNew => 'New products go to the list';
-
-  @override
-  String get receiptFromList => 'Known products';
-
-  @override
-  String get receiptNotFromList => 'New products';
-
-  @override
-  String receiptOfCount(int ticked, int total) {
-    return '$ticked of $total';
-  }
-
-  @override
-  String markAsBought(int count) {
-    return 'Mark as bought: $count';
-  }
-
-  @override
-  String get nothingToMark => 'Nothing to mark';
-
-  @override
-  String get couldntMark => 'Couldn\'t mark';
 
   @override
   String apiKeyRejected(String provider) {
@@ -694,12 +433,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get unitMl => 'ml';
-
-  @override
-  String get unitWeight => 'kg/g';
-
-  @override
-  String get unitVolume => 'l/ml';
 
   @override
   String get allProducts => 'All products';
@@ -880,9 +613,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get limitTryLater => 'Limit reached. Try again later.';
 
   @override
-  String get apiKeyNeeded => 'Add an API key';
-
-  @override
   String foundCount(int n) {
     return 'Found $n';
   }
@@ -968,9 +698,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get inTemplates => 'In templates';
-
-  @override
-  String get updateAvailable => 'Update available';
 
   @override
   String get unread => 'Unread';

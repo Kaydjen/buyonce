@@ -7,14 +7,12 @@ import '../../../core/utils/photo_fit.dart';
 import '../../../core/utils/result.dart';
 import '../../../data/services/photo_service.dart';
 import '../../../data/repositories/list_repository.dart';
-import '../../../data/repositories/receipt_alias_repository.dart';
 import '../../../domain/models/amount.dart';
 import '../../../domain/models/notice.dart';
 import '../../../domain/models/plan.dart';
 import '../../../domain/models/product.dart';
 import '../../../domain/models/product_say.dart';
 import '../../../domain/models/receipt.dart';
-import '../../../domain/models/receipt_review.dart';
 import '../../../domain/models/product_names.dart';
 import '../../../domain/models/sheet.dart';
 import '../../../domain/models/sort_key.dart';
@@ -24,17 +22,6 @@ import '../session/session.dart';
 import '../settings/settings_view_model.dart';
 import 'list_state.dart';
 import 'sync_state.dart';
-
-/// The screen the user was on last; kept across group switches (the view model is
-/// rebuilt then). Null until the user switches once.
-class LastMode extends Notifier<ListMode?> {
-  @override
-  ListMode? build() => null;
-
-  void select(ListMode mode) => state = mode;
-}
-
-final lastModeProvider = NotifierProvider<LastMode, ListMode?>(LastMode.new);
 
 /// How long a user can stay idle in a trip before it is sent automatically; null
 /// when auto-send is switched off in Settings.
@@ -57,10 +44,10 @@ final idleTimersProvider = Provider<Map<String, Timer>>((ref) {
   return timers;
 });
 
-/// When each idle timer fires, by the same key; the Shop shows it as "Auto · 15:20".
 /// How much later than the phone's own timer the server sends an idle trip.
 const serverSendGrace = Duration(seconds: 30);
 
+/// When each idle timer fires, by the same key.
 final idleDeadlinesProvider = Provider<Map<String, DateTime>>((_) => {});
 
 class ListViewModel extends AsyncNotifier<ListState> {
@@ -175,36 +162,21 @@ class ListViewModel extends AsyncNotifier<ListState> {
     ]);
     await loaded.future;
     if (stale()) return Completer<ListState>().future;
-    final session = await _session(repo, userId);
+    final askedAt = _unwrap(await repo.getAskedAt(userId));
     if (stale()) return Completer<ListState>().future;
     // No await from here to the return: a change arriving later updates the state.
     built = true;
-    final initial =
-        ListState(
-          userId: userId,
-          mode: ref.read(lastModeProvider) ?? ListMode.buy,
-          autoSendAt: ref.read(idleDeadlinesProvider)[_idleKey(userId)],
-          newSince: session.newSince,
-          askedAt: session.askedAt,
-        ).withData(
-          products: products!,
-          trips: trips!,
-          plans: plans!,
-          notices: notices!,
-        );
-    // Unsent marks mean a shopping trip is going on: open in Shop.
-    return (initial.hasUnsent ? initial.copyWith(mode: ListMode.buy) : initial)
-        .copyWith(rankFrequent: true);
+    return ListState(
+      userId: userId,
+      autoSendAt: ref.read(idleDeadlinesProvider)[_idleKey(userId)],
+      askedAt: askedAt,
+    ).withData(
+      products: products!,
+      trips: trips!,
+      plans: plans!,
+      notices: notices!,
+    );
   }
-
-  /// What a visit knows besides the lists: where "New" starts and the last "Notify".
-  Future<({DateTime? newSince, DateTime? askedAt})> _session(
-    ListRepository repo,
-    String userId,
-  ) async => (
-    newSince: ref.read(visitTrackerProvider).enter(_groupId, userId),
-    askedAt: _unwrap(await repo.getAskedAt(userId)),
-  );
 
   String get _groupId => ref.read(activeGroupIdProvider)!;
 
@@ -258,137 +230,19 @@ class ListViewModel extends AsyncNotifier<ListState> {
     }
   }
 
-  /// Group sheet: shows the lists of another group; mode and search start over.
-  void selectGroup(String groupId) =>
-      ref.read(selectedGroupIdProvider.notifier).select(groupId);
-
   T _unwrap<T>(Result<T> result) => switch (result) {
     Ok(:final value) => value,
     Failure(:final error) => throw error,
   };
 
   Future<void> _apply(
-    Future<Result<Object?>> Function(ListRepository repo) action, {
-    String? Function()? flashId,
-    String? pendingFlashId,
-    bool reportFailure = true,
-  }) async {
+    Future<Result<Object?>> Function(ListRepository repo) action,
+  ) async {
     final repo = ref.read(listRepositoryProvider);
     // The write is applied locally when the call returns and shows through the live
     // lists; nothing here waits for the server. A refusal comes later, see `build`.
-    final result = await action(repo);
-    if (result case Failure()) {
-      if (reportFailure) ref.read(writeFailuresProvider.notifier).report();
-      return;
-    }
-    if (!ref.mounted || !state.hasValue) return;
-    state = AsyncData(
-      state.requireValue.copyWith(
-        clearFlash: true,
-        flashId: flashId?.call(),
-        pendingFlashId: pendingFlashId,
-      ),
-    );
-  }
-
-  /// The blink of the new product has ended.
-  void clearFlash() {
-    if (!state.hasValue || state.requireValue.flashId == null) return;
-    state = AsyncData(state.requireValue.copyWith(clearFlash: true));
-  }
-
-  /// The Shop search closes with the switch.
-  void setMode(ListMode mode) {
-    ref.read(lastModeProvider.notifier).select(mode);
-    final current = state.requireValue;
-    state = AsyncData(
-      current.copyWith(
-        mode: mode,
-        query: '',
-        finding: false,
-        clearFlash: true,
-        // Coming to Shop ranks the Frequent card again; staying keeps it.
-        rankFrequent: mode == ListMode.buy && current.mode != ListMode.buy,
-      ),
-    );
-  }
-
-  /// The app came back after a long pause (it left sight at [leftAt]): the session ends,
-  /// so "New" is counted from this new start, and the Frequent card is ranked again.
-  Future<void> startNewVisit(DateTime leftAt) async {
-    ref.read(visitTrackerProvider).end(ref.read(currentUserIdProvider), leftAt);
-    if (!state.hasValue) return;
-    await refresh();
-    final current = state.value;
-    if (current == null) return;
-    state = AsyncData(current.copyWith(rankFrequent: true));
-  }
-
-  /// Opens or closes the Shop search; closing shows the product activated meanwhile.
-  void setFinding(bool finding) {
-    final current = state.requireValue;
-    final ended = !finding && current.pendingFlashId != null;
-    state = AsyncData(
-      current.copyWith(
-        finding: finding,
-        query: '',
-        flashId: ended ? current.pendingFlashId : null,
-        clearPending: ended,
-      ),
-    );
-  }
-
-  /// Ending the search regroups the list: the product activated meanwhile blinks then.
-  void setQuery(String query) {
-    final current = state.requireValue;
-    final ended =
-        query.trim().isEmpty &&
-        current.pendingFlashId != null &&
-        !current.finding;
-    state = AsyncData(
-      current.copyWith(
-        query: query,
-        flashId: ended ? current.pendingFlashId : null,
-        clearPending: ended,
-      ),
-    );
-  }
-
-  /// While searching, rows stay where they are and show the new state in place; the
-  /// product blinks when the search ends. [flash] blinks it right away.
-  Future<void> tap(Product product, {bool flash = false}) async {
-    final userId = ref.read(currentUserIdProvider);
-    final current = state.requireValue;
-    // The partner's mark is read-only; only its author can remove it.
-    if (current.mode == ListMode.buy &&
-        current.partnerMarkIds.contains(product.id)) {
-      return;
-    }
-    // A marked product is bought: Need does not change it either, or its mark would
-    // hide and come back later. A mark is removed in Bought.
-    if (current.mode == ListMode.need &&
-        current.markOf(product.id) != RowMark.none) {
-      return;
-    }
-    final becomesActive = current.mode == ListMode.buy
-        ? !current.myMarkIds.contains(product.id)
-        : !product.planned;
-    await _apply(
-      (repo) => switch (current.mode) {
-        ListMode.buy => repo.toggleMark(product.id, userId),
-        ListMode.need => repo.setPlanned(product, !product.planned, userId),
-      },
-      flashId: flash ? () => product.id : null,
-      pendingFlashId: !flash && becomesActive && current.flatList
-          ? product.id
-          : null,
-    );
-    if (current.mode == ListMode.buy) {
-      // Judged from the state before the tap: the live list may not show it yet.
-      _restartIdleTimer(
-        userId,
-        hasMarks: becomesActive || current.myMarkIds.length > 1,
-      );
+    if (await action(repo) case Failure()) {
+      ref.read(writeFailuresProvider.notifier).report();
     }
   }
 
@@ -406,80 +260,13 @@ class ListViewModel extends AsyncNotifier<ListState> {
     );
   }
 
-  /// Shop: takes the needed products of one card that nobody has taken yet; the
-  /// partner's marks stay.
-  /// Returns the ids it marked, so the action can be undone.
-  Future<List<String>> markAll(List<Product> card) async {
-    final userId = ref.read(currentUserIdProvider);
-    final ids = [for (final p in state.requireValue.untakenOf(card)) p.id];
-    if (ids.isEmpty) return ids;
-    await _apply((repo) => repo.setMarks(ids, userId, marked: true));
-    _restartIdleTimer(userId, hasMarks: true);
-    return ids;
-  }
-
-  /// "Mark N" of a scanned receipt: the checked rows become my marks (new products are
-  /// created) and the receipt joins my open trip. A mark restarts the auto-send timer
-  /// like any other. Returns how many products were marked, or null when the write
-  /// failed (nothing was marked; the caller may try again).
-  Future<int?> applyReceipt(ReceiptReview review) async {
-    final userId = ref.read(currentUserIdProvider);
-    int? marked;
-    await _apply((repo) async {
-      final result = await repo.applyReceipt(
-        review.chosen,
-        review.receipt,
-        userId,
-      );
-      if (result case Ok(:final value)) marked = value;
-      return result;
-      // The review shows its own "Couldn't mark" dialog.
-    }, reportFailure: false);
-    final n = marked;
-    if (n != null && n > 0) {
-      _restartIdleTimer(userId, hasMarks: true);
-      await _learnReceiptPairs(review);
-    }
-    return marked;
-  }
-
-  /// What the user answered on the questions screen is remembered (see
-  /// [ReceiptReview.learning]); ticks, unticks and untouched rows teach nothing.
-  Future<void> _learnReceiptPairs(ReceiptReview review) async {
-    final aliases = ref.read(receiptAliasRepositoryProvider);
-    final listId = ref.read(activeGroupIdProvider);
-    if (listId == null) return;
-    final learning = review.learning;
-    // Products named on the questions screen exist only now: their ids by name.
-    final products = state.value?.products ?? const <Product>[];
-    final created = {
-      for (final e in learning.learnNames.entries)
-        if (products
-                .where((p) => ProductNames.same(p.name, e.value))
-                .firstOrNull
-            case final p?)
-          e.key: p.id,
-    };
-    await aliases.learn(listId, {...learning.learn, ...created});
-    await aliases.forget(listId, learning.forget);
-  }
-
-  Future<void> undoMarkAll(List<String> ids) async {
-    final userId = ref.read(currentUserIdProvider);
-    final left = {...state.requireValue.myMarkIds}..removeAll(ids);
-    await _apply((repo) => repo.setMarks(ids, userId, marked: false));
-    _restartIdleTimer(userId, hasMarks: left.isNotEmpty);
-  }
-
-  /// Moves a product inside [group], the rows of one list as shown (the whole Plan list
-  /// or the To buy card, without the "New" group); other slots keep their place.
+  /// Moves a product inside [group], the rows of one list as shown; other slots keep
+  /// their place.
   Future<void> reorder({
     required List<Product> group,
     required int oldIndex,
     required int newIndex,
   }) {
-    final s = state.requireValue;
-    if (!s.canReorder) return Future.value();
     final moved = [...group];
     final product = moved.removeAt(oldIndex);
     moved.insert(newIndex, product);
@@ -537,19 +324,6 @@ class ListViewModel extends AsyncNotifier<ListState> {
     return saved is Failure ? PhotoOutcome.failed : PhotoOutcome.saved;
   }
 
-  /// Keeps the photos of just added products, found by name.
-  Future<void> attachPhotos(Map<String, Uint8List> byName) async {
-    if (byName.isEmpty) return;
-    final repo = ref.read(listRepositoryProvider);
-    final products = await repo.getProducts();
-    if (products case Ok(:final value)) {
-      for (final p in value) {
-        final bytes = byName[p.name.trim().toLowerCase()];
-        if (bytes != null) await repo.setPhoto(p.id, bytes);
-      }
-    }
-  }
-
   Future<void> removeProductPhoto(Product product) =>
       _apply((repo) => repo.removePhoto(product.id));
 
@@ -590,9 +364,6 @@ class ListViewModel extends AsyncNotifier<ListState> {
     return added;
   }
 
-  Future<void> togglePinned(Plan plan) =>
-      _apply((repo) => repo.setPinned(plan, !plan.pinned));
-
   /// The id of the saved template; null when it could not be written.
   Future<String?> saveTemplate(List<String> ids) async {
     String? saved;
@@ -610,81 +381,6 @@ class ListViewModel extends AsyncNotifier<ListState> {
       _apply((repo) => repo.restorePlan(plan));
 
   Future<void> sortBy(SortKey key) => _apply((repo) => repo.sortBy(key));
-
-  /// Enter in the search field: activates the only match (plans it in Need, marks it in
-  /// Bought). Search never creates products. Returns false when there was no single match.
-  Future<bool> activateQuery() async {
-    final current = state.requireValue;
-    if (!current.searching) return false;
-    final target =
-        current.exactMatch ??
-        (current.visible.length == 1 ? current.visible.single : null);
-    if (target == null) return false;
-    setQuery('');
-    final active = current.mode == ListMode.buy
-        ? current.markOf(target.id) != RowMark.none
-        : target.planned;
-    // The filter is gone now, so even an already active row is shown to the user.
-    if (active) {
-      await _apply(
-        (repo) async => const Ok<void>(null),
-        flashId: () => target.id,
-      );
-    } else {
-      await tap(target, flash: true);
-    }
-    return true;
-  }
-
-  /// Plan: creates a needed product at the top of the list. Shop: creates it taken
-  /// (a spontaneous purchase) and not planned. An existing name is not duplicated, its
-  /// row just gets the scroll and blink.
-  Future<void> addProduct(String rawName) async {
-    final name = rawName.trim();
-    if (name.isEmpty) return;
-    final current = state.requireValue;
-    final shop = current.mode == ListMode.buy;
-    final userId = ref.read(currentUserIdProvider);
-    final existing = current.products
-        .where((p) => p.name.toLowerCase() == name.toLowerCase())
-        .firstOrNull;
-    if (existing != null) {
-      await _apply(
-        (repo) async => const Ok<void>(null),
-        flashId: () => existing.id,
-      );
-      return;
-    }
-    String? addedId;
-    await _apply((repo) async {
-      final added = await repo.addProduct(
-        name,
-        planned: !shop,
-        atStart: true,
-        userId: userId,
-      );
-      if (added case Ok(:final value)) addedId = value.id;
-      return switch (added) {
-        Ok(:final value) when shop => await repo.toggleMark(value.id, userId),
-        Ok() => const Ok<void>(null),
-        Failure(:final error) => Failure<void>(error),
-      };
-    }, flashId: () => addedId);
-    if (shop) _restartIdleTimer(userId, hasMarks: true);
-  }
-
-  /// "Add products": makes the names needed, see [ListRepository.addProducts]. Returns
-  /// how many products changed.
-  Future<int> addProducts(List<String> names) async {
-    var changed = 0;
-    final userId = ref.read(currentUserIdProvider);
-    await _apply((repo) async {
-      final result = await repo.addProducts(names, userId);
-      if (result case Ok(:final value)) changed = value;
-      return result;
-    });
-    return changed;
-  }
 
   /// The bell: tells the group [kind] (with [text] for an own phrase) about
   /// [productIds], by default the [ListState.untold] ones. Returns how many were
@@ -706,10 +402,7 @@ class ListViewModel extends AsyncNotifier<ListState> {
         // after the write may not see it yet.
         if (count > 0 && state.hasValue) {
           state = AsyncData(
-            state.requireValue.withSession(
-              newSince: state.requireValue.newSince,
-              askedAt: DateTime.now(),
-            ),
+            state.requireValue.withSession(askedAt: DateTime.now()),
           );
         }
       }
@@ -717,9 +410,6 @@ class ListViewModel extends AsyncNotifier<ListState> {
     });
     return count;
   }
-
-  /// Plan "Ask": [tell] with [SayKind.ask].
-  Future<int> ask() => tell(SayKind.ask);
 
   /// Puts [product] into the plan (on top with [onTop]) or takes it out. A product only
   /// the partner has marked is locked.
@@ -787,10 +477,6 @@ class ListViewModel extends AsyncNotifier<ListState> {
 
   /// Debug menu: acts as another user of the group on the same phone.
   Future<void> selectUser(String userId) {
-    // Leaving a user ends their session, so coming back counts what the other added.
-    ref
-        .read(visitTrackerProvider)
-        .end(ref.read(currentUserIdProvider), DateTime.now());
     ref.read(userSlotProvider.notifier).select(userId);
     // The list is built again for the new user.
     return future.then((_) {});
@@ -802,18 +488,11 @@ class ListViewModel extends AsyncNotifier<ListState> {
     return _apply((repo) => repo.markNoticesSeen(userId, kind: kind));
   }
 
-  /// Marks the notices that came more than [age] ago as seen; newer ones stay.
-  Future<void> dismissNoticesOlderThan(Duration age) {
-    final userId = ref.read(currentUserIdProvider);
-    final before = DateTime.now().subtract(age);
-    return _apply((repo) => repo.markNoticesSeen(userId, sentBefore: before));
-  }
-
   /// A notice nobody read for this long is not news any more.
   static const noticeLifetime = Duration(hours: 24);
 
   /// The lists are live and need no reload. This does the checks of a visit: sends a
-  /// trip left from a past day, and counts "New" and the last "Notify" again.
+  /// trip left from a past day, and reads the last "Notify" again.
   Future<void> refresh() async {
     await future;
     final repo = ref.read(listRepositoryProvider);
@@ -825,14 +504,11 @@ class ListViewModel extends AsyncNotifier<ListState> {
       ref.read(currentUserIdProvider),
       sentBefore: DateTime.now().subtract(noticeLifetime),
     );
-    final session = await _session(repo, ref.read(currentUserIdProvider));
-    if (!ref.mounted || !state.hasValue) return;
-    state = AsyncData(
-      state.requireValue.withSession(
-        newSince: session.newSince,
-        askedAt: session.askedAt,
-      ),
+    final askedAt = _unwrap(
+      await repo.getAskedAt(ref.read(currentUserIdProvider)),
     );
+    if (!ref.mounted || !state.hasValue) return;
+    state = AsyncData(state.requireValue.withSession(askedAt: askedAt));
   }
 
   /// Notify: sends my trip and closes it. Returns how many products were sent.

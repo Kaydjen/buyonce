@@ -4,7 +4,6 @@ import '../../../data/repositories/receipt_alias_repository.dart';
 import '../../../domain/models/amount.dart';
 import '../groups/groups_view_model.dart';
 import '../list/list_view_model.dart';
-import '../receipt/receipt_scan_view_model.dart';
 
 /// The "New product" card a reading was started from: what is found goes to the
 /// catalog only, and leaving without adding returns to the card as it was.
@@ -18,7 +17,18 @@ class NewProductDraft {
 /// The product names a reading is told, the ones that matter most first.
 List<String> captureCatalog(Ref ref) {
   final list = ref.read(listViewModelProvider).value;
-  return list == null ? const [] : ReceiptScanViewModel.namesByImportance(list);
+  if (list == null) return const [];
+  final planned = [
+    for (final p in list.products)
+      if (p.planned) p,
+  ];
+  final rest = [
+    for (final p in list.products)
+      if (!p.planned) p,
+  ]..sort((a, b) => b.usage.compareTo(a.usage));
+  return [
+    for (final p in [...planned, ...rest]) p.name,
+  ];
 }
 
 /// What the group has confirmed before: a printed receipt line and the name of the

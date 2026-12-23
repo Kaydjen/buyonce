@@ -2,13 +2,14 @@ import 'package:buyonce/core/utils/result.dart';
 import 'package:buyonce/data/repositories/settings_repository.dart';
 import 'package:buyonce/data/services/settings_service.dart';
 import 'package:buyonce/domain/models/app_settings.dart';
-import 'package:buyonce/main.dart';
 import 'package:buyonce/presentation/view_models/list/list_view_model.dart';
 import 'package:buyonce/presentation/view_models/settings/settings_view_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'app_rig.dart';
 
 SettingsRepository repo() => SettingsRepository(SettingsService());
 
@@ -56,98 +57,66 @@ void main() {
     expect((stored as Ok<AppSettings>).value.theme, ThemeChoice.dark);
   });
 
-  Future<void> openMenu(WidgetTester tester) async {
-    await tester.tap(find.byKey(const Key('menuButton')));
-    await tester.pumpAndSettle();
-  }
-
-  for (final shop in [false, true]) {
-    testWidgets('Settings opens from the menu on ${shop ? 'Shop' : 'Plan'}', (
-      tester,
-    ) async {
-      await tester.pumpWidget(const ProviderScope(child: BuyOnceApp()));
-      await tester.pumpAndSettle();
-      if (shop) {
-        await tester.tap(find.byKey(const Key('tabShop')));
-        await tester.pumpAndSettle();
-      }
-      await openMenu(tester);
-      expect(find.text('Settings'), findsOneWidget);
-      await tester.tap(find.text('Settings'));
-      await tester.pumpAndSettle();
-      expect(find.text('60 min'), findsOneWidget);
-      for (final section in [
-        'Sending',
-        'Theme',
-        'Text size',
-        'Account',
-        'About',
-      ]) {
-        await tester.scrollUntilVisible(find.text(section), 100);
-        expect(find.text(section), findsOneWidget);
-      }
-    });
-  }
-
-  Future<void> openSettings(WidgetTester tester) async {
-    await openMenu(tester);
-    await tester.tap(find.text('Settings'));
-    await tester.pumpAndSettle();
-  }
+  testWidgets('Settings opens from the menu with its settings', (tester) async {
+    await pumpApp(tester);
+    await openSettings(tester);
+    expect(find.text('60 min'), findsOneWidget);
+    for (final key in [
+      'autoSendPeriod',
+      'themeTile',
+      'textSizeTile',
+      'versionRow',
+    ]) {
+      expect(find.byKey(Key(key)), findsOneWidget, reason: key);
+    }
+  });
 
   Future<void> back(WidgetTester tester) async {
-    await tester.pageBack();
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
   }
 
-  Future<void> markMilkInShop(WidgetTester tester) async {
-    await tester.tap(find.byKey(const Key('tabShop')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Milk'));
-    await tester.pumpAndSettle();
+  /// Leaves Settings and the menu under it.
+  Future<void> closeSettings(WidgetTester tester) async {
+    await back(tester);
+    if (find.byKey(const Key('menuTile')).hitTestable().evaluate().isEmpty) {
+      await back(tester);
+    }
   }
 
   testWidgets(
     'the period offers 30 s and the new period sets the next deadline',
     (tester) async {
-      await tester.pumpWidget(const ProviderScope(child: BuyOnceApp()));
-      await tester.pumpAndSettle();
+      await pumpApp(tester);
       await openSettings(tester);
-      await tester.tap(find.byKey(const Key('autoSendPeriod')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'autoSendPeriod');
       expect(find.text('30 s'), findsOneWidget);
       expect(find.text('120 min'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('period-300')));
-      await tester.pumpAndSettle();
+      await tapText(tester, '5 min');
       expect(find.text('5 min'), findsOneWidget);
-      await back(tester);
+      await closeSettings(tester);
 
-      await markMilkInShop(tester);
-      expect(find.text('Auto · in 5 min'), findsOneWidget);
+      expect(find.text('5 min'), findsNothing);
+      await tapText(tester, 'Milk');
+      // Each side of the deck shows the time left in its title.
+      expect(find.text('5 min'), findsWidgets);
     },
   );
 
-  testWidgets('switching auto-send off hides the chip and stops the timer', (
-    tester,
-  ) async {
-    await tester.pumpWidget(const ProviderScope(child: BuyOnceApp()));
-    await tester.pumpAndSettle();
-    await markMilkInShop(tester);
-    expect(find.byKey(const Key('autoChip')), findsOneWidget);
+  testWidgets('switching auto-send off stops the timer', (tester) async {
+    final container = await pumpApp(tester);
+    await tapText(tester, 'Milk');
+    expect(container.read(idleTimersProvider), isNotEmpty);
+    expect(find.text('60 min'), findsWidgets);
 
     await openSettings(tester);
-    await tester.tap(find.byKey(const Key('autoSendSwitch')));
-    await tester.pumpAndSettle();
-    await back(tester);
-    expect(find.byKey(const Key('autoChip')), findsNothing);
+    await tapKey(tester, 'autoSendSwitch');
+    await closeSettings(tester);
+    expect(container.read(idleTimersProvider), isEmpty);
+    expect(find.text('60 min'), findsNothing);
 
     // A new mark does not start a countdown either.
-    await tester.tap(find.text('Buns'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('autoChip')), findsNothing);
-    final container = ProviderScope.containerOf(
-      tester.element(find.byType(MaterialApp)),
-    );
+    await tapText(tester, 'Buns');
     expect(container.read(idleTimersProvider), isEmpty);
   });
 }

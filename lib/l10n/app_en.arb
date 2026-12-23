@@ -3,12 +3,10 @@
   "cancel": "Cancel",
   "retry": "Retry",
   "tabPlan": "Plan",
-  "tabShop": "Shop",
   "delete": "Delete",
   "undo": "Undo",
   "add": "Add",
   "nameHint": "Name",
-  "search": "Search",
   "save": "Save",
   "continueLabel": "Continue",
   "create": "Create",
@@ -18,29 +16,10 @@
   "system": "System",
   "offline": "Offline",
   "failedToLoad": "Failed to load",
-  "addProductsTitle": "Add products",
-  "addCount": "Add {count}",
-  "@addCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "removeProductTooltip": "Remove {name}",
-  "@removeProductTooltip": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "members": "Members",
   "owner": "Owner",
   "you": "You",
   "inviteCode": "Invite code",
   "copyCode": "Copy code",
-  "muteNotifications": "Mute notifications",
   "leaveGroup": "Leave group",
   "deleteGroup": "Delete group",
   "codeCopied": "Code copied",
@@ -122,24 +101,8 @@
       }
     }
   },
-  "sentCount": "Sent {n}",
-  "@sentCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "doneCount": "Done {n}",
   "@doneCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "notifiedCount": "Notified {n}",
-  "@notifiedCount": {
     "placeholders": {
       "n": {
         "type": "int"
@@ -150,55 +113,12 @@
   "send": "Send",
   "done": "Done",
   "notify": "Notify",
-  "toBuy": "To buy",
-  "toBuyWord": "to buy",
-  "frequent": "Frequent",
   "select": "Select",
-  "addQuery": "Add \"{query}\"",
-  "@addQuery": {
-    "placeholders": {
-      "query": {
-        "type": "String"
-      }
-    }
-  },
-  "find": "Find",
-  "closeSearch": "Close search",
-  "shoppingTaken": "{name} is at the store, {n, plural, one{{n} item} other{{n} items}} marked",
-  "@shoppingTaken": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "menu": "Menu",
   "menuUpdateAvailable": "Menu, update available",
   "sort": "Sort",
   "templates": "Templates",
   "settings": "Settings",
-  "newLabel": "New",
-  "newBy": "New · {authors}",
-  "@newBy": {
-    "placeholders": {
-      "authors": {
-        "type": "String"
-      }
-    }
-  },
-  "markAll": "Mark all",
-  "alreadyBoughtBy": "{name} already bought this",
-  "@alreadyBoughtBy": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "youAlreadyBought": "You already bought this",
   "signInWithGoogle": "Sign in with Google",
   "continueWithoutAccount": "Continue without account",
   "enterNameLength": "Enter 1-{max} characters",
@@ -209,7 +129,6 @@
       }
     }
   },
-  "sending": "Sending",
   "autoSend": "Auto-send",
   "sendAfter": "Send after",
   "theme": "Theme",
@@ -217,8 +136,6 @@
   "dark": "Dark",
   "textSize": "Text size",
   "language": "Language",
-  "account": "Account",
-  "about": "About",
   "secondsShort": "{n} s",
   "@secondsShort": {
     "placeholders": {
@@ -235,7 +152,6 @@
       }
     }
   },
-  "googleAccount": "Google account",
   "signOut": "Sign out",
   "deleteAccount": "Delete account",
   "failedSignOut": "Failed to sign out",
@@ -244,30 +160,6 @@
   "keepAccount": "Keep account",
   "couldntConfirm": "Couldn't confirm. Try again.",
   "failedDeleteAccount": "Failed to delete the account",
-  "autoInSeconds": "Auto · in {n} s",
-  "@autoInSeconds": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "autoInMinutes": "Auto · in {n} min",
-  "@autoInMinutes": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "autoAt": "Auto · {time}",
-  "@autoAt": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
   "enterName": "Enter a name",
   "noGroupWithCode": "No group with this code",
   "groupFull": "This group is full",
@@ -279,32 +171,7 @@
   "codeHint": "Code",
   "renameGroup": "Rename group",
   "groupSettings": "Group settings",
-  "noticeBought": "{name} bought: {items}",
-  "@noticeBought": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "items": {
-        "type": "String"
-      }
-    }
-  },
-  "noticeNeeded": "{name} needs: {items}",
-  "@noticeNeeded": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "items": {
-        "type": "String"
-      }
-    }
-  },
-  "recent": "Recent",
   "deleted": "Deleted",
-  "pin": "Pin",
-  "unpin": "Unpin",
   "couldntSignIn": "Couldn't sign in",
   "signInToUseGroups": "Sign in to use groups",
   "notNow": "Not now",
@@ -323,20 +190,11 @@
     }
   },
   "ai": "AI",
-  "productDeleted": "Deleted: {name}",
-  "@productDeleted": {"placeholders": {"name": {"type": "String"}}},
   "nameTaken": "Already in the list",
-  "moveProduct": "Move",
   "archive": "Archive",
   "restore": "Restore",
   "photoTooltip": "Photo",
   "couldntSavePhoto": "Couldn't save the photo",
-  "modelLimitReached": "{model}: limit reached",
-  "@modelLimitReached": {"placeholders": {"model": {"type": "String"}}},
-  "allModelsLimited": "All models reached their limit",
-  "couldntNameItem": "Couldn't name this item",
-  "scanReceiptTooltip": "Scan receipt",
-  "readReceipt": "Read",
   "cameraDenied": "No access to the camera",
   "cameraUnavailable": "The camera is not available",
   "cameraLamp": "Lamp",
@@ -348,43 +206,10 @@
   "tryAgain": "Try again",
   "changeKey": "Change key",
   "couldntOpenPhoto": "Couldn't open the photo",
-  "readingReceipt": "{count, plural, =1{Reading the receipt…} other{Reading the receipts…}}",
-  "@readingReceipt": {"placeholders": {"count": {"type": "int"}}},
-  "stillReading": "Still reading, please wait",
-  "discardPhotos": "Discard the photos?",
-  "discard": "Discard",
-  "readingLimitReached": "Reading limit reached",
   "retakePhoto": "Retake",
-  "receiptPhotoSlot": "Photo {n}",
-  "@receiptPhotoSlot": {"placeholders": {"n": {"type": "int"}}},
-  "couldntReadReceipt": "Couldn't read this receipt",
-  "receiptTitle": "Receipt",
-  "receiptNoneOfThese": "None of these",
-  "receiptViewTooltip": "Receipt photo",
-  "receiptCheckItems": "{count, plural, one{Check {count} item} other{Check {count} items}}",
-  "@receiptCheckItems": {"placeholders": {"count": {"type": "int"}}},
   "receiptIsThisYour": "Is this your {name}?",
   "@receiptIsThisYour": {"placeholders": {"name": {"type": "String"}}},
-  "receiptNoOther": "No, other",
   "receiptYes": "Yes",
-  "receiptOtherAnswer": "Other: {name}",
-  "@receiptOtherAnswer": {"placeholders": {"name": {"type": "String"}}},
-  "receiptNotOnList": "Not on the list",
-  "receiptAllYes": "All yes",
-  "receiptNext": "Next",
-  "receiptLeaveTitle": "Leave without marking?",
-  "receiptLeave": "Leave",
-  "receiptFoundTitle": "Found on the receipt",
-  "receiptAlreadyMarked": "Already marked as bought",
-  "receiptAddsNew": "New products go to the list",
-  "receiptFromList": "Known products",
-  "receiptNotFromList": "New products",
-  "receiptOfCount": "{ticked} of {total}",
-  "@receiptOfCount": {"placeholders": {"ticked": {"type": "int"}, "total": {"type": "int"}}},
-  "markAsBought": "Mark as bought: {count}",
-  "@markAsBought": {"placeholders": {"count": {"type": "int"}}},
-  "nothingToMark": "Nothing to mark",
-  "couldntMark": "Couldn't mark",
   "apiKeyRejected": "{provider} did not accept the API key",
   "@apiKeyRejected": {
     "placeholders": {
@@ -415,8 +240,6 @@
   "unitG": "g",
   "unitL": "L",
   "unitMl": "ml",
-  "unitWeight": "kg/g",
-  "unitVolume": "l/ml",
   "allProducts": "All products",
   "newProduct": "New product",
   "alreadyInPlan": "Already in Plan",
@@ -476,7 +299,6 @@
   "limitTryIn": "Limit reached. Try again in {time}.",
   "@limitTryIn": {"placeholders": {"time": {"type": "String"}}},
   "limitTryLater": "Limit reached. Try again later.",
-  "apiKeyNeeded": "Add an API key",
   "foundCount": "Found {n}",
   "@foundCount": {"placeholders": {"n": {"type": "int"}}},
   "chooseName": "Choose name",
@@ -508,7 +330,6 @@
   "currentPlan": "Current plan",
   "recentPurchases": "Recent purchases",
   "inTemplates": "In templates",
-  "updateAvailable": "Update available",
   "unread": "Unread",
   "moveRowUp": "Move up",
   "moveRowDown": "Move down",

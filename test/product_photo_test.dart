@@ -14,12 +14,13 @@ import 'package:buyonce/data/services/photo_bytes_store.dart';
 import 'package:buyonce/data/services/photo_service.dart';
 import 'package:buyonce/domain/models/product.dart';
 import 'package:buyonce/main.dart';
+import 'package:buyonce/presentation/kit/kit_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
-import 'widget_test.dart' show pumpApp, rowNamed;
+import 'app_rig.dart';
 
 /// A real 1 x 1 PNG, so `Image.memory` can draw it.
 final tinyPng = Uint8List.fromList(
@@ -28,6 +29,11 @@ final tinyPng = Uint8List.fromList(
 
 Product product(String id, String name, String group, {bool photo = false}) =>
     Product(id: id, groupId: group, name: name, position: 1, hasPhoto: photo);
+
+/// The photo sign of a row.
+final _photoIcon = find.byWidgetPredicate(
+  (w) => w is KitIcon && w.semanticLabel == 'Photo',
+);
 
 void main() {
   group('the list service keeps photos', () {
@@ -188,20 +194,18 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('tabPlan')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('photoIcon')), findsNothing);
+      expect(_photoIcon, findsNothing);
 
-      await tester.longPress(rowNamed('Bread'));
+      await tester.longPress(find.text('Milk'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('menuPhoto')));
+      await tester.tap(find.text('Photo'));
       await tester.pumpAndSettle();
       expect(camera.taken, 1);
       // The menu is closed and the row carries the photo icon.
-      expect(find.byKey(const Key('menuPhoto')), findsNothing);
-      expect(find.byKey(const Key('photoIcon')), findsOneWidget);
+      expect(find.text('Photo'), findsNothing);
+      expect(_photoIcon, findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('photoIcon')));
+      await tester.tap(_photoIcon);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('productPhoto')), findsOneWidget);
 
@@ -209,7 +213,7 @@ void main() {
       await tester.tap(find.byKey(const Key('photoRemove')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('productPhoto')), findsNothing);
-      expect(find.byKey(const Key('photoIcon')), findsNothing);
+      expect(_photoIcon, findsNothing);
     },
   );
 
@@ -224,23 +228,21 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('tabPlan')));
+    await tester.longPress(find.text('Milk'));
     await tester.pumpAndSettle();
-    await tester.longPress(rowNamed('Bread'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('menuPhoto')));
+    await tester.tap(find.text('Photo'));
     await tester.pumpAndSettle();
     expect(find.text("Couldn't save the photo"), findsOneWidget);
-    expect(find.byKey(const Key('photoIcon')), findsNothing);
+    expect(_photoIcon, findsNothing);
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('a long press menu has four icons', (tester) async {
+  testWidgets('the long press menu has four actions', (tester) async {
     await pumpApp(tester);
-    await tester.longPress(rowNamed('Bread'));
+    await tester.longPress(find.text('Milk'));
     await tester.pumpAndSettle();
-    for (final k in ['menuRename', 'menuAmount', 'menuPhoto', 'menuDelete']) {
-      expect(find.byKey(Key(k)), findsOneWidget);
+    for (final label in ['Rename', 'Amount', 'Photo', 'Delete']) {
+      expect(find.text(label), findsOneWidget);
     }
   });
 }

@@ -4,12 +4,15 @@ import 'package:buyonce/data/services/service_providers.dart';
 import 'package:buyonce/domain/models/app_settings.dart';
 import 'package:buyonce/domain/models/update_info.dart';
 import 'package:buyonce/main.dart';
+import 'package:buyonce/presentation/kit/kit_buttons.dart';
 import 'package:buyonce/presentation/view_models/settings/settings_view_model.dart';
 import 'package:buyonce/presentation/view_models/update/update_view_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'app_rig.dart' show openSettings;
 
 const step = Duration(milliseconds: 10);
 
@@ -34,15 +37,8 @@ Future<void> wait(WidgetTester tester, int steps) async {
   }
 }
 
-Future<void> openSettings(WidgetTester tester) async {
-  await tester.tap(find.byKey(const Key('menuButton')));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text('Settings'));
-  await tester.pumpAndSettle();
-  // The Version section is at the bottom of the list.
-  await tester.drag(find.byType(SingleChildScrollView), const Offset(0, -2000));
-  await tester.pumpAndSettle();
-}
+bool _offered(WidgetTester tester) =>
+    tester.widget<KitTile>(find.byKey(const Key('menuTile'))).dot;
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -75,16 +71,15 @@ void main() {
     (tester) async {
       await pumpApp(tester);
       await tester.pump();
-      expect(find.byKey(const Key('updateDot')), findsNothing);
-
-      // The check runs when the app has opened: the dot appears on the menu icon.
+      // The check runs when the app has opened: the dot appears on the menu tile.
       await wait(tester, 3);
-      expect(find.byKey(const Key('updateDot')), findsOneWidget);
+      expect(_offered(tester), isTrue);
 
       await openSettings(tester);
       expect(find.text('Update to 1.1.0'), findsOneWidget);
       expect(find.byKey(const Key('updateDownload')), findsOneWidget);
 
+      await tester.ensureVisible(find.byKey(const Key('updateDownload')));
       await tester.tap(find.byKey(const Key('updateDownload')));
       await wait(tester, 2);
       expect(find.byKey(const Key('updateProgress')), findsOneWidget);
@@ -95,29 +90,22 @@ void main() {
       expect(find.byKey(const Key('updateRetry')), findsOneWidget);
       expect(find.byKey(const Key('updateProgress')), findsNothing);
 
+      await tester.ensureVisible(find.byKey(const Key('updateRetry')));
       await tester.tap(find.byKey(const Key('updateRetry')));
       await wait(tester, 12);
       expect(find.byKey(const Key('updateInstall')), findsOneWidget);
 
+      await tester.ensureVisible(find.byKey(const Key('updateInstall')));
       await tester.tap(find.byKey(const Key('updateInstall')));
       await tester.pump();
       await tester.pump();
-      expect(find.text('1.1.0'), findsOneWidget);
-      expect(find.text('Version'), findsOneWidget);
+      expect(find.text('Version 1.1.0 · '), findsOneWidget);
 
-      await tester.pageBack();
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('updateDot')), findsNothing);
+      expect(_offered(tester), isFalse);
     },
   );
-
-  testWidgets('the dot is on the menu of Shop too', (tester) async {
-    await pumpApp(tester);
-    await wait(tester, 3);
-    await tester.tap(find.byKey(const Key('tabShop')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('updateDot')), findsOneWidget);
-  });
 
   testWidgets('every state of the row fits at 150% on a narrow screen', (
     tester,
@@ -131,14 +119,17 @@ void main() {
         .setTextScale(TextScaleChoice.larger);
     await wait(tester, 3);
     await openSettings(tester);
-    await tester.scrollUntilVisible(find.byKey(const Key('versionRow')), 100);
+    await tester.ensureVisible(find.byKey(const Key('versionRow')));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.byKey(const Key('updateDownload')));
     await tester.tap(find.byKey(const Key('updateDownload')));
     await wait(tester, 2);
     expect(tester.takeException(), isNull);
     await wait(tester, 5);
     expect(find.byKey(const Key('updateRetry')), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.byKey(const Key('updateRetry')));
     await tester.tap(find.byKey(const Key('updateRetry')));
     await wait(tester, 12);
     expect(find.byKey(const Key('updateInstall')), findsOneWidget);

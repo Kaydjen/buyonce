@@ -21,7 +21,6 @@ import '../kit/kit_buttons.dart';
 import '../kit/kit_dialog.dart';
 import '../kit/kit_icons.dart';
 import '../kit/kit_row_menu.dart';
-import '../screens/list_screen.dart';
 import '../screens/product_photo_screen.dart';
 import '../view_models/capture/voice_view_model.dart';
 import '../view_models/groups/groups_view_model.dart';
@@ -96,7 +95,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final left = _pausedAt;
     _pausedAt = null;
     if (left != null && DateTime.now().difference(left) >= _newVisit) {
-      _vm.startNewVisit(left);
+      _vm.refresh();
     }
   }
 
@@ -253,10 +252,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     if (id != null && mounted) await _vm.selectUser(id);
   }
 
-  void _oldScreen() =>
-      Navigator.of(context)
-          .push<void>(MaterialPageRoute(builder: (_) => const ListScreen()));
-
   String _nameOf(String userId) =>
       ref.read(userNamesProvider).value?[userId] ?? unnamedUser;
 
@@ -307,10 +302,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               children: [
                 Align(
                   alignment: Alignment.bottomCenter,
-                  child: HomeBottomRow(
-                    onDebugMenu: _debugUser,
-                    onDebugSend: _oldScreen,
-                  ),
+                  child: HomeBottomRow(onDebugMenu: _debugUser),
                 ),
                 const Positioned(
                   left: 0,

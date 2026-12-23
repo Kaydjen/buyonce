@@ -17,7 +17,6 @@ import '../../presentation/view_models/settings/settings_view_model.dart';
 import '../services/gemini_api.dart';
 import '../services/gemini_key_service.dart';
 import 'gemini_client.dart';
-import 'name_suggestion_repository.dart';
 
 enum _Why { noKey, badKey, offline, limit, failed }
 
@@ -119,8 +118,12 @@ class CaptureRepository {
   final AiProvider Function() _provider;
   final DateTime Function() _now;
 
-  /// Most catalog names a prompt carries; the first ones matter most.
-  static const maxKnownNames = NameSuggestionRepository.maxKnownNames;
+  /// Most catalog names a prompt carries: a long catalog is cut, the answer does not
+  /// need it all.
+  static const maxKnownNames = 300;
+
+  /// Most names one item photo gives.
+  static const maxNames = 3;
 
   /// The free Groq plan gives 1000 output tokens a minute.
   static const _groqPhotoTokens = 990;
@@ -560,9 +563,31 @@ class CaptureRepository {
   static int? _whole(Object? v) =>
       v is num && v == v.toInt() ? v.toInt() : null;
 
+  /// A name as the model wrote it, made fit for the list: spaces and the product limit
+  /// ([ProductNames.normalize]), no closing punctuation, sentence case when it shouted.
+  static String cleanName(String raw) => _unshout(
+    ProductNames.normalize(raw).replaceAll(RegExp(r'[.,;:!]+$'), ''),
+  );
+
+  /// "ZIEMNIAKI" -> "Ziemniaki": a name of four or more letters with no lower-case letter is lowered and
+  /// its first letter raised. Mixed case ("tołpa", "Piątnica Skyr") stays as it is.
+  static String _unshout(String name) {
+    final letters = name.runes
+        .map(String.fromCharCode)
+        .where((c) => c.toLowerCase() != c.toUpperCase())
+        .toList();
+    if (letters.length < 4 || letters.any((c) => c == c.toLowerCase())) {
+      return name;
+    }
+    final lower = name.toLowerCase();
+    final first = lower.runes.first;
+    return String.fromCharCode(first).toUpperCase() +
+        String.fromCharCodes(lower.runes.skip(1));
+  }
+
   static String _name(Object? v) {
     if (v is! String) return '';
-    final name = NameSuggestionRepository.cleanName(v);
+    final name = cleanName(v);
     if (!RegExp(r'\p{L}', unicode: true).hasMatch(name)) return '';
     final first = String.fromCharCode(name.runes.first);
     return first.toUpperCase() + name.substring(first.length);
@@ -737,7 +762,7 @@ class CaptureRepository {
         final name = _name(candidate);
         if (name.isNotEmpty &&
             !names.any((x) => ProductNames.same(x, name)) &&
-            names.length < (receipt ? 1 : NameSuggestionRepository.maxNames)) {
+            names.length < (receipt ? 1 : maxNames)) {
           names.add(name);
         }
       }

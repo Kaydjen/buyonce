@@ -116,12 +116,6 @@ abstract class AppLocalizations {
   /// **'Plan'**
   String get tabPlan;
 
-  /// No description provided for @tabShop.
-  ///
-  /// In en, this message translates to:
-  /// **'Shop'**
-  String get tabShop;
-
   /// No description provided for @delete.
   ///
   /// In en, this message translates to:
@@ -145,12 +139,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Name'**
   String get nameHint;
-
-  /// No description provided for @search.
-  ///
-  /// In en, this message translates to:
-  /// **'Search'**
-  String get search;
 
   /// No description provided for @save.
   ///
@@ -206,30 +194,6 @@ abstract class AppLocalizations {
   /// **'Failed to load'**
   String get failedToLoad;
 
-  /// No description provided for @addProductsTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Add products'**
-  String get addProductsTitle;
-
-  /// No description provided for @addCount.
-  ///
-  /// In en, this message translates to:
-  /// **'Add {count}'**
-  String addCount(int count);
-
-  /// No description provided for @removeProductTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove {name}'**
-  String removeProductTooltip(String name);
-
-  /// No description provided for @members.
-  ///
-  /// In en, this message translates to:
-  /// **'Members'**
-  String get members;
-
   /// No description provided for @owner.
   ///
   /// In en, this message translates to:
@@ -253,12 +217,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copy code'**
   String get copyCode;
-
-  /// No description provided for @muteNotifications.
-  ///
-  /// In en, this message translates to:
-  /// **'Mute notifications'**
-  String get muteNotifications;
 
   /// No description provided for @leaveGroup.
   ///
@@ -386,23 +344,11 @@ abstract class AppLocalizations {
   /// **'Marked: {n}'**
   String markedCount(int n);
 
-  /// No description provided for @sentCount.
-  ///
-  /// In en, this message translates to:
-  /// **'Sent {n}'**
-  String sentCount(int n);
-
   /// No description provided for @doneCount.
   ///
   /// In en, this message translates to:
   /// **'Done {n}'**
   String doneCount(int n);
-
-  /// No description provided for @notifiedCount.
-  ///
-  /// In en, this message translates to:
-  /// **'Notified {n}'**
-  String notifiedCount(int n);
 
   /// No description provided for @couldntSave.
   ///
@@ -428,53 +374,11 @@ abstract class AppLocalizations {
   /// **'Notify'**
   String get notify;
 
-  /// No description provided for @toBuy.
-  ///
-  /// In en, this message translates to:
-  /// **'To buy'**
-  String get toBuy;
-
-  /// No description provided for @toBuyWord.
-  ///
-  /// In en, this message translates to:
-  /// **'to buy'**
-  String get toBuyWord;
-
-  /// No description provided for @frequent.
-  ///
-  /// In en, this message translates to:
-  /// **'Frequent'**
-  String get frequent;
-
   /// No description provided for @select.
   ///
   /// In en, this message translates to:
   /// **'Select'**
   String get select;
-
-  /// No description provided for @addQuery.
-  ///
-  /// In en, this message translates to:
-  /// **'Add \"{query}\"'**
-  String addQuery(String query);
-
-  /// No description provided for @find.
-  ///
-  /// In en, this message translates to:
-  /// **'Find'**
-  String get find;
-
-  /// No description provided for @closeSearch.
-  ///
-  /// In en, this message translates to:
-  /// **'Close search'**
-  String get closeSearch;
-
-  /// No description provided for @shoppingTaken.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} is at the store, {n, plural, one{{n} item} other{{n} items}} marked'**
-  String shoppingTaken(String name, int n);
 
   /// No description provided for @menu.
   ///
@@ -506,36 +410,6 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get settings;
 
-  /// No description provided for @newLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'New'**
-  String get newLabel;
-
-  /// No description provided for @newBy.
-  ///
-  /// In en, this message translates to:
-  /// **'New · {authors}'**
-  String newBy(String authors);
-
-  /// No description provided for @markAll.
-  ///
-  /// In en, this message translates to:
-  /// **'Mark all'**
-  String get markAll;
-
-  /// No description provided for @alreadyBoughtBy.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} already bought this'**
-  String alreadyBoughtBy(String name);
-
-  /// No description provided for @youAlreadyBought.
-  ///
-  /// In en, this message translates to:
-  /// **'You already bought this'**
-  String get youAlreadyBought;
-
   /// No description provided for @signInWithGoogle.
   ///
   /// In en, this message translates to:
@@ -553,12 +427,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter 1-{max} characters'**
   String enterNameLength(int max);
-
-  /// No description provided for @sending.
-  ///
-  /// In en, this message translates to:
-  /// **'Sending'**
-  String get sending;
 
   /// No description provided for @autoSend.
   ///
@@ -602,18 +470,6 @@ abstract class AppLocalizations {
   /// **'Language'**
   String get language;
 
-  /// No description provided for @account.
-  ///
-  /// In en, this message translates to:
-  /// **'Account'**
-  String get account;
-
-  /// No description provided for @about.
-  ///
-  /// In en, this message translates to:
-  /// **'About'**
-  String get about;
-
   /// No description provided for @secondsShort.
   ///
   /// In en, this message translates to:
@@ -625,12 +481,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{n} min'**
   String minutesShort(int n);
-
-  /// No description provided for @googleAccount.
-  ///
-  /// In en, this message translates to:
-  /// **'Google account'**
-  String get googleAccount;
 
   /// No description provided for @signOut.
   ///
@@ -679,24 +529,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Failed to delete the account'**
   String get failedDeleteAccount;
-
-  /// No description provided for @autoInSeconds.
-  ///
-  /// In en, this message translates to:
-  /// **'Auto · in {n} s'**
-  String autoInSeconds(int n);
-
-  /// No description provided for @autoInMinutes.
-  ///
-  /// In en, this message translates to:
-  /// **'Auto · in {n} min'**
-  String autoInMinutes(int n);
-
-  /// No description provided for @autoAt.
-  ///
-  /// In en, this message translates to:
-  /// **'Auto · {time}'**
-  String autoAt(String time);
 
   /// No description provided for @enterName.
   ///
@@ -764,41 +596,11 @@ abstract class AppLocalizations {
   /// **'Group settings'**
   String get groupSettings;
 
-  /// No description provided for @noticeBought.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} bought: {items}'**
-  String noticeBought(String name, String items);
-
-  /// No description provided for @noticeNeeded.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} needs: {items}'**
-  String noticeNeeded(String name, String items);
-
-  /// No description provided for @recent.
-  ///
-  /// In en, this message translates to:
-  /// **'Recent'**
-  String get recent;
-
   /// No description provided for @deleted.
   ///
   /// In en, this message translates to:
   /// **'Deleted'**
   String get deleted;
-
-  /// No description provided for @pin.
-  ///
-  /// In en, this message translates to:
-  /// **'Pin'**
-  String get pin;
-
-  /// No description provided for @unpin.
-  ///
-  /// In en, this message translates to:
-  /// **'Unpin'**
-  String get unpin;
 
   /// No description provided for @couldntSignIn.
   ///
@@ -866,23 +668,11 @@ abstract class AppLocalizations {
   /// **'AI'**
   String get ai;
 
-  /// No description provided for @productDeleted.
-  ///
-  /// In en, this message translates to:
-  /// **'Deleted: {name}'**
-  String productDeleted(String name);
-
   /// No description provided for @nameTaken.
   ///
   /// In en, this message translates to:
   /// **'Already in the list'**
   String get nameTaken;
-
-  /// No description provided for @moveProduct.
-  ///
-  /// In en, this message translates to:
-  /// **'Move'**
-  String get moveProduct;
 
   /// No description provided for @archive.
   ///
@@ -907,36 +697,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t save the photo'**
   String get couldntSavePhoto;
-
-  /// No description provided for @modelLimitReached.
-  ///
-  /// In en, this message translates to:
-  /// **'{model}: limit reached'**
-  String modelLimitReached(String model);
-
-  /// No description provided for @allModelsLimited.
-  ///
-  /// In en, this message translates to:
-  /// **'All models reached their limit'**
-  String get allModelsLimited;
-
-  /// No description provided for @couldntNameItem.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t name this item'**
-  String get couldntNameItem;
-
-  /// No description provided for @scanReceiptTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'Scan receipt'**
-  String get scanReceiptTooltip;
-
-  /// No description provided for @readReceipt.
-  ///
-  /// In en, this message translates to:
-  /// **'Read'**
-  String get readReceipt;
 
   /// No description provided for @cameraDenied.
   ///
@@ -1004,77 +764,11 @@ abstract class AppLocalizations {
   /// **'Couldn\'t open the photo'**
   String get couldntOpenPhoto;
 
-  /// No description provided for @readingReceipt.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{Reading the receipt…} other{Reading the receipts…}}'**
-  String readingReceipt(int count);
-
-  /// No description provided for @stillReading.
-  ///
-  /// In en, this message translates to:
-  /// **'Still reading, please wait'**
-  String get stillReading;
-
-  /// No description provided for @discardPhotos.
-  ///
-  /// In en, this message translates to:
-  /// **'Discard the photos?'**
-  String get discardPhotos;
-
-  /// No description provided for @discard.
-  ///
-  /// In en, this message translates to:
-  /// **'Discard'**
-  String get discard;
-
-  /// No description provided for @readingLimitReached.
-  ///
-  /// In en, this message translates to:
-  /// **'Reading limit reached'**
-  String get readingLimitReached;
-
   /// No description provided for @retakePhoto.
   ///
   /// In en, this message translates to:
   /// **'Retake'**
   String get retakePhoto;
-
-  /// No description provided for @receiptPhotoSlot.
-  ///
-  /// In en, this message translates to:
-  /// **'Photo {n}'**
-  String receiptPhotoSlot(int n);
-
-  /// No description provided for @couldntReadReceipt.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t read this receipt'**
-  String get couldntReadReceipt;
-
-  /// No description provided for @receiptTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Receipt'**
-  String get receiptTitle;
-
-  /// No description provided for @receiptNoneOfThese.
-  ///
-  /// In en, this message translates to:
-  /// **'None of these'**
-  String get receiptNoneOfThese;
-
-  /// No description provided for @receiptViewTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'Receipt photo'**
-  String get receiptViewTooltip;
-
-  /// No description provided for @receiptCheckItems.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, one{Check {count} item} other{Check {count} items}}'**
-  String receiptCheckItems(int count);
 
   /// No description provided for @receiptIsThisYour.
   ///
@@ -1082,107 +776,11 @@ abstract class AppLocalizations {
   /// **'Is this your {name}?'**
   String receiptIsThisYour(String name);
 
-  /// No description provided for @receiptNoOther.
-  ///
-  /// In en, this message translates to:
-  /// **'No, other'**
-  String get receiptNoOther;
-
   /// No description provided for @receiptYes.
   ///
   /// In en, this message translates to:
   /// **'Yes'**
   String get receiptYes;
-
-  /// No description provided for @receiptOtherAnswer.
-  ///
-  /// In en, this message translates to:
-  /// **'Other: {name}'**
-  String receiptOtherAnswer(String name);
-
-  /// No description provided for @receiptNotOnList.
-  ///
-  /// In en, this message translates to:
-  /// **'Not on the list'**
-  String get receiptNotOnList;
-
-  /// No description provided for @receiptAllYes.
-  ///
-  /// In en, this message translates to:
-  /// **'All yes'**
-  String get receiptAllYes;
-
-  /// No description provided for @receiptNext.
-  ///
-  /// In en, this message translates to:
-  /// **'Next'**
-  String get receiptNext;
-
-  /// No description provided for @receiptLeaveTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Leave without marking?'**
-  String get receiptLeaveTitle;
-
-  /// No description provided for @receiptLeave.
-  ///
-  /// In en, this message translates to:
-  /// **'Leave'**
-  String get receiptLeave;
-
-  /// No description provided for @receiptFoundTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Found on the receipt'**
-  String get receiptFoundTitle;
-
-  /// No description provided for @receiptAlreadyMarked.
-  ///
-  /// In en, this message translates to:
-  /// **'Already marked as bought'**
-  String get receiptAlreadyMarked;
-
-  /// No description provided for @receiptAddsNew.
-  ///
-  /// In en, this message translates to:
-  /// **'New products go to the list'**
-  String get receiptAddsNew;
-
-  /// No description provided for @receiptFromList.
-  ///
-  /// In en, this message translates to:
-  /// **'Known products'**
-  String get receiptFromList;
-
-  /// No description provided for @receiptNotFromList.
-  ///
-  /// In en, this message translates to:
-  /// **'New products'**
-  String get receiptNotFromList;
-
-  /// No description provided for @receiptOfCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{ticked} of {total}'**
-  String receiptOfCount(int ticked, int total);
-
-  /// No description provided for @markAsBought.
-  ///
-  /// In en, this message translates to:
-  /// **'Mark as bought: {count}'**
-  String markAsBought(int count);
-
-  /// No description provided for @nothingToMark.
-  ///
-  /// In en, this message translates to:
-  /// **'Nothing to mark'**
-  String get nothingToMark;
-
-  /// No description provided for @couldntMark.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t mark'**
-  String get couldntMark;
 
   /// No description provided for @apiKeyRejected.
   ///
@@ -1279,18 +877,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'ml'**
   String get unitMl;
-
-  /// No description provided for @unitWeight.
-  ///
-  /// In en, this message translates to:
-  /// **'kg/g'**
-  String get unitWeight;
-
-  /// No description provided for @unitVolume.
-  ///
-  /// In en, this message translates to:
-  /// **'l/ml'**
-  String get unitVolume;
 
   /// No description provided for @allProducts.
   ///
@@ -1580,12 +1166,6 @@ abstract class AppLocalizations {
   /// **'Limit reached. Try again later.'**
   String get limitTryLater;
 
-  /// No description provided for @apiKeyNeeded.
-  ///
-  /// In en, this message translates to:
-  /// **'Add an API key'**
-  String get apiKeyNeeded;
-
   /// No description provided for @foundCount.
   ///
   /// In en, this message translates to:
@@ -1735,12 +1315,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'In templates'**
   String get inTemplates;
-
-  /// No description provided for @updateAvailable.
-  ///
-  /// In en, this message translates to:
-  /// **'Update available'**
-  String get updateAvailable;
 
   /// No description provided for @unread.
   ///

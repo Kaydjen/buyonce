@@ -4,6 +4,7 @@ import 'package:buyonce/data/repositories/list_repository.dart';
 import 'package:buyonce/data/services/in_memory_group_service.dart';
 import 'package:buyonce/data/services/in_memory_list_service.dart';
 import 'package:buyonce/domain/models/group.dart';
+import 'package:buyonce/domain/models/notice.dart';
 import 'package:buyonce/domain/models/plan.dart';
 import 'package:buyonce/domain/models/product.dart';
 import 'package:buyonce/domain/models/sort_key.dart';
@@ -28,6 +29,34 @@ Future<List<String>> names(ListRepository repo) async {
 
 void main() {
   autoSendAtTests();
+
+  test('adding the same name in several letter cases creates one', () async {
+    final repo = newRepo();
+    await repo.addProducts(['Pears', 'PEARS', ' pears'], 'me');
+    final added = (await names(repo)).where((n) => n.toLowerCase() == 'pears');
+    expect(added, hasLength(1));
+  });
+
+  test('markNoticesSeen with sentBefore keeps the newer notices', () async {
+    final repo = newRepo(InMemoryListService());
+    await repo.toggleMark('seed0', 'partner');
+    await repo.sendStaleTrips(now: DateTime.now().add(const Duration(days: 2)));
+    Future<int> unseen() async =>
+        ((await repo.getNotices('me')) as Ok<List<Notice>>).value.length;
+    expect(await unseen(), 1);
+
+    await repo.markNoticesSeen(
+      'me',
+      sentBefore: DateTime.now().subtract(const Duration(hours: 1)),
+    );
+    expect(await unseen(), 1); // sent just now: stays
+
+    await repo.markNoticesSeen(
+      'me',
+      sentBefore: DateTime.now().add(const Duration(minutes: 1)),
+    );
+    expect(await unseen(), 0);
+  });
 
   test('an Undo with no open trip creates no empty trip', () async {
     final repo = newRepo();

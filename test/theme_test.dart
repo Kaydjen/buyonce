@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:buyonce/core/theme/app_tokens.dart';
+import 'package:buyonce/core/theme/kit_tokens.dart';
 import 'package:buyonce/core/theme/style_variant.dart';
 import 'package:buyonce/domain/models/app_settings.dart';
 import 'package:buyonce/main.dart';
@@ -11,7 +11,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-AppTokens _colours(Brightness b) => defaultStyleVariant.tokens(b);
+import 'app_rig.dart';
+
+KitTokens _colours(Brightness b) => KitTokens.of(b);
 
 Color scaffoldColor(WidgetTester tester) =>
     tester.widget<Scaffold>(find.byType(Scaffold).first).backgroundColor ??
@@ -52,26 +54,19 @@ void main() {
 
     await vm.setTheme(ThemeChoice.dark);
     await tester.pumpAndSettle();
-    expect(scaffoldColor(tester), _colours(Brightness.dark).background);
+    expect(scaffoldColor(tester), _colours(Brightness.dark).ground);
 
     await vm.setTheme(ThemeChoice.light);
     await tester.pumpAndSettle();
-    expect(scaffoldColor(tester), _colours(Brightness.light).background);
+    expect(scaffoldColor(tester), _colours(Brightness.light).ground);
 
-    // Plan, Shop and Settings build in both themes without errors.
+    // The main screen and Settings build in both themes without errors.
     for (final theme in [ThemeChoice.dark, ThemeChoice.light]) {
       await vm.setTheme(theme);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('tabShop')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('menuButton')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Settings'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('themeSelector')), findsOneWidget);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('tabPlan')));
+      await openSettings(tester);
+      expect(find.byKey(const Key('themeTile')), findsOneWidget);
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
     }
     expect(tester.takeException(), isNull);
@@ -84,7 +79,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     await tester.pumpWidget(const ProviderScope(child: BuyOnceApp()));
     await tester.pumpAndSettle();
-    expect(scaffoldColor(tester), _colours(Brightness.light).background);
+    expect(scaffoldColor(tester), _colours(Brightness.light).ground);
     // System stays selectable: it follows the phone.
     final container = ProviderScope.containerOf(
       tester.element(find.byType(MaterialApp)),
@@ -93,40 +88,34 @@ void main() {
         .read(settingsProvider.notifier)
         .setTheme(ThemeChoice.system);
     await tester.pumpAndSettle();
-    expect(scaffoldColor(tester), _colours(Brightness.dark).background);
+    expect(scaffoldColor(tester), _colours(Brightness.dark).ground);
   });
 
-  testWidgets('the selector in Settings changes the theme', (tester) async {
+  testWidgets('the sheet in Settings changes the theme', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: BuyOnceApp()));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('menuButton')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Settings'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Dark'));
-    await tester.pumpAndSettle();
-    expect(scaffoldColor(tester), _colours(Brightness.dark).background);
-    await tester.tap(find.text('Light'));
-    await tester.pumpAndSettle();
-    expect(scaffoldColor(tester), _colours(Brightness.light).background);
+    await openSettings(tester);
+    for (final (name, brightness) in [
+      ('Dark', Brightness.dark),
+      ('Light', Brightness.light),
+    ]) {
+      await tapKey(tester, 'themeTile');
+      await tapText(tester, name);
+      expect(scaffoldColor(tester), _colours(brightness).ground);
+    }
   });
 
   testWidgets(
-    'every style variant builds Plan, Shop and Settings in both themes',
+    'every style variant builds the main screen and Settings in both themes',
     (tester) async {
       await tester.pumpWidget(const ProviderScope(child: BuyOnceApp()));
       await tester.pumpAndSettle();
-      final container = ProviderScope.containerOf(
-        tester.element(find.byType(MaterialApp)),
-      );
+      final container = containerOf(tester);
+      await openSettings(tester);
       for (final variant in StyleVariant.values) {
         container.read(styleVariantProvider.notifier).select(variant);
         for (final theme in [ThemeChoice.dark, ThemeChoice.light]) {
           await container.read(settingsProvider.notifier).setTheme(theme);
-          await tester.pumpAndSettle();
-          await tester.tap(find.byKey(const Key('tabPlan')));
-          await tester.pumpAndSettle();
-          await tester.tap(find.byKey(const Key('tabShop')));
           await tester.pumpAndSettle();
         }
       }

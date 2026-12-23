@@ -49,33 +49,6 @@ abstract final class AppTheme {
         scrolledUnderElevation: 0,
         surfaceTintColor: const Color(0x00000000),
       ),
-      segmentedButtonTheme: SegmentedButtonThemeData(
-        style: ButtonStyle(
-          // Soft styles: no outline; the chosen segment is a raised pill (the track is
-          // pressed, see SoftSegments).
-          side: WidgetStatePropertyAll(
-            t.depth > 0
-                ? BorderSide.none
-                : BorderSide(color: t.line, width: t.lineWidth),
-          ),
-          foregroundColor: WidgetStatePropertyAll(t.text),
-          shape: t.depth > 0
-              ? const WidgetStatePropertyAll(StadiumBorder())
-              : null,
-          elevation: WidgetStatePropertyAll(t.depth > 0 ? 3 : 0),
-          shadowColor: WidgetStatePropertyAll(t.shadowDark ?? t.line),
-          backgroundColor: WidgetStateProperty.resolveWith(
-            (states) => states.contains(WidgetState.selected)
-                ? (t.depth > 0
-                      ? Color.alphaBlend(
-                          (t.shadowLight ?? t.surface).withValues(alpha: 0.75),
-                          t.surface,
-                        )
-                      : t.tint)
-                : const Color(0x00000000),
-          ),
-        ),
-      ),
       // The plain button: a tint plate. Only the Notify button takes the accent.
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
@@ -97,10 +70,6 @@ abstract final class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(t.radiusButton),
         ),
-      ),
-      popupMenuTheme: PopupMenuThemeData(
-        color: t.surface,
-        shape: _shape(t, t.radiusCard),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: t.surface,

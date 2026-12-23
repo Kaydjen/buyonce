@@ -1,4 +1,3 @@
-import 'package:buyonce/core/theme/app_theme.dart';
 import 'package:buyonce/core/theme/style_variant.dart';
 import 'package:buyonce/core/utils/result.dart';
 import 'package:buyonce/data/repositories/gemini_key_repository.dart';
@@ -7,13 +6,10 @@ import 'package:buyonce/data/services/gemini_key_service.dart';
 import 'package:buyonce/data/services/settings_service.dart';
 import 'package:buyonce/domain/models/ai_provider.dart';
 import 'package:buyonce/domain/models/app_settings.dart';
-import 'package:buyonce/l10n/app_localizations.dart';
 import 'package:buyonce/main.dart';
+import 'package:buyonce/presentation/kit/kit_switches.dart';
 import 'package:buyonce/presentation/view_models/settings/settings_view_model.dart';
 import 'package:buyonce/presentation/view_models/settings/style_variant_view_model.dart';
-import 'package:buyonce/presentation/widgets/anchored_dropdown.dart';
-import 'package:buyonce/presentation/widgets/card_dialog.dart';
-import 'package:buyonce/presentation/widgets/titled_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,17 +17,32 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Future<ProviderContainer> _openSettings(WidgetTester tester) async {
-  await tester.pumpWidget(const ProviderScope(child: BuyOnceApp()));
-  await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const Key('menuButton')));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text('Settings'));
-  await tester.pumpAndSettle();
-  await tester.ensureVisible(find.byKey(const Key('aiProviderButton')));
-  await tester.pumpAndSettle();
-  return ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
+import 'app_rig.dart';
+
+Future<ProviderContainer> _openAi(WidgetTester tester) async {
+  final container = await pumpApp(tester);
+  await openSettings(tester);
+  await tapKey(tester, 'aiTile');
+  return container;
 }
+
+/// Picks a provider in the switch; the tile behind the sheet names one too.
+Future<void> _pick(WidgetTester tester, String provider) => tapAndSettle(
+  tester,
+  find.descendant(
+    of: find.byType(KitTrackSwitch<AiProvider>),
+    matching: find.text(provider),
+  ),
+);
+
+Future<void> _save(WidgetTester tester, String row, String text) async {
+  await tapKey(tester, row);
+  await enterInDialog(tester, text);
+  await tapDialog(tester, 'Save');
+}
+
+Finder _inRow(String row, String text) =>
+    find.descendant(of: find.byKey(Key(row)), matching: find.text(text));
 
 List<String> _overlapsIn(WidgetTester tester, Finder scope) {
   final texts = <(String, Rect)>[];
@@ -64,27 +75,17 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
   });
 
-  testWidgets('switching provider and model updates dropdowns and persists', (
+  testWidgets('switching the provider changes the model and persists', (
     tester,
   ) async {
-    await _openSettings(tester);
+    await _openAi(tester);
 
     // Default: Groq. Google is not offered.
-    expect(find.text('Groq'), findsOneWidget);
-    expect(find.text('qwen3.8-27b'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('aiProviderButton')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('aiProvider-google')), findsNothing);
-    await tester.tapAt(const Offset(5, 5));
-    await tester.pumpAndSettle();
+    expect(_inRow('aiModelRow', 'qwen3.8-27b'), findsOneWidget);
+    expect(find.text(AiProvider.google.displayName), findsNothing);
 
-    // Switch provider to Cloudflare: model updates to Cloudflare's model.
-    await tester.tap(find.byKey(const Key('aiProviderButton')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('aiProvider-cloudflare')));
-    await tester.pumpAndSettle();
-    expect(find.text('Cloudflare'), findsOneWidget);
-    expect(find.text('gemma-4-26b-a4b-it'), findsOneWidget);
+    await _pick(tester, 'Cloudflare');
+    expect(_inRow('aiModelRow', 'gemma-4-26b-a4b-it'), findsOneWidget);
 
     // Persisted in SettingsRepository.
     final stored =
@@ -98,149 +99,31 @@ void main() {
   });
 
   testWidgets(
-    'AnchoredDropdown auto-flips below near top and above near bottom',
-    (tester) async {
-      tester.view.physicalSize = const Size(400, 800);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-
-      var selected = 'a';
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light(StyleVariant.d1),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: SafeArea(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  AnchoredDropdown<String>(
-                    key: const Key('topDropdown'),
-                    items: const [
-                      AnchoredDropdownItem('a', 'Alpha'),
-                      AnchoredDropdownItem('b', 'Beta'),
-                    ],
-                    selected: selected,
-                    onSelected: (v) => selected = v,
-                  ),
-                  AnchoredDropdown<String>(
-                    key: const Key('bottomDropdown'),
-                    items: const [
-                      AnchoredDropdownItem('a', 'Alpha'),
-                      AnchoredDropdownItem('b', 'Beta'),
-                    ],
-                    selected: selected,
-                    onSelected: (v) => selected = v,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      final topBtnRect = tester.getRect(find.byKey(const Key('topDropdown')));
-      await tester.tap(find.byKey(const Key('topDropdown')));
-      await tester.pumpAndSettle();
-      final topMenuRect = tester.getRect(
-        find.byKey(const Key('anchoredDropdownMenu')),
-      );
-      expect(topMenuRect.top, greaterThanOrEqualTo(topBtnRect.bottom));
-
-      // Close menu.
-      await tester.tapAt(const Offset(200, 400));
-      await tester.pumpAndSettle();
-
-      final bottomBtnRect = tester.getRect(
-        find.byKey(const Key('bottomDropdown')),
-      );
-      await tester.tap(find.byKey(const Key('bottomDropdown')));
-      await tester.pumpAndSettle();
-      final bottomMenuRect = tester.getRect(
-        find.byKey(const Key('anchoredDropdownMenu')),
-      );
-      expect(bottomMenuRect.bottom, lessThanOrEqualTo(bottomBtnRect.top));
-    },
-  );
-
-  testWidgets(
     'per-provider credentials persist independently and Remove clears only active provider',
     (tester) async {
-      final container = await _openSettings(tester);
+      final container = await _openAi(tester);
       final repo = container.read(geminiKeyRepositoryProvider);
 
       // Save the key of Groq, the default.
-      await tester.tap(find.byKey(const Key('apiKeyRow')));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.descendant(
-          of: find.byType(CardDialog),
-          matching: find.byType(TextField),
-        ),
-        'groq-key-1111',
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, 'Save'));
-      await tester.pumpAndSettle();
+      await _save(tester, 'apiKeyRow', 'groq-key-1111');
       expect(find.text('••••1111'), findsOneWidget);
       expect(find.byKey(const Key('accountIdRow')), findsNothing);
 
       // Switch to Cloudflare: accountIdRow appears, add both key and Account ID.
-      await tester.tap(find.byKey(const Key('aiProviderButton')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('aiProvider-cloudflare')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('accountIdRow')), findsOneWidget);
-
-      await tester.tap(find.byKey(const Key('apiKeyRow')));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.descendant(
-          of: find.byType(CardDialog),
-          matching: find.byType(TextField),
-        ),
-        'cf-key-2222',
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, 'Save'));
-      await tester.pumpAndSettle();
-
-      await tester.ensureVisible(find.byKey(const Key('accountIdRow')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('accountIdRow')));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.descendant(
-          of: find.byType(CardDialog),
-          matching: find.byType(TextField),
-        ),
-        'cf-acc-3333',
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, 'Save'));
-      await tester.pumpAndSettle();
-
+      await _pick(tester, 'Cloudflare');
+      await _save(tester, 'apiKeyRow', 'cf-key-2222');
+      await _save(tester, 'accountIdRow', 'cf-acc-3333');
       expect(find.text('••••2222'), findsOneWidget);
       expect(find.text('••••3333'), findsOneWidget);
 
       // Remove clears Cloudflare only, preserving Groq.
-      await tester.ensureVisible(find.byKey(const Key('apiKeyRemove')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('apiKeyRemove')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'apiKeyRemove');
       expect(await repo.load(AiProvider.cloudflare), isNull);
       expect(await repo.loadAccountId(), isNull);
       expect(await repo.load(AiProvider.groq), 'groq-key-1111');
 
       // Switch back to Groq: its key is still there.
-      await tester.ensureVisible(find.byKey(const Key('aiProviderButton')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('aiProviderButton')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('aiProvider-groq')));
-      await tester.pumpAndSettle();
+      await _pick(tester, 'Groq');
       expect(find.text('••••1111'), findsOneWidget);
     },
   );
@@ -254,7 +137,7 @@ void main() {
           tester.view.devicePixelRatio = 1;
           addTearDown(tester.view.reset);
 
-          final container = await _openSettings(tester);
+          final container = await _openAi(tester);
           container.read(styleVariantProvider.notifier).select(variant);
           final vm = container.read(settingsProvider.notifier);
           await vm.setTheme(theme);
@@ -264,11 +147,13 @@ void main() {
 
           await tester.ensureVisible(find.byKey(const Key('accountIdRow')));
           await tester.pumpAndSettle();
-          final aiCard = find.ancestor(
-            of: find.byKey(const Key('aiProviderButton')),
-            matching: find.byType(TitledCard),
-          );
-          expect(find.text('gemma-4-26b-a4b-it'), findsOneWidget);
+          final aiCard = find
+              .ancestor(
+                of: find.byKey(const Key('aiModelRow')),
+                matching: find.byType(Column),
+              )
+              .first;
+          expect(find.text('gemma-4-26b-a4b-it'), findsWidgets);
           expect(tester.takeException(), isNull);
           expect(_overlapsIn(tester, aiCard), isEmpty);
         },
@@ -293,42 +178,19 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('menuButton')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Settings'));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byKey(const Key('aiProviderButton')));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byKey(const Key('aiProviderButton')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('aiProvider-groq')));
-      await tester.pumpAndSettle();
+      await openSettings(tester);
+      await tapKey(tester, 'aiTile');
 
       expect(find.text('••••9999'), findsOneWidget);
       expect(find.byKey(const Key('apiKeyRemove')), findsNothing);
 
       // Save a manual override: masked key updates and Remove appears.
-      await tester.tap(find.byKey(const Key('apiKeyRow')));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.descendant(
-          of: find.byType(CardDialog),
-          matching: find.byType(TextField),
-        ),
-        'gsk-manual-1234',
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, 'Save'));
-      await tester.pumpAndSettle();
+      await _save(tester, 'apiKeyRow', 'gsk-manual-1234');
       expect(find.text('••••1234'), findsOneWidget);
       expect(find.byKey(const Key('apiKeyRemove')), findsOneWidget);
 
       // Remove clears the manual override and falls back to the bundled key.
-      await tester.ensureVisible(find.byKey(const Key('apiKeyRemove')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('apiKeyRemove')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'apiKeyRemove');
       expect(find.text('••••9999'), findsOneWidget);
       expect(find.byKey(const Key('apiKeyRemove')), findsNothing);
     },

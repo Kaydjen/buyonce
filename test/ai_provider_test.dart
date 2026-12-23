@@ -15,7 +15,6 @@ void main() {
   group('AiProvider', () {
     test('exposes expected policies per provider', () {
       expect(AiProvider.google.displayName, 'Google');
-      expect(AiProvider.google.maxReceiptPhotos, 5);
       expect(AiProvider.google.timeout, const Duration(seconds: 10));
       expect(AiProvider.google.requiresAccountId, isFalse);
       expect(AiProvider.google.hasFallback, isTrue);
@@ -26,7 +25,6 @@ void main() {
       ]);
 
       expect(AiProvider.groq.displayName, 'Groq');
-      expect(AiProvider.groq.maxReceiptPhotos, 1);
       expect(AiProvider.groq.timeout, const Duration(seconds: 60));
       expect(AiProvider.groq.requiresAccountId, isFalse);
       expect(AiProvider.groq.hasFallback, isFalse);
@@ -34,7 +32,6 @@ void main() {
       expect(AiProvider.groq.models.single.label, 'qwen3.8-27b');
 
       expect(AiProvider.cloudflare.displayName, 'Cloudflare');
-      expect(AiProvider.cloudflare.maxReceiptPhotos, 5);
       expect(AiProvider.cloudflare.timeout, const Duration(seconds: 60));
       expect(AiProvider.cloudflare.requiresAccountId, isTrue);
       expect(AiProvider.cloudflare.hasFallback, isFalse);

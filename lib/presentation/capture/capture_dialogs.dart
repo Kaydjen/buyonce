@@ -6,7 +6,7 @@ import '../../domain/models/capture.dart';
 import '../../l10n/l10n.dart';
 import '../kit/kit_buttons.dart';
 import '../kit/kit_dialog.dart';
-import '../screens/settings_screen.dart';
+import '../pages/settings_page.dart';
 import '../view_models/settings/gemini_key_view_model.dart';
 import '../widgets/api_key_dialog.dart';
 import 'capture_parts.dart';
@@ -98,7 +98,7 @@ Future<bool> _toSettings(BuildContext context, String title) async {
   );
   if (open && context.mounted) {
     await Navigator.of(context)
-        .push<void>(MaterialPageRoute(builder: (_) => const SettingsScreen()));
+        .push<void>(MaterialPageRoute(builder: (_) => const SettingsPage()));
   }
   return false;
 }

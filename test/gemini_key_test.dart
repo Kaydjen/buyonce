@@ -2,26 +2,24 @@ import 'package:buyonce/core/utils/result.dart';
 import 'package:buyonce/data/repositories/gemini_client.dart';
 import 'package:buyonce/data/repositories/gemini_key_repository.dart';
 import 'package:buyonce/data/services/gemini_key_service.dart';
-import 'package:buyonce/data/services/scripted_gemini_api.dart';
 import 'package:buyonce/domain/models/ai_provider.dart';
 import 'package:buyonce/domain/models/gemini_outcome.dart';
 import 'package:buyonce/main.dart';
 import 'package:buyonce/presentation/view_models/settings/gemini_key_view_model.dart';
-import 'package:buyonce/presentation/widgets/card_dialog.dart';
+import 'package:buyonce/presentation/kit/kit_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'app_rig.dart';
+import 'scripted_gemini_api.dart';
+
 Future<void> openGemini(WidgetTester tester) async {
   await tester.pumpWidget(const ProviderScope(child: BuyOnceApp()));
   await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const Key('menuButton')));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text('Settings'));
-  await tester.pumpAndSettle();
-  await tester.ensureVisible(find.byKey(const Key('apiKeyRow')));
-  await tester.pumpAndSettle();
+  await openSettings(tester);
+  await tapKey(tester, 'aiTile');
 }
 
 void main() {
@@ -183,57 +181,54 @@ void main() {
       expect(api.calls.single.apiKey, 'groq-bundled-2222');
     });
 
-    test(
-      'falls back to bundled keys, allows manual override, and reverts on clear',
-      () async {
-        const bundled = BundledAiKeys(
-          googleApiKey: 'goog-bundled-1111',
-          groqApiKey: 'groq-bundled-2222',
-          cloudflareApiKey: 'cf-bundled-3333',
-          cloudflareAccountId: 'cf-acc-4444',
-        );
-        final service = GeminiKeyService(null, bundled);
-        final repo = GeminiKeyRepository(service);
+    test('falls back to bundled keys, allows manual override, and reverts on clear', () async {
+      const bundled = BundledAiKeys(
+        googleApiKey: 'goog-bundled-1111',
+        groqApiKey: 'groq-bundled-2222',
+        cloudflareApiKey: 'cf-bundled-3333',
+        cloudflareAccountId: 'cf-acc-4444',
+      );
+      final service = GeminiKeyService(null, bundled);
+      final repo = GeminiKeyRepository(service);
 
-        expect(await repo.load(AiProvider.google), 'goog-bundled-1111');
-        expect(await repo.load(AiProvider.groq), 'groq-bundled-2222');
-        expect(await repo.load(AiProvider.cloudflare), 'cf-bundled-3333');
-        expect(await repo.loadAccountId(), 'cf-acc-4444');
+      expect(await repo.load(AiProvider.google), 'goog-bundled-1111');
+      expect(await repo.load(AiProvider.groq), 'groq-bundled-2222');
+      expect(await repo.load(AiProvider.cloudflare), 'cf-bundled-3333');
+      expect(await repo.loadAccountId(), 'cf-acc-4444');
 
-        final cfCreds = await repo.loadCredentials(AiProvider.cloudflare);
-        expect(cfCreds.bundledOnly, isTrue);
-        expect(cfCreds.canRemove, isFalse);
-        expect(cfCreds.isConfigured(AiProvider.cloudflare), isTrue);
+      final cfCreds = await repo.loadCredentials(AiProvider.cloudflare);
+      expect(cfCreds.bundledOnly, isTrue);
+      expect(cfCreds.canRemove, isFalse);
+      expect(cfCreds.isConfigured(AiProvider.cloudflare), isTrue);
 
-        // Manual override replaces the bundled key and can be removed.
-        await repo.save('groq-manual-9999', provider: AiProvider.groq);
-        expect(await repo.load(AiProvider.groq), 'groq-manual-9999');
-        final overridden = await repo.loadCredentials(AiProvider.groq);
-        expect(overridden.bundledOnly, isFalse);
-        expect(overridden.canRemove, isTrue);
+      // Manual override replaces the bundled key and can be removed.
+      await repo.save('groq-manual-9999', provider: AiProvider.groq);
+      expect(await repo.load(AiProvider.groq), 'groq-manual-9999');
+      final overridden = await repo.loadCredentials(AiProvider.groq);
+      expect(overridden.bundledOnly, isFalse);
+      expect(overridden.canRemove, isTrue);
 
-        // Clearing the stored override reverts cleanly to the bundled key.
-        await repo.clear(AiProvider.groq);
-        expect(await repo.load(AiProvider.groq), 'groq-bundled-2222');
-        final reverted = await repo.loadCredentials(AiProvider.groq);
-        expect(reverted.bundledOnly, isTrue);
-        expect(reverted.canRemove, isFalse);
+      // Clearing the stored override reverts cleanly to the bundled key.
+      await repo.clear(AiProvider.groq);
+      expect(await repo.load(AiProvider.groq), 'groq-bundled-2222');
+      final reverted = await repo.loadCredentials(AiProvider.groq);
+      expect(reverted.bundledOnly, isTrue);
+      expect(reverted.canRemove, isFalse);
 
-        // GeminiClient uses bundled keys when secure storage is empty.
-        final api = ScriptedGeminiApi((_) => ScriptedGeminiApi.groqText('{}'));
-        final client = GeminiClient(
-          api,
-          service,
-          provider: () => AiProvider.groq,
-        );
-        final outcome = await client.generate(
-          const GeminiRequest(prompt: 'hi', schema: {}),
-          AiProvider.groq.orderedModels(null),
-        );
-        expect(outcome, isA<GeminiOk>());
-        expect(api.calls.single.apiKey, 'groq-bundled-2222');
-      },
-    );
+      // GeminiClient uses bundled keys when secure storage is empty.
+      final api = ScriptedGeminiApi((_) => ScriptedGeminiApi.groqText('{}'));
+      final client = GeminiClient(
+        api,
+        service,
+        provider: () => AiProvider.groq,
+      );
+      final outcome = await client.generate(
+        const GeminiRequest(prompt: 'hi', schema: {}),
+        AiProvider.groq.orderedModels(null),
+      );
+      expect(outcome, isA<GeminiOk>());
+      expect(api.calls.single.apiKey, 'groq-bundled-2222');
+    });
   });
 
   test('maskedKey shows only the last four characters', () {
@@ -244,31 +239,23 @@ void main() {
     tester,
   ) async {
     await openGemini(tester);
-    expect(find.text('AI'), findsOneWidget);
-    expect(find.byKey(const Key('aiProviderButton')), findsOneWidget);
-    expect(find.byKey(const Key('aiModelButton')), findsOneWidget);
+    expect(find.byKey(const Key('aiModelRow')), findsOneWidget);
     expect(find.text('Add'), findsOneWidget);
     expect(find.byKey(const Key('apiKeyRemove')), findsNothing);
 
     await tester.tap(find.byKey(const Key('apiKeyRow')));
     await tester.pumpAndSettle();
-    final field = find.descendant(
-      of: find.byType(CardDialog),
-      matching: find.byType(TextField),
-    );
     // A key with a space inside is refused and the dialog stays.
-    await tester.enterText(field, 'bad key');
+    await tester.enterText(dialogField, 'bad key');
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Save'));
-    await tester.pumpAndSettle();
+    await tapDialog(tester, 'Save');
     expect(find.text('That is not an API key'), findsOneWidget);
-    expect(find.byType(CardDialog), findsOneWidget);
+    expect(find.byType(KitDialog), findsOneWidget);
 
-    await tester.enterText(field, ' AIza-test-key-1234 ');
+    await tester.enterText(dialogField, ' AIza-test-key-1234 ');
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Save'));
-    await tester.pumpAndSettle();
-    expect(find.byType(CardDialog), findsNothing);
+    await tapDialog(tester, 'Save');
+    expect(find.byType(KitDialog), findsNothing);
     expect(find.text('••••1234'), findsOneWidget);
     expect(find.text('AIza-test-key-1234'), findsNothing);
     final container = ProviderScope.containerOf(
@@ -285,6 +272,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Add'), findsOneWidget);
     expect(find.byKey(const Key('apiKeyRemove')), findsNothing);
-    expect(await container.read(geminiKeyRepositoryProvider).load(AiProvider.groq), isNull);
+    expect(
+      await container.read(geminiKeyRepositoryProvider).load(AiProvider.groq),
+      isNull,
+    );
   });
 }

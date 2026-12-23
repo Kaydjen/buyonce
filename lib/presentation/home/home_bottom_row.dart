@@ -18,13 +18,12 @@ import 'home_notice.dart';
 
 /// Menu, camera and microphone, and on the right what can be sent.
 class HomeBottomRow extends StatelessWidget {
-  const HomeBottomRow({super.key, this.onDebugMenu, this.onDebugSend});
+  const HomeBottomRow({super.key, this.onDebugMenu});
 
   static const height = 10 + KitSize.fab + 22;
 
-  /// Debug builds only: long presses on the two side tiles.
+  /// Debug builds only: a long press on the menu tile.
   final VoidCallback? onDebugMenu;
-  final VoidCallback? onDebugSend;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -32,16 +31,15 @@ class HomeBottomRow extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(28, 10, 28, 22),
     child: Row(
       children: [
-        _Quiet(child: _debugHold(const _MenuTile(), onDebugMenu)),
+        _Quiet(child: _debugMenuHold(const _MenuTile())),
         const Expanded(child: Center(child: CaptureButtons())),
-        _Quiet(child: _debugHold(const SendTile(), onDebugSend)),
+        const _Quiet(child: SendTile()),
       ],
     ),
   );
 
-  static Widget _debugHold(Widget child, VoidCallback? onHold) =>
-      kDebugMode && onHold != null
-      ? GestureDetector(onLongPress: onHold, child: child)
+  Widget _debugMenuHold(Widget child) => kDebugMode && onDebugMenu != null
+      ? GestureDetector(onLongPress: onDebugMenu, child: child)
       : child;
 }
 

@@ -1,3 +1,4 @@
+import 'package:buyonce/data/services/camera_permission.dart';
 import 'package:buyonce/data/services/receipt_camera.dart';
 import 'package:buyonce/data/repositories/receipt_alias_repository.dart';
 import 'package:buyonce/data/services/microphone_permission.dart';
@@ -5,13 +6,18 @@ import 'package:buyonce/domain/models/ai_provider.dart';
 import 'package:buyonce/domain/models/amount.dart';
 import 'package:buyonce/domain/models/capture.dart';
 import 'package:buyonce/domain/models/gemini_outcome.dart';
+import 'package:buyonce/domain/models/product.dart';
 import 'package:buyonce/domain/models/receipt_matching.dart';
 import 'package:buyonce/presentation/capture/new_product_card.dart';
+import 'package:buyonce/presentation/view_models/capture/capture_context.dart';
 import 'package:buyonce/presentation/view_models/capture/voice_view_model.dart';
 import 'package:buyonce/presentation/view_models/groups/groups_view_model.dart';
+import 'package:buyonce/presentation/view_models/list/list_state.dart';
+import 'package:buyonce/presentation/view_models/list/list_view_model.dart';
 import 'package:buyonce/presentation/view_models/session/session.dart';
 import 'package:buyonce/presentation/home/home_notice.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'capture_rig.dart';
@@ -19,6 +25,24 @@ import 'capture_rig.dart';
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.tap(finder);
   await tester.pumpAndSettle();
+}
+
+class _Products extends ListViewModel {
+  @override
+  Future<ListState> build() async => const ListState(
+    products: [
+      Product(id: 'a', groupId: 'g', name: 'Rare', position: 1),
+      Product(id: 'b', groupId: 'g', name: 'Often', position: 2, usage: 9),
+      Product(
+        id: 'c',
+        groupId: 'g',
+        name: 'Wanted',
+        position: 3,
+        planned: true,
+      ),
+      Product(id: 'd', groupId: 'g', name: 'Sometimes', position: 4, usage: 3),
+    ],
+  );
 }
 
 void main() {
@@ -348,6 +372,68 @@ void main() {
     await _tap(tester, find.byKey(const Key('captureCamera')));
     expect(find.text('Allow access'), findsWidgets);
   });
+
+  testWidgets('refused for good: the settings open, the camera on return', (
+    tester,
+  ) async {
+    final rig = CaptureRig(
+      cameraError: CameraError.denied,
+      cameraPermission: ScriptedCameraPermission([
+        CameraPermission.permanentlyDenied,
+      ]),
+    );
+    await rig.open(tester);
+    await _tap(tester, find.byKey(const Key('captureCamera')));
+    await _tap(tester, find.text('Allow access').last);
+    expect(rig.cameraPermission.settingsOpened, 1);
+    expect(rig.camera.opened, 0);
+
+    // The user allows it there and comes back.
+    rig.camera.error = null;
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+    expect(rig.camera.opened, 1);
+  });
+
+  testWidgets('a system question neither reopens nor closes the camera', (
+    tester,
+  ) async {
+    final rig = CaptureRig();
+    await rig.open(tester);
+    await _tap(tester, find.byKey(const Key('captureCamera')));
+    // Such a question only makes the app inactive and active again.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(rig.camera.opened, 1);
+    expect(rig.camera.closed, isFalse);
+  });
+
+  test(
+    'a reading is told what is wanted first, then what is bought most',
+    () async {
+      final container = ProviderContainer(
+        overrides: [listViewModelProvider.overrideWith(_Products.new)],
+      );
+      addTearDown(container.dispose);
+      await container.read(listViewModelProvider.future);
+      expect(container.read(Provider(captureCatalog)), [
+        'Wanted',
+        'Often',
+        'Sometimes',
+        'Rare',
+      ]);
+    },
+  );
 
   testWidgets('a row opens its card: amount, then back to it, then Skip', (
     tester,

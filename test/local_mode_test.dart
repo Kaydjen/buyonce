@@ -12,7 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'account_test.dart' show pumpApp, tapKey;
+import 'app_rig.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -23,14 +23,14 @@ void main() {
     await pumpApp(tester, seed: false);
     expect(find.byKey(const Key('signIn')), findsOneWidget);
     await tapKey(tester, 'continueLocal');
-    expect(find.byKey(const Key('menuButton')), findsOneWidget);
+    expect(find.byKey(const Key('menuTile')), findsOneWidget);
     expect((await SharedPreferences.getInstance()).getBool('localMode'), true);
 
     // A new app start with the same stored values: no login screen.
     await tester.pumpWidget(const SizedBox());
     await pumpApp(tester, seed: false);
     expect(find.byKey(const Key('signIn')), findsNothing);
-    expect(find.byKey(const Key('menuButton')), findsOneWidget);
+    expect(find.byKey(const Key('menuTile')), findsOneWidget);
   });
 
   testWidgets('a slow read of the stored choice shows a loader, not the login '

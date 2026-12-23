@@ -3,7 +3,7 @@ import 'package:buyonce/core/theme/style_variant.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'widget_test.dart' show openMenu, pumpApp;
+import 'app_rig.dart';
 
 void main() {
   test('no style brings back the Material ripple', () {
@@ -20,7 +20,7 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
-    await openMenu(tester, 'Settings');
+    await openSettings(tester);
     for (final key in ['autoSendSwitch', 'autoSendPeriod']) {
       final row = find.byKey(Key(key));
       final theme = Theme.of(tester.element(row));

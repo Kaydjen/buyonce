@@ -4,6 +4,7 @@ import 'package:buyonce/data/services/in_memory_list_service.dart';
 import 'package:buyonce/data/services/service_providers.dart';
 import 'package:buyonce/domain/models/app_settings.dart';
 import 'package:buyonce/main.dart';
+import 'package:buyonce/presentation/kit/deck/card_deck.dart';
 import 'package:buyonce/presentation/view_models/settings/settings_view_model.dart';
 import 'package:buyonce/presentation/view_models/settings/style_variant_view_model.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +12,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'app_rig.dart';
 
 /// Texts that are drawn on top of each other (a title under its button): not an overflow,
 /// so the other layout tests do not see it.
@@ -80,20 +83,17 @@ void main() {
               }
             }
 
-            check('shop');
-            await tester.tap(find.byKey(const Key('tabPlan')));
-            await tester.pumpAndSettle();
             check('plan');
-            await tester.tap(find.byKey(const Key('groupButton')));
+            tester
+                .widget<CardDeck>(find.byType(CardDeck))
+                .controller!
+                .animateTo(DeckSide.left);
             await tester.pumpAndSettle();
-            check('group sheet');
-            tester.state<NavigatorState>(find.byType(Navigator).first).pop();
-            await tester.pumpAndSettle();
-            await tester.tap(find.byKey(const Key('menuButton')));
-            await tester.pumpAndSettle();
+            check('all products');
+            await openMenu(tester);
             check('menu');
-            tester.state<NavigatorState>(find.byType(Navigator).first).pop();
-            await tester.pumpAndSettle();
+            await tapText(tester, shownGroup(tester));
+            check('groups');
             expect(problems, isEmpty);
           },
         );

@@ -92,13 +92,16 @@ class CaptureRig {
     ScriptedVoiceRecorder? recorder,
     MicrophonePermission microphonePermission = MicrophonePermission.granted,
     this.cameraError,
-  }) : recorder =
+    ScriptedCameraPermission? cameraPermission,
+  }) : cameraPermission = cameraPermission ?? ScriptedCameraPermission(),
+       recorder =
            recorder ?? ScriptedVoiceRecorder(audio: Uint8List.fromList([1, 2])),
        microphone = ScriptedMicrophonePermission(microphonePermission);
 
   final ScriptedVoiceRecorder recorder;
   final ScriptedMicrophonePermission microphone;
   final CameraError? cameraError;
+  final ScriptedCameraPermission cameraPermission;
   final reading = ScriptedCapture();
   late final camera = ScriptedReceiptCamera([
     picture,
@@ -112,7 +115,7 @@ class CaptureRig {
     voiceRecorderProvider.overrideWithValue(recorder),
     microphonePermissionProvider.overrideWithValue(microphone),
     receiptCameraProvider.overrideWithValue(camera),
-    cameraPermissionProvider.overrideWithValue(ScriptedCameraPermission()),
+    cameraPermissionProvider.overrideWithValue(cameraPermission),
     photoServiceProvider.overrideWithValue(ScriptedPhotoService(const [])),
   ];
 

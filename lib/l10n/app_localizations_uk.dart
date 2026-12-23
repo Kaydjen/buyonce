@@ -19,9 +19,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String get tabPlan => 'План';
 
   @override
-  String get tabShop => 'Магазин';
-
-  @override
   String get delete => 'Видалити';
 
   @override
@@ -32,9 +29,6 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get nameHint => 'Ім’я';
-
-  @override
-  String get search => 'Пошук';
 
   @override
   String get save => 'Зберегти';
@@ -64,22 +58,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String get failedToLoad => 'Не вдалося завантажити';
 
   @override
-  String get addProductsTitle => 'Додати продукти';
-
-  @override
-  String addCount(int count) {
-    return 'Додати $count';
-  }
-
-  @override
-  String removeProductTooltip(String name) {
-    return 'Прибрати $name';
-  }
-
-  @override
-  String get members => 'Учасники';
-
-  @override
   String get owner => 'Власник';
 
   @override
@@ -90,9 +68,6 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get copyCode => 'Скопіювати код';
-
-  @override
-  String get muteNotifications => 'Вимкнути сповіщення';
 
   @override
   String get leaveGroup => 'Вийти з групи';
@@ -176,18 +151,8 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String sentCount(int n) {
-    return 'Повідомлено: $n';
-  }
-
-  @override
   String doneCount(int n) {
     return 'Куплено: $n';
-  }
-
-  @override
-  String notifiedCount(int n) {
-    return 'Попросили: $n';
   }
 
   @override
@@ -203,40 +168,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get notify => 'Попросити купити';
 
   @override
-  String get toBuy => 'Треба купити';
-
-  @override
-  String get toBuyWord => 'до купівлі';
-
-  @override
-  String get frequent => 'Часті';
-
-  @override
   String get select => 'Що купити';
-
-  @override
-  String addQuery(String query) {
-    return 'Додати «$query»';
-  }
-
-  @override
-  String get find => 'Знайти';
-
-  @override
-  String get closeSearch => 'Закрити пошук';
-
-  @override
-  String shoppingTaken(String name, int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$n товару',
-      many: '$n товарів',
-      few: '$n товари',
-      one: '$n товар',
-    );
-    return '$name зараз у магазині. Відмічено: $_temp0';
-  }
 
   @override
   String get menu => 'Меню';
@@ -254,25 +186,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String get settings => 'Налаштування';
 
   @override
-  String get newLabel => 'Нові товари';
-
-  @override
-  String newBy(String authors) {
-    return 'Нове від: $authors';
-  }
-
-  @override
-  String get markAll => 'Відмітити всі';
-
-  @override
-  String alreadyBoughtBy(String name) {
-    return 'Це вже куплено: $name';
-  }
-
-  @override
-  String get youAlreadyBought => 'Ви вже купили це';
-
-  @override
   String get signInWithGoogle => 'Увійти через Google';
 
   @override
@@ -282,9 +195,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String enterNameLength(int max) {
     return 'Введіть від 1 до $max символів';
   }
-
-  @override
-  String get sending => 'Повідомлення';
 
   @override
   String get autoSend => 'Повідомляти автоматично';
@@ -308,12 +218,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String get language => 'Мова';
 
   @override
-  String get account => 'Обліковий запис';
-
-  @override
-  String get about => 'Про застосунок';
-
-  @override
   String secondsShort(int n) {
     return '$n с';
   }
@@ -322,9 +226,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String minutesShort(int n) {
     return '$n хв';
   }
-
-  @override
-  String get googleAccount => 'Обліковий запис Google';
 
   @override
   String get signOut => 'Вийти';
@@ -350,21 +251,6 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get failedDeleteAccount => 'Не вдалося видалити обліковий запис';
-
-  @override
-  String autoInSeconds(int n) {
-    return 'Надішлеться через $n с';
-  }
-
-  @override
-  String autoInMinutes(int n) {
-    return 'Надішлеться через $n хв';
-  }
-
-  @override
-  String autoAt(String time) {
-    return 'Надішлеться о $time';
-  }
 
   @override
   String get enterName => 'Введіть назву';
@@ -400,26 +286,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get groupSettings => 'Налаштування групи';
 
   @override
-  String noticeBought(String name, String items) {
-    return '$name: куплено $items';
-  }
-
-  @override
-  String noticeNeeded(String name, String items) {
-    return '$name: потрібно $items';
-  }
-
-  @override
-  String get recent => 'Останні';
-
-  @override
   String get deleted => 'Видалені';
-
-  @override
-  String get pin => 'Зробити шаблоном';
-
-  @override
-  String get unpin => 'Прибрати з шаблонів';
 
   @override
   String get couldntSignIn => 'Не вдалося увійти';
@@ -457,15 +324,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get ai => 'ШІ';
 
   @override
-  String productDeleted(String name) {
-    return 'Видалено: $name';
-  }
-
-  @override
   String get nameTaken => 'Вже є в списку';
-
-  @override
-  String get moveProduct => 'Перемістити';
 
   @override
   String get archive => 'Архів';
@@ -478,23 +337,6 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get couldntSavePhoto => 'Не вдалося зберегти фото';
-
-  @override
-  String modelLimitReached(String model) {
-    return '$model: ліміт вичерпано';
-  }
-
-  @override
-  String get allModelsLimited => 'Ліміти всіх моделей вичерпано';
-
-  @override
-  String get couldntNameItem => 'Не вдалося назвати предмет';
-
-  @override
-  String get scanReceiptTooltip => 'Сканувати чек';
-
-  @override
-  String get readReceipt => 'Прочитати';
 
   @override
   String get cameraDenied => 'Немає доступу до камери';
@@ -530,60 +372,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get couldntOpenPhoto => 'Не вдалося відкрити фото';
 
   @override
-  String readingReceipt(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Читаю чеки…',
-      one: 'Читаю чек…',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get stillReading => 'Ще читаю, зачекайте';
-
-  @override
-  String get discardPhotos => 'Викинути фото?';
-
-  @override
-  String get discard => 'Викинути';
-
-  @override
-  String get readingLimitReached => 'Ліміт читання вичерпано';
-
-  @override
   String get retakePhoto => 'Перезняти';
-
-  @override
-  String receiptPhotoSlot(int n) {
-    return 'Фото $n';
-  }
-
-  @override
-  String get couldntReadReceipt => 'Не вдалося прочитати чек';
-
-  @override
-  String get receiptTitle => 'Чек';
-
-  @override
-  String get receiptNoneOfThese => 'Жоден з цих';
-
-  @override
-  String get receiptViewTooltip => 'Фото чека';
-
-  @override
-  String receiptCheckItems(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count товару',
-      many: '$count товарів',
-      few: '$count товари',
-      one: '$count товар',
-    );
-    return 'Перевірте $_temp0';
-  }
 
   @override
   String receiptIsThisYour(String name) {
@@ -591,61 +380,7 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get receiptNoOther => 'Ні, інше';
-
-  @override
   String get receiptYes => 'Так';
-
-  @override
-  String receiptOtherAnswer(String name) {
-    return 'Інше: $name';
-  }
-
-  @override
-  String get receiptNotOnList => 'Немає в списку';
-
-  @override
-  String get receiptAllYes => 'Усі так';
-
-  @override
-  String get receiptNext => 'Далі';
-
-  @override
-  String get receiptLeaveTitle => 'Вийти без відмітки?';
-
-  @override
-  String get receiptLeave => 'Вийти';
-
-  @override
-  String get receiptFoundTitle => 'Знайдено в чеку';
-
-  @override
-  String get receiptAlreadyMarked => 'Вже відмічено купленими';
-
-  @override
-  String get receiptAddsNew => 'Нові товари додадуться до списку';
-
-  @override
-  String get receiptFromList => 'Знайомі товари';
-
-  @override
-  String get receiptNotFromList => 'Нові товари';
-
-  @override
-  String receiptOfCount(int ticked, int total) {
-    return '$ticked з $total';
-  }
-
-  @override
-  String markAsBought(int count) {
-    return 'Відмітити купленими: $count';
-  }
-
-  @override
-  String get nothingToMark => 'Нічого відмічати';
-
-  @override
-  String get couldntMark => 'Не вдалося відмітити';
 
   @override
   String apiKeyRejected(String provider) {
@@ -698,12 +433,6 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get unitMl => 'мл';
-
-  @override
-  String get unitWeight => 'кг/г';
-
-  @override
-  String get unitVolume => 'л/мл';
 
   @override
   String get allProducts => 'Усі продукти';
@@ -886,9 +615,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String get limitTryLater => 'Ліміт вичерпано. Спробуйте пізніше.';
 
   @override
-  String get apiKeyNeeded => 'Додайте ключ API';
-
-  @override
   String foundCount(int n) {
     return 'Знайдено $n';
   }
@@ -974,9 +700,6 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get inTemplates => 'У шаблонах';
-
-  @override
-  String get updateAvailable => 'Є оновлення';
 
   @override
   String get unread => 'Непрочитане';

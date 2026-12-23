@@ -16,12 +16,16 @@ import '../kit/kit_icons.dart';
 import '../screens/receipt_scan_format.dart';
 import '../view_models/capture/photo_view_model.dart';
 import '../view_models/groups/groups_view_model.dart';
-import '../view_models/receipt/receipt_scan_view_model.dart';
 import '../view_models/session/session.dart';
 import 'capture_dialogs.dart';
 import 'capture_parts.dart';
 
 enum _Cam { opening, live, denied, unavailable }
+
+/// Long side of a gallery photo: the small print of a receipt needs more than an item
+/// photo.
+const _photoSide = 2048.0;
+const _photoQuality = 85;
 
 /// The camera for one photo of a receipt or of products: gallery, shutter and lamp,
 /// after the shot "Retake" and "Recognize" in their place. Pops with what was found;
@@ -151,11 +155,7 @@ class _CameraCaptureState extends ConsumerState<CameraCaptureScreen>
   Future<void> _gallery() async {
     final picked = await ref
         .read(photoServiceProvider)
-        .pickFromGallery(
-          maxSide: ReceiptScanViewModel.photoSide,
-          quality: ReceiptScanViewModel.photoQuality,
-          limit: 1,
-        );
+        .pickFromGallery(maxSide: _photoSide, quality: _photoQuality, limit: 1);
     if (!mounted) return;
     switch (picked) {
       case Ok(:final value):

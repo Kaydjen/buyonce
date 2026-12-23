@@ -21,30 +21,6 @@ Future<Uint8List?> fitProductPhoto(
   return compute(_shrink, (bytes, maxBytes));
 }
 
-/// The long side and quality of the copy the name model reads (smaller is faster).
-const namePhotoSide = 768;
-const namePhotoQuality = 80;
-
-/// A smaller copy of [bytes] for the name model; the original when it cannot be read
-/// or is already small.
-Future<Uint8List> forNameModel(Uint8List bytes) async {
-  // Already about the size of the smaller copy: nothing to gain, no isolate.
-  if (bytes.length <= 120 * 1024) return bytes;
-  final out = await compute(_forNames, bytes);
-  return out ?? bytes;
-}
-
-Uint8List? _forNames(Uint8List bytes) {
-  final decoded = img.decodeImage(bytes);
-  if (decoded == null) return null;
-  final side = math.max(decoded.width, decoded.height);
-  if (side <= namePhotoSide) return null;
-  final scaled = decoded.width >= decoded.height
-      ? img.copyResize(decoded, width: namePhotoSide)
-      : img.copyResize(decoded, height: namePhotoSide);
-  return Uint8List.fromList(img.encodeJpg(scaled, quality: namePhotoQuality));
-}
-
 Uint8List? _shrink((Uint8List, int) job) {
   final (bytes, maxBytes) = job;
   final decoded = img.decodeImage(bytes);

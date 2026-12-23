@@ -15,9 +15,10 @@ import 'package:buyonce/domain/models/trip_mark.dart';
 import 'package:buyonce/main.dart';
 import 'package:buyonce/presentation/view_models/history/history_days.dart';
 import 'package:buyonce/presentation/widgets/money_text.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'app_rig.dart' show openMenu;
 
 Money pln(int minor) => Money(minor, 'PLN');
 
@@ -213,11 +214,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('menuButton')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('History'));
-    await tester.pumpAndSettle();
-    expect(find.text('x3'), findsOneWidget);
+    await openMenu(tester, 'History');
+    expect(find.text('3 pcs'), findsOneWidget);
     expect(find.textContaining(r'$12.34'), findsOneWidget);
     expect(find.text('Corner Shop'), findsOneWidget);
     expect(find.text(r'$17.34'), findsOneWidget);
@@ -271,10 +269,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('menuButton')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('History'));
-      await tester.pumpAndSettle();
+      await openMenu(tester, 'History');
       expect(tester.takeException(), isNull);
     },
   );

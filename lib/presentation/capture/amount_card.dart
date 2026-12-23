@@ -11,7 +11,15 @@ import '../kit/kit_buttons.dart';
 import '../kit/kit_dialog.dart';
 import '../kit/kit_icons.dart';
 import '../kit/kit_switches.dart';
-import '../widgets/amount_editor.dart' show stepSize;
+
+/// The next size up or down: steps of 50 below 1000 (a 150 g cheese, a 450 ml yoghurt),
+/// 100 up to 5000, then 500. 0 means not set.
+int stepSize(int value, {required bool up}) {
+  final step = up
+      ? (value < 1000 ? 50 : (value < 5000 ? 100 : 500))
+      : (value <= 1000 ? 50 : (value <= 5000 ? 100 : 500));
+  return (up ? value + step : value - step).clamp(0, Amount.maxGrams);
+}
 
 /// The "Amount" card. Null when it was left without "Done".
 Future<Amount?> showAmountCard(

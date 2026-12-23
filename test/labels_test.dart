@@ -9,6 +9,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_rig.dart' show openGroupSettings;
+
 const _step = Duration(milliseconds: 10);
 
 Future<ProviderContainer> _pump(
@@ -34,57 +36,30 @@ Future<ProviderContainer> _pump(
   return container;
 }
 
-/// Every tooltip a screen reader can announce on the current screen (needs
-/// `ensureSemantics`).
-Set<String> _announced(WidgetTester tester) => {
-  for (final node in tester.semantics.simulatedAccessibilityTraversal())
-    if (node.tooltip.isNotEmpty) node.tooltip,
-};
-
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   // Flat (design 1) and soft (design 7) build their icon buttons differently.
   for (final variant in [StyleVariant.d1, StyleVariant.d7]) {
     group('icon-only buttons are named in design ${variant.label}', () {
-      testWidgets('Shop and Plan', (tester) async {
+      testWidgets('the main screen', (tester) async {
         final handle = tester.ensureSemantics();
         await _pump(tester, variant);
-        // The update check finishes: the menu button says so.
+        // The update check finishes: the menu tile says so.
         await tester.pump(_step * 3);
         await tester.pumpAndSettle();
-
-        expect(
-          _announced(tester),
-          containsAll(['Menu, update available', 'Search']),
-        );
-
-        await tester.tap(find.byKey(const Key('tabPlan')));
-        await tester.pumpAndSettle();
-        expect(
-          _announced(tester),
-          containsAll([
-            // The flat top bar has a text button "Add", nothing to name.
-            if (variant == StyleVariant.d7) 'Add products',
-            'Search',
-            'Menu, update available',
-          ]),
-        );
-
-        await tester.tap(find.byKey(const Key('findButton')));
-        await tester.pumpAndSettle();
-        expect(_announced(tester), contains('Close search'));
+        expect(find.bySemanticsLabel('Menu, update available'), findsOneWidget);
+        expect(find.bySemanticsLabel('Send'), findsOneWidget);
         handle.dispose();
       });
 
-      testWidgets('group screen', (tester) async {
+      testWidgets('group settings', (tester) async {
         final handle = tester.ensureSemantics();
         await _pump(tester, variant);
-        await tester.tap(find.byKey(const Key('groupButton')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Group settings'));
-        await tester.pumpAndSettle();
-        expect(_announced(tester), contains('Copy code'));
+        await openGroupSettings(tester);
+        for (final label in ['Copy code', 'Rename group']) {
+          expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
+        }
         handle.dispose();
       });
     });

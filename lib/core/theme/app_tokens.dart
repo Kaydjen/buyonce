@@ -17,29 +17,16 @@ class AppTokens extends ThemeExtension<AppTokens> {
     required this.muted,
     required this.accent,
     required this.needMark,
-    this.radiusChip = 16,
     this.radiusField = 12,
     this.radiusCard = 14,
-    this.radiusRow = 0,
     this.inset = 0,
-    this.pillTabs = false,
-    this.headerTone = true,
     this.radiusButton = 999,
     this.gutter = 16,
-    this.rowPad = 8,
     this.lineWidth = 1,
-    this.barWidth = 4,
-    this.tabBarWidth = 3,
-    this.floatTabs = false,
     this.displayOnControls = true,
-    this.bigHeader = false,
-    this.compactTabs = false,
-    this.floatLift = 76,
     this.depth = 0,
     this.shadowBlur = 1.8,
-    this.needDot = false,
     this.accentAsText = true,
-    this.cardButtons = false,
     this.shadowLight,
     this.shadowDark,
     this.shadowLightScale = 1,
@@ -47,7 +34,6 @@ class AppTokens extends ThemeExtension<AppTokens> {
     this.sheen,
     this.accentInk,
     this.headingSize = 22,
-    this.tabHeight = 36,
     this.captionSpacing,
     this.fontFamily,
     this.titleWeight = FontWeight.w500,
@@ -73,50 +59,22 @@ class AppTokens extends ThemeExtension<AppTokens> {
   /// The mark of a needed product in Plan.
   final Color needMark;
 
-  final double radiusChip;
   final double radiusField;
 
   final double radiusCard;
 
-  /// Corner radius of a tinted (taken) row; rows are inset by [inset] so it shows.
-  final double radiusRow;
   final double inset;
 
-  /// The bottom switcher is a floating pill, the header band a rounded card.
-  final bool pillTabs;
-
-  /// The Shop top bar sits on a tint plate that the Plan bar lacks.
-  final bool headerTone;
   final double radiusButton;
 
   /// Side padding of screens.
   final double gutter;
 
-  /// Vertical padding inside a product row.
-  final double rowPad;
-
   /// Thickness of dividers and outlines.
   final double lineWidth;
 
-  /// Thickness of the needed-product bar and of the selected-tab bar.
-  final double barWidth;
-  final double tabBarWidth;
-
-  /// The mode switcher is two levitating buttons over the list, which fades out toward
-  /// the bottom edge (needs [pillTabs]).
-  final bool floatTabs;
-
   /// Buttons, tabs and small labels use [displayFamily]; otherwise [fontFamily].
   final bool displayOnControls;
-
-  /// The top bar is a large tappable heading with plain icons, no buttons.
-  final bool bigHeader;
-
-  /// The floating switcher is as wide and as tall as its two tabs.
-  final bool compactTabs;
-
-  /// How far the Send button rises above the bottom edge to clear the floating switcher.
-  final double floatLift;
 
   /// Soft-UI depth: the offset of the raised shadows (the blur is 1.8 times that); 0 = flat.
   final double depth;
@@ -124,15 +82,10 @@ class AppTokens extends ThemeExtension<AppTokens> {
   /// Blur of a raised shadow as a multiple of its offset.
   final double shadowBlur;
 
-  /// Needed products in Plan carry a glowing dot, not a bar.
-  final bool needDot;
-
   /// The accent may colour text. Off: text stays neutral and the accent shows only as a
   /// small dot (an orange text on a light page is muddy or too faint).
   final bool accentAsText;
 
-  /// Buttons in card titles ("Mark all", search) are small raised plates.
-  final bool cardButtons;
   final Color? shadowLight;
   final Color? shadowDark;
 
@@ -156,15 +109,8 @@ class AppTokens extends ThemeExtension<AppTokens> {
   /// Font size of the heading in the top bar and of app bar titles.
   final double headingSize;
 
-  /// Height of a tab of the compact switcher.
-  final double tabHeight;
-
   /// Letter spacing of card titles; the title spacing when null.
   final double? captionSpacing;
-
-  /// Room above the first card of a scrolling screen, so its soft shadow is not cut by
-  /// the top edge of the list (the light one reaches about 2.5 times the depth up).
-  double get listTopPadding => depth > 0 ? depth * 3 : 8;
 
   /// The two soft shadows of a raised shape (light from the top left); none when flat.
   List<BoxShadow> raised([double scale = 1]) {
@@ -220,29 +166,16 @@ class AppTokens extends ThemeExtension<AppTokens> {
     Color? muted,
     Color? accent,
     Color? needMark,
-    double? radiusChip,
     double? radiusField,
     double? radiusCard,
-    double? radiusRow,
     double? inset,
-    bool? pillTabs,
-    bool? headerTone,
     double? radiusButton,
     double? gutter,
-    double? rowPad,
     double? lineWidth,
-    double? barWidth,
-    double? tabBarWidth,
-    bool? floatTabs,
     bool? displayOnControls,
-    bool? bigHeader,
-    bool? compactTabs,
-    double? floatLift,
     double? depth,
     double? shadowBlur,
-    bool? needDot,
     bool? accentAsText,
-    bool? cardButtons,
     Color? shadowLight,
     Color? shadowDark,
     double? shadowLightScale,
@@ -250,7 +183,6 @@ class AppTokens extends ThemeExtension<AppTokens> {
     Color? sheen,
     Color? accentInk,
     double? headingSize,
-    double? tabHeight,
     double? captionSpacing,
     String? fontFamily,
     FontWeight? titleWeight,
@@ -268,29 +200,16 @@ class AppTokens extends ThemeExtension<AppTokens> {
     muted: muted ?? this.muted,
     accent: accent ?? this.accent,
     needMark: needMark ?? this.needMark,
-    radiusChip: radiusChip ?? this.radiusChip,
     radiusField: radiusField ?? this.radiusField,
     radiusCard: radiusCard ?? this.radiusCard,
-    radiusRow: radiusRow ?? this.radiusRow,
     inset: inset ?? this.inset,
-    pillTabs: pillTabs ?? this.pillTabs,
-    headerTone: headerTone ?? this.headerTone,
     radiusButton: radiusButton ?? this.radiusButton,
     gutter: gutter ?? this.gutter,
-    rowPad: rowPad ?? this.rowPad,
     lineWidth: lineWidth ?? this.lineWidth,
-    barWidth: barWidth ?? this.barWidth,
-    tabBarWidth: tabBarWidth ?? this.tabBarWidth,
-    floatTabs: floatTabs ?? this.floatTabs,
     displayOnControls: displayOnControls ?? this.displayOnControls,
-    bigHeader: bigHeader ?? this.bigHeader,
-    compactTabs: compactTabs ?? this.compactTabs,
-    floatLift: floatLift ?? this.floatLift,
     depth: depth ?? this.depth,
     shadowBlur: shadowBlur ?? this.shadowBlur,
-    needDot: needDot ?? this.needDot,
     accentAsText: accentAsText ?? this.accentAsText,
-    cardButtons: cardButtons ?? this.cardButtons,
     shadowLight: shadowLight ?? this.shadowLight,
     shadowDark: shadowDark ?? this.shadowDark,
     shadowLightScale: shadowLightScale ?? this.shadowLightScale,
@@ -298,7 +217,6 @@ class AppTokens extends ThemeExtension<AppTokens> {
     sheen: sheen ?? this.sheen,
     accentInk: accentInk ?? this.accentInk,
     headingSize: headingSize ?? this.headingSize,
-    tabHeight: tabHeight ?? this.tabHeight,
     captionSpacing: captionSpacing ?? this.captionSpacing,
     fontFamily: fontFamily ?? this.fontFamily,
     titleWeight: titleWeight ?? this.titleWeight,
@@ -321,29 +239,16 @@ class AppTokens extends ThemeExtension<AppTokens> {
       muted: Color.lerp(muted, other.muted, t)!,
       accent: Color.lerp(accent, other.accent, t)!,
       needMark: Color.lerp(needMark, other.needMark, t)!,
-      radiusChip: lerpDouble(radiusChip, other.radiusChip, t)!,
       radiusField: lerpDouble(radiusField, other.radiusField, t)!,
       radiusCard: lerpDouble(radiusCard, other.radiusCard, t)!,
-      radiusRow: lerpDouble(radiusRow, other.radiusRow, t)!,
       inset: lerpDouble(inset, other.inset, t)!,
-      pillTabs: t < 0.5 ? pillTabs : other.pillTabs,
-      headerTone: t < 0.5 ? headerTone : other.headerTone,
       radiusButton: lerpDouble(radiusButton, other.radiusButton, t)!,
       gutter: lerpDouble(gutter, other.gutter, t)!,
-      rowPad: lerpDouble(rowPad, other.rowPad, t)!,
       lineWidth: lerpDouble(lineWidth, other.lineWidth, t)!,
-      barWidth: lerpDouble(barWidth, other.barWidth, t)!,
-      tabBarWidth: lerpDouble(tabBarWidth, other.tabBarWidth, t)!,
-      floatTabs: t < 0.5 ? floatTabs : other.floatTabs,
       displayOnControls: t < 0.5 ? displayOnControls : other.displayOnControls,
-      bigHeader: t < 0.5 ? bigHeader : other.bigHeader,
-      compactTabs: t < 0.5 ? compactTabs : other.compactTabs,
-      floatLift: lerpDouble(floatLift, other.floatLift, t)!,
       depth: lerpDouble(depth, other.depth, t)!,
       shadowBlur: lerpDouble(shadowBlur, other.shadowBlur, t)!,
-      needDot: t < 0.5 ? needDot : other.needDot,
       accentAsText: t < 0.5 ? accentAsText : other.accentAsText,
-      cardButtons: t < 0.5 ? cardButtons : other.cardButtons,
       shadowLight: Color.lerp(shadowLight, other.shadowLight, t),
       shadowDark: Color.lerp(shadowDark, other.shadowDark, t),
       shadowLightScale: lerpDouble(
@@ -355,7 +260,6 @@ class AppTokens extends ThemeExtension<AppTokens> {
       sheen: Color.lerp(sheen, other.sheen, t),
       accentInk: Color.lerp(accentInk, other.accentInk, t),
       headingSize: lerpDouble(headingSize, other.headingSize, t)!,
-      tabHeight: lerpDouble(tabHeight, other.tabHeight, t)!,
       captionSpacing: lerpDouble(captionSpacing, other.captionSpacing, t),
       fontFamily: t < 0.5 ? fontFamily : other.fontFamily,
       titleWeight: FontWeight.lerp(titleWeight, other.titleWeight, t)!,

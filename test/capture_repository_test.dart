@@ -4,7 +4,6 @@ import 'package:buyonce/core/utils/result.dart';
 import 'package:buyonce/data/repositories/capture_repository.dart';
 import 'package:buyonce/data/services/gemini_api.dart';
 import 'package:buyonce/data/services/gemini_key_service.dart';
-import 'package:buyonce/data/services/scripted_gemini_api.dart';
 import 'package:buyonce/domain/models/ai_provider.dart';
 import 'package:buyonce/domain/models/amount.dart';
 import 'package:buyonce/domain/models/capture.dart';
@@ -12,6 +11,8 @@ import 'package:buyonce/domain/models/gemini_outcome.dart';
 import 'package:buyonce/domain/models/money.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'scripted_gemini_api.dart';
 
 const _catalog = [
   'drożdżówka z budyniem',
@@ -160,6 +161,16 @@ String _receiptOf(List<String> lines, {String total = '2,00'}) =>
     '"lines":[${lines.join(',')}]}';
 
 void main() {
+  test('a name from the model is made fit for the list', () {
+    const clean = CaptureRepository.cleanName;
+    expect(clean('  Piątnica   Skyr '), 'Piątnica Skyr');
+    expect(clean('Skyr.'), 'Skyr');
+    expect(clean('ZIEMNIAKI MĄCZYSTE'), 'Ziemniaki mączyste');
+    expect(clean('tołpa pianka'), 'tołpa pianka');
+    expect(clean('USB'), 'USB');
+    expect(clean('a' * 150), hasLength(100));
+  });
+
   group('real answers', () {
     test('a whole receipt is read', () async {
       final r = await _rig((c) => _reply(c, _groqReceipt), cloudflare: false);

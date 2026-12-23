@@ -10,6 +10,7 @@ import 'package:buyonce/domain/models/group.dart';
 import 'package:buyonce/domain/models/product.dart';
 import 'package:buyonce/domain/models/trip.dart';
 import 'package:buyonce/domain/models/trip_mark.dart';
+import 'package:buyonce/presentation/capture/amount_card.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 ListRepository newRepo() {
@@ -38,6 +39,14 @@ void main() {
       expect(const Amount(count: 2).isNone, isFalse);
       expect(const Amount(grams: 500).isNone, isFalse);
       expect(const Amount(millilitres: 1500).isNone, isFalse);
+    });
+
+    test('small sizes go by 50 up to 1 kg, so 150 and 450 are reachable', () {
+      expect(stepSize(100, up: true), 150);
+      expect(stepSize(400, up: true), 450);
+      expect(stepSize(1000, up: true), 1100);
+      expect(stepSize(1000, up: false), 950);
+      expect(stepSize(50, up: false), 0);
     });
 
     test('copyWith brings values into range and clears a measure', () {

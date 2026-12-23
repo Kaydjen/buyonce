@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
-import '../../core/utils/result.dart';
-import '../../domain/models/ai_provider.dart';
-import 'gemini_api.dart';
+import 'package:buyonce/core/utils/result.dart';
+import 'package:buyonce/domain/models/ai_provider.dart';
+import 'package:buyonce/data/services/gemini_api.dart';
 
 /// One request the fake saw.
 class GeminiCall {

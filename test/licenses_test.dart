@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_rig.dart';
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -14,18 +16,8 @@ void main() {
       registerFontLicense();
       await tester.pumpWidget(const ProviderScope(child: BuyOnceApp()));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('menuButton')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Settings'));
-      await tester.pumpAndSettle();
-      await tester.drag(
-        find.byType(SingleChildScrollView),
-        const Offset(0, -2000),
-      );
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byKey(const Key('licensesRow')));
-      await tester.pumpAndSettle();
+      await openSettings(tester);
+      await tapKey(tester, 'licensesRow');
 
       expect(find.byType(LicensePage), findsOneWidget);
       expect(find.text('Montserrat'), findsOneWidget);

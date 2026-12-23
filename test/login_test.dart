@@ -4,7 +4,7 @@ import 'package:buyonce/presentation/view_models/users/user_names_view_model.dar
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'account_test.dart' show openSettings, pumpApp, tapKey;
+import 'app_rig.dart';
 
 Future<void> pickOutcome(WidgetTester tester, DebugSignInOutcome o) async {
   await tester.longPress(find.byKey(const Key('signIn')));
@@ -17,7 +17,7 @@ void main() {
   testWidgets('first launch shows only the login screen', (tester) async {
     await pumpApp(tester, seed: false);
     expect(find.byKey(const Key('signIn')), findsOneWidget);
-    expect(find.byKey(const Key('menuButton')), findsNothing);
+    expect(find.byKey(const Key('menuTile')), findsNothing);
   });
 
   testWidgets('progress replaces the button while signing in', (tester) async {
@@ -37,7 +37,7 @@ void main() {
     expect(find.byKey(const Key('nameField')), findsOneWidget);
     final field = tester.widget<TextField>(find.byKey(const Key('nameField')));
     expect(field.controller!.text, 'Alexander');
-    expect(find.byKey(const Key('menuButton')), findsNothing);
+    expect(find.byKey(const Key('menuTile')), findsNothing);
 
     await tester.enterText(find.byKey(const Key('nameField')), '  ');
     await tester.pumpAndSettle();
@@ -52,7 +52,7 @@ void main() {
     await tapKey(tester, 'nameContinue');
     expect(container.read(userNameProvider('me')), 'Sasha');
     expect(find.byKey(const Key('nameField')), findsNothing);
-    expect(find.byKey(const Key('menuButton')), findsOneWidget);
+    expect(find.byKey(const Key('menuTile')), findsOneWidget);
     expect(container.read(namePendingProvider), isFalse);
   });
 
@@ -85,8 +85,8 @@ void main() {
     final container = await pumpApp(tester, seed: false);
     await tapKey(tester, 'continueLocal');
     expect(find.byKey(const Key('signIn')), findsNothing);
-    expect(find.byKey(const Key('menuButton')), findsOneWidget);
-    expect(find.text('Personal'), findsOneWidget);
+    expect(find.byKey(const Key('menuTile')), findsOneWidget);
+    expect(shownGroup(tester), 'Personal');
     expect(container.read(accountViewModelProvider).value, isNull);
   });
 
@@ -96,14 +96,14 @@ void main() {
     await pumpApp(tester, seed: false);
     await tapKey(tester, 'continueLocal');
     for (final item in ['New group', 'Join group']) {
-      await tapKey(tester, 'groupButton');
-      await tester.tap(find.text(item));
-      await tester.pumpAndSettle();
+      await openGroups(tester);
+      await tapText(tester, item);
       expect(find.text('Sign in to use groups'), findsOneWidget);
-      await tester.tap(find.text('Not now'));
-      await tester.pumpAndSettle();
+      await tapText(tester, 'Not now');
       expect(find.text('Sign in to use groups'), findsNothing);
-      expect(find.byKey(const Key('menuButton')), findsOneWidget);
+      // The Groups card is still open: a tap beside it closes it.
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
     }
   });
 
@@ -112,10 +112,9 @@ void main() {
   ) async {
     await pumpApp(tester, seed: false);
     await tapKey(tester, 'continueLocal');
-    await tapKey(tester, 'groupButton');
-    await tester.tap(find.text('New group'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('signInRequiredYes')));
+    await openGroups(tester);
+    await tapText(tester, 'New group');
+    await tester.tap(find.text('Sign in'));
     // No animation runs while the fake sign-in waits, so settle alone would not wait.
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();

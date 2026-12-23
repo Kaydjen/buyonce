@@ -14,6 +14,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_rig.dart';
+
 Map<String, dynamic> arb(String lang) =>
     jsonDecode(File('lib/l10n/app_$lang.arb').readAsStringSync())
         as Map<String, dynamic>;
@@ -31,13 +33,13 @@ void main() {
       expect(uk.difference(en), isEmpty, reason: 'only in app_uk.arb');
     });
 
-    test('the strip "who is shopping" uses the right Ukrainian plural', () {
+    test('a count of products uses the right Ukrainian plural', () {
       final uk = AppLocalizationsUk();
-      expect(uk.shoppingTaken('Анна', 1), endsWith('1 товар'));
-      expect(uk.shoppingTaken('Анна', 2), endsWith('2 товари'));
-      expect(uk.shoppingTaken('Анна', 5), endsWith('5 товарів'));
-      expect(uk.shoppingTaken('Анна', 21), endsWith('21 товар'));
-      expect(uk.shoppingTaken('Анна', 0), endsWith('0 товарів'));
+      expect(uk.tellProducts(1, 'x'), startsWith('1 продукт:'));
+      expect(uk.tellProducts(2, 'x'), startsWith('2 продукти:'));
+      expect(uk.tellProducts(5, 'x'), startsWith('5 продуктів:'));
+      expect(uk.tellProducts(21, 'x'), startsWith('21 продукт:'));
+      expect(uk.tellProducts(0, 'x'), startsWith('0 продуктів:'));
     });
 
     test('both languages use the same placeholders in every message', () {
@@ -95,13 +97,6 @@ void main() {
     expect(purchases.single.label, 'ср, 28 жовт.');
   });
 
-  Future<void> openSettings(WidgetTester tester, String menu) async {
-    await tester.tap(find.byKey(const Key('menuButton')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(menu));
-    await tester.pumpAndSettle();
-  }
-
   testWidgets('a Ukrainian phone gets Ukrainian text, any other gets English', (
     tester,
   ) async {
@@ -109,11 +104,11 @@ void main() {
     addTearDown(tester.platformDispatcher.clearLocalesTestValue);
     await tester.pumpWidget(const ProviderScope(child: BuyOnceApp()));
     await tester.pumpAndSettle();
-    expect(find.text('Треба купити'), findsWidgets);
+    expect(find.text('План'), findsWidgets);
 
     tester.platformDispatcher.localesTestValue = const [Locale('de', 'DE')];
     await tester.pumpAndSettle();
-    expect(find.text('To buy'), findsWidgets);
+    expect(find.text('Plan'), findsWidgets);
   });
 
   testWidgets('the switch in Settings changes the language and is kept', (
@@ -121,13 +116,9 @@ void main() {
   ) async {
     await tester.pumpWidget(const ProviderScope(child: BuyOnceApp()));
     await tester.pumpAndSettle();
-    await openSettings(tester, 'Settings');
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('languageSelector')),
-      100,
-    );
-    await tester.tap(find.text('Українська'));
-    await tester.pumpAndSettle();
+    await openSettings(tester);
+    await tapKey(tester, 'languageTile');
+    await tapText(tester, 'Українська');
     expect(find.text('Налаштування'), findsOneWidget);
     expect(find.text('Мова'), findsOneWidget);
     final stored = await SettingsRepository(SettingsService()).load();

@@ -2,6 +2,7 @@ import 'package:buyonce/domain/models/ai_provider.dart';
 import 'package:buyonce/domain/models/group.dart';
 import 'package:buyonce/domain/models/plan.dart';
 import 'package:buyonce/presentation/home/home_notice.dart';
+import 'package:buyonce/presentation/home/home_screen.dart';
 import 'package:buyonce/presentation/kit/kit_buttons.dart';
 import 'package:buyonce/presentation/menu/menu_panel.dart';
 import 'package:buyonce/presentation/menu/templates_sheet.dart';
@@ -9,7 +10,6 @@ import 'package:buyonce/presentation/pages/archive_page.dart';
 import 'package:buyonce/presentation/pages/group_settings_page.dart';
 import 'package:buyonce/presentation/pages/history_page.dart';
 import 'package:buyonce/presentation/pages/settings_page.dart';
-import 'package:buyonce/presentation/screens/list_screen.dart';
 import 'package:buyonce/presentation/view_models/groups/groups_view_model.dart';
 import 'package:buyonce/presentation/view_models/list/list_view_model.dart';
 import 'package:buyonce/presentation/view_models/session/session.dart';
@@ -17,7 +17,7 @@ import 'package:buyonce/presentation/view_models/templates/templates_view_model.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'groups_ui_test.dart' show containerOf, pumpApp;
+import 'app_rig.dart' show containerOf, pumpApp;
 
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.tap(finder);
@@ -25,7 +25,7 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 }
 
 Future<void> _openMenu(WidgetTester tester) async {
-  showMenuPanel(tester.element(find.byType(ListScreen)));
+  showMenuPanel(tester.element(find.byType(HomeScreen)));
   await tester.pumpAndSettle();
 }
 
@@ -222,7 +222,7 @@ void main() {
 
     // The order is kept for the next visit.
     await _back(tester);
-    showTemplatesSheet(tester.element(find.byType(ListScreen)));
+    showTemplatesSheet(tester.element(find.byType(HomeScreen)));
     await tester.pumpAndSettle();
     expect(_top(tester, _older), lessThan(_top(tester, _newer)));
   });

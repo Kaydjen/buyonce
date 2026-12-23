@@ -15,7 +15,6 @@ enum AiProvider {
       AiModelInfo(id: 'gemini-3.1-flash-lite', label: 'gemini-3.1-flash-lite'),
       AiModelInfo(id: 'gemini-3.8-flash', label: 'gemini-3.8-flash'),
     ],
-    maxReceiptPhotos: 5,
     timeout: Duration(seconds: 10),
     requiresAccountId: false,
     hasFallback: true,
@@ -23,7 +22,6 @@ enum AiProvider {
   groq(
     displayName: 'Groq',
     models: [AiModelInfo(id: 'qwen/qwen3.8-27b', label: 'qwen3.8-27b')],
-    maxReceiptPhotos: 1,
     timeout: Duration(seconds: 60),
     requiresAccountId: false,
     hasFallback: false,
@@ -36,7 +34,6 @@ enum AiProvider {
         label: 'gemma-4-26b-a4b-it',
       ),
     ],
-    maxReceiptPhotos: 5,
     timeout: Duration(seconds: 60),
     requiresAccountId: true,
     hasFallback: false,
@@ -45,7 +42,6 @@ enum AiProvider {
   const AiProvider({
     required this.displayName,
     required this.models,
-    required this.maxReceiptPhotos,
     required this.timeout,
     required this.requiresAccountId,
     required this.hasFallback,
@@ -53,7 +49,6 @@ enum AiProvider {
 
   final String displayName;
   final List<AiModelInfo> models;
-  final int maxReceiptPhotos;
   final Duration timeout;
   final bool requiresAccountId;
   final bool hasFallback;

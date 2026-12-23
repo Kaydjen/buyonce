@@ -3,13 +3,13 @@ import 'package:buyonce/data/repositories/group_repository.dart';
 import 'package:buyonce/data/repositories/list_repository.dart';
 import 'package:buyonce/data/services/in_memory_group_service.dart';
 import 'package:buyonce/data/services/in_memory_list_service.dart';
-import 'package:buyonce/data/services/service_providers.dart';
 import 'package:buyonce/domain/models/purchase.dart';
 import 'package:buyonce/main.dart';
 import 'package:buyonce/presentation/view_models/history/history_days.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'app_rig.dart';
 
 Purchase buy(String name, String user, DateTime at) =>
     Purchase(productName: name, userId: user, markedAt: at);
@@ -83,32 +83,7 @@ void main() {
     },
   );
 
-  Future<void> openHistory(WidgetTester tester) async {
-    await tester.tap(find.byKey(const Key('menuButton')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('History'));
-    await tester.pumpAndSettle();
-  }
-
-  for (final shop in [false, true]) {
-    testWidgets(
-      'History sits above Settings in the menu on ${shop ? 'Shop' : 'Plan'}',
-      (tester) async {
-        await tester.pumpWidget(const ProviderScope(child: BuyOnceApp()));
-        await tester.pumpAndSettle();
-        if (shop) {
-          await tester.tap(find.byKey(const Key('tabShop')));
-          await tester.pumpAndSettle();
-        }
-        await tester.tap(find.byKey(const Key('menuButton')));
-        await tester.pumpAndSettle();
-        expect(
-          tester.getTopLeft(find.text('History')).dy,
-          lessThan(tester.getTopLeft(find.text('Settings')).dy),
-        );
-      },
-    );
-  }
+  Future<void> openHistory(WidgetTester tester) => openMenu(tester, 'History');
 
   testWidgets(
     'debug data: days, my purchases bare, the partner\'s with a name',
@@ -118,7 +93,7 @@ void main() {
       await openHistory(tester);
       expect(find.text('Yesterday'), findsOneWidget);
       // Seed trips alternate between me and the partner (Anna), five days back.
-      expect(find.textContaining(RegExp(r'^Anna  \d\d:\d\d$')), findsWidgets);
+      expect(find.textContaining(RegExp(r'^Anna · \d\d:\d\d$')), findsWidgets);
       expect(find.textContaining(RegExp(r'^\d\d:\d\d$')), findsWidgets);
       expect(find.textContaining('Alex'), findsNothing);
     },
@@ -129,30 +104,15 @@ void main() {
   ) async {
     await tester.pumpWidget(const ProviderScope(child: BuyOnceApp()));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('tabShop')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Milk'));
-    await tester.pumpAndSettle();
+    await tapText(tester, 'Milk');
     await openHistory(tester);
     expect(find.text('Today'), findsOneWidget);
     expect(find.text('Milk'), findsWidgets);
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('empty list: a short note', (tester) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          inMemoryListServiceProvider.overrideWithValue(
-            InMemoryListService(seed: false),
-          ),
-          inMemoryGroupServiceProvider.overrideWithValue(
-            InMemoryGroupService(seed: false),
-          ),
-        ],
-        child: const BuyOnceApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await pumpApp(tester, seed: false, signedIn: true);
     await openHistory(tester);
     expect(find.text('No purchases yet'), findsOneWidget);
   });

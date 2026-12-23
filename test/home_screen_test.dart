@@ -5,17 +5,18 @@ import 'package:buyonce/domain/models/product_say.dart';
 import 'package:buyonce/main.dart';
 import 'package:buyonce/presentation/home/home_screen.dart';
 import 'package:buyonce/presentation/kit/deck/card_deck.dart';
-import 'package:buyonce/presentation/screens/app_gate.dart';
 import 'package:buyonce/presentation/view_models/groups/groups_view_model.dart';
+import 'package:buyonce/presentation/view_models/list/list_view_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'app_rig.dart' show openGroups, tapText;
 
 Future<void> pumpApp(
   WidgetTester tester, {
   Size size = const Size(390, 800),
 }) async {
-  listScreenAsHome = false;
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -41,6 +42,19 @@ Future<void> turn(WidgetTester tester, DeckSide side) async {
 
 Future<void> tapAndSettle(WidgetTester tester, Finder finder) async {
   await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+/// The app with idle trips sent after ten minutes.
+Future<void> pumpIdleApp(WidgetTester tester) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        autoNotifyDelayProvider.overrideWithValue(const Duration(minutes: 10)),
+      ],
+      child: const BuyOnceApp(),
+    ),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -75,6 +89,47 @@ void main() {
     expect(find.byKey(const Key('sendIdleIcon')), findsOneWidget);
     expect((await productOf(tester, 'Milk')).planned, isFalse);
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('an idle trip is sent after the pause from my last mark', (
+    tester,
+  ) async {
+    await pumpIdleApp(tester);
+    await tapAndSettle(tester, find.text('Milk'));
+    await tester.pump(const Duration(minutes: 9));
+
+    // A new mark restarts the countdown.
+    await tapAndSettle(tester, find.text('Buns'));
+    await tester.pump(const Duration(minutes: 9));
+    expect(find.byKey(const Key('sendIcon')), findsOneWidget);
+
+    await tester.pump(const Duration(minutes: 2));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('sendIdleIcon')), findsOneWidget);
+    expect((await productOf(tester, 'Buns')).planned, isFalse);
+  });
+
+  testWidgets('removing the last mark stops the idle timer', (tester) async {
+    await pumpIdleApp(tester);
+    await tapAndSettle(tester, find.text('Milk'));
+    await tapAndSettle(tester, find.text('Milk'));
+    await tester.pump(const Duration(minutes: 11));
+    final notices = await repoOf(tester).getNotices('partner');
+    expect((notices as Ok).value, isEmpty);
+  });
+
+  testWidgets('the idle trip of a group is sent while another one is shown', (
+    tester,
+  ) async {
+    await pumpIdleApp(tester);
+    await tapAndSettle(tester, find.text('Milk'));
+    await openGroups(tester);
+    await tapText(tester, 'Mom');
+    await tester.pump(const Duration(minutes: 11));
+    await openGroups(tester);
+    await tapText(tester, 'Home');
+    expect(find.byKey(const Key('sendIdleIcon')), findsOneWidget);
+    expect((await productOf(tester, 'Milk')).planned, isFalse);
   });
 
   testWidgets('a held row can be moved to another place', (tester) async {

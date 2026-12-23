@@ -7,19 +7,22 @@ import 'package:buyonce/data/services/list_service.dart';
 import 'package:buyonce/data/services/service_providers.dart';
 import 'package:buyonce/domain/models/group.dart';
 import 'package:buyonce/domain/models/product.dart';
+import 'package:buyonce/presentation/kit/deck/card_deck.dart';
 import 'package:buyonce/presentation/view_models/list/list_state.dart';
 import 'package:buyonce/presentation/view_models/list/list_view_model.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'widget_test.dart' show goShop, pumpApp;
+import 'app_rig.dart';
 
 ListRepository _repo(InMemoryListService service) =>
     ListRepository(service, GroupRepository(InMemoryGroupService(), service));
 
 List<Product> _products(Result<List<Product>> r) =>
     (r as Ok<List<Product>>).value;
+
+final _offlineSign = find.byWidgetPredicate(
+  (w) => w is KitCardSigns && w.offline,
+);
 
 void main() {
   group('live lists', () {
@@ -118,18 +121,14 @@ void main() {
 
   group('on the screen', () {
     testWidgets('a refused mark goes back and a toast says so', (tester) async {
-      await pumpApp(tester, plan: false);
-      await goShop(tester);
-      final container = ProviderScope.containerOf(
-        tester.element(find.byType(Scaffold)),
-      );
+      final container = await pumpApp(tester);
       final service = container.read(inMemoryListServiceProvider)
         ..failWrites = true
         ..ackDelay = const Duration(seconds: 1);
       ListState state() => container.read(listViewModelProvider).requireValue;
 
       final milk = state().products.firstWhere((p) => p.name == 'Milk');
-      await container.read(listViewModelProvider.notifier).tap(milk);
+      await container.read(listViewModelProvider.notifier).toggleBought(milk);
       await tester.pump();
       expect(state().myMarkIds, contains(milk.id), reason: 'shown at once');
       expect(find.text("Couldn't save, try again"), findsNothing);
@@ -143,17 +142,13 @@ void main() {
     });
 
     testWidgets('the offline sign shows only while offline', (tester) async {
-      await pumpApp(tester, plan: false);
-      final container = ProviderScope.containerOf(
-        tester.element(find.byType(Scaffold)),
-      );
+      final container = await pumpApp(tester);
       final service = container.read(inMemoryListServiceProvider);
-      expect(find.byKey(const Key('offlineSign')), findsNothing);
+      expect(_offlineSign, findsNothing);
 
       service.setOnline(false);
       await tester.pump();
-      expect(find.byKey(const Key('offlineSign')), findsOneWidget);
-      expect(find.byTooltip('Offline'), findsOneWidget);
+      expect(_offlineSign, findsWidgets);
 
       // A mark placed offline stays on screen.
       final vm = container.read(listViewModelProvider.notifier);
@@ -162,7 +157,7 @@ void main() {
           .requireValue
           .products
           .firstWhere((p) => p.name == 'Milk');
-      await vm.tap(milk);
+      await vm.toggleBought(milk);
       await tester.pump();
       expect(
         container.read(listViewModelProvider).requireValue.myMarkIds,
@@ -171,7 +166,7 @@ void main() {
 
       service.setOnline(true);
       await tester.pump();
-      expect(find.byKey(const Key('offlineSign')), findsNothing);
+      expect(_offlineSign, findsNothing);
     });
   });
 }

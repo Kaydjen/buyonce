@@ -6,10 +6,11 @@ import 'package:buyonce/core/utils/result.dart';
 import 'package:buyonce/data/repositories/gemini_client.dart';
 import 'package:buyonce/data/services/gemini_api.dart';
 import 'package:buyonce/data/services/gemini_key_service.dart';
-import 'package:buyonce/data/services/scripted_gemini_api.dart';
 import 'package:buyonce/domain/models/ai_provider.dart';
 import 'package:buyonce/domain/models/gemini_outcome.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'scripted_gemini_api.dart';
 
 const _minuteQuota = 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier';
 const _dayQuota = 'GenerateRequestsPerDayPerProjectPerModel-FreeTier';
