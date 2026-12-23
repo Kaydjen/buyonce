@@ -140,6 +140,12 @@ abstract class AppLocalizations {
   /// **'Name'**
   String get nameHint;
 
+  /// No description provided for @productNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get productNameHint;
+
   /// No description provided for @save.
   ///
   /// In en, this message translates to:
@@ -170,6 +176,12 @@ abstract class AppLocalizations {
   /// **'Rename'**
   String get rename;
 
+  /// No description provided for @rowRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get rowRename;
+
   /// No description provided for @remove.
   ///
   /// In en, this message translates to:
@@ -193,6 +205,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Failed to load'**
   String get failedToLoad;
+
+  /// No description provided for @personalList.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal'**
+  String get personalList;
+
+  /// No description provided for @member.
+  ///
+  /// In en, this message translates to:
+  /// **'Member'**
+  String get member;
 
   /// No description provided for @owner.
   ///
@@ -248,17 +272,11 @@ abstract class AppLocalizations {
   /// **'{name} stops seeing {group}.'**
   String removeMemberBody(String name, String group);
 
-  /// No description provided for @removeMemberConfirm.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove {name}'**
-  String removeMemberConfirm(String name);
-
   /// No description provided for @keepMember.
   ///
   /// In en, this message translates to:
-  /// **'Keep {name}'**
-  String keepMember(String name);
+  /// **'Keep'**
+  String get keepMember;
 
   /// No description provided for @leaveGroupTitle.
   ///

@@ -10,7 +10,6 @@ import '../../domain/models/group.dart';
 import '../../domain/models/notice.dart';
 import '../../domain/models/product.dart';
 import '../../domain/models/product_names.dart';
-import '../../domain/models/user_profile.dart';
 import '../../core/utils/clip.dart';
 import '../../l10n/l10n.dart';
 import '../capture/amount_card.dart';
@@ -152,7 +151,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         KitMenuItem(
           value: _RowAction.rename,
           icon: KitIcons.pencil,
-          label: l10n.rename,
+          label: l10n.rowRename,
         ),
         KitMenuItem(
           value: _RowAction.amount,
@@ -190,7 +189,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       confirmLabel: l10n.save,
       cancelLabel: l10n.cancel,
       initial: product.name,
-      hint: l10n.nameHint,
+      hint: l10n.productNameHint,
       maxLength: maxProductNameLength,
       check: (text) async => switch (await vm.renameProduct(product, text)) {
         null => null,
@@ -253,7 +252,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   String _nameOf(String userId) =>
-      ref.read(userNamesProvider).value?[userId] ?? unnamedUser;
+      ref.read(userNamesProvider).value?[userId] ?? context.l10n.member;
 
   @override
   Widget build(BuildContext context) {

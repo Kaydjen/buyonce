@@ -31,6 +31,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get nameHint => 'Ім’я';
 
   @override
+  String get productNameHint => 'Назва';
+
+  @override
   String get save => 'Зберегти';
 
   @override
@@ -40,22 +43,31 @@ class AppLocalizationsUk extends AppLocalizations {
   String get create => 'Створити';
 
   @override
-  String get join => 'Приєднатися';
+  String get join => 'Вступити';
 
   @override
   String get rename => 'Перейменувати';
 
   @override
+  String get rowRename => 'Назва';
+
+  @override
   String get remove => 'Прибрати';
 
   @override
-  String get system => 'Системна';
+  String get system => 'Як на телефоні';
 
   @override
   String get offline => 'Офлайн';
 
   @override
   String get failedToLoad => 'Не вдалося завантажити';
+
+  @override
+  String get personalList => 'Мій список';
+
+  @override
+  String get member => 'Учасник';
 
   @override
   String get owner => 'Власник';
@@ -89,14 +101,7 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String removeMemberConfirm(String name) {
-    return 'Прибрати $name';
-  }
-
-  @override
-  String keepMember(String name) {
-    return 'Залишити $name';
-  }
+  String get keepMember => 'Скасувати';
 
   @override
   String leaveGroupTitle(String group) {
@@ -115,10 +120,10 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get deleteGroupBody => 'Її списки та плани буде видалено для всіх.';
+  String get deleteGroupBody => 'Списки та плани зникнуть у всіх.';
 
   @override
-  String get keepGroup => 'Залишити групу';
+  String get keepGroup => 'Скасувати';
 
   @override
   String get history => 'Історія';
@@ -180,7 +185,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get sort => 'Сортувати';
 
   @override
-  String get templates => 'Збережені списки';
+  String get templates => 'Шаблони';
 
   @override
   String get settings => 'Налаштування';
@@ -197,10 +202,10 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get autoSend => 'Повідомляти автоматично';
+  String get autoSend => 'Автонадсилання';
 
   @override
-  String get sendAfter => 'Повідомити через';
+  String get sendAfter => 'Надіслати через';
 
   @override
   String get theme => 'Тема';
@@ -231,26 +236,26 @@ class AppLocalizationsUk extends AppLocalizations {
   String get signOut => 'Вийти';
 
   @override
-  String get deleteAccount => 'Видалити обліковий запис';
+  String get deleteAccount => 'Видалити акаунт';
 
   @override
   String get failedSignOut => 'Не вдалося вийти';
 
   @override
-  String get deleteAccountTitle => 'Видалити обліковий запис?';
+  String get deleteAccountTitle => 'Видалити акаунт?';
 
   @override
   String get deleteAccountBody =>
-      'Ви вийдете з усіх груп, а ваші дані буде видалено. Це неможливо скасувати.';
+      'Ви вийдете з усіх груп, а ваші дані буде видалено назавжди.';
 
   @override
-  String get keepAccount => 'Залишити обліковий запис';
+  String get keepAccount => 'Скасувати';
 
   @override
   String get couldntConfirm => 'Не вдалося підтвердити. Спробуйте ще раз.';
 
   @override
-  String get failedDeleteAccount => 'Не вдалося видалити обліковий запис';
+  String get failedDeleteAccount => 'Не вдалося видалити акаунт';
 
   @override
   String get enterName => 'Введіть назву';
@@ -274,7 +279,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get groupNameHint => 'Назва групи';
 
   @override
-  String get joinGroup => 'Приєднатися до групи';
+  String get joinGroup => 'Вступити в групу';
 
   @override
   String get codeHint => 'Код';
@@ -286,13 +291,13 @@ class AppLocalizationsUk extends AppLocalizations {
   String get groupSettings => 'Налаштування групи';
 
   @override
-  String get deleted => 'Видалені';
+  String get deleted => 'Видалено';
 
   @override
   String get couldntSignIn => 'Не вдалося увійти';
 
   @override
-  String get signInToUseGroups => 'Увійдіть, щоб користуватися групами';
+  String get signInToUseGroups => 'Для груп потрібен вхід';
 
   @override
   String get notNow => 'Не зараз';
@@ -304,10 +309,10 @@ class AppLocalizationsUk extends AppLocalizations {
   String get sortAlphabetical => 'За алфавітом';
 
   @override
-  String get sortFrequent => 'Найчастіші';
+  String get sortFrequent => 'За частотою покупок';
 
   @override
-  String get sortRecent => 'Нещодавно куплені';
+  String get sortRecent => 'За датою покупки';
 
   @override
   String get licenses => 'Ліцензії';
@@ -324,7 +329,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get ai => 'ШІ';
 
   @override
-  String get nameTaken => 'Вже є в списку';
+  String get nameTaken => 'Уже є в списку';
 
   @override
   String get archive => 'Архів';
@@ -363,7 +368,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get openGallery => 'Відкрити галерею';
 
   @override
-  String get tryAgain => 'Спробувати ще раз';
+  String get tryAgain => 'Повторити';
 
   @override
   String get changeKey => 'Змінити ключ';
@@ -384,14 +389,14 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String apiKeyRejected(String provider) {
-    return '$provider не прийняв ключ API';
+    return '$provider не прийняв ключ';
   }
 
   @override
-  String get accountId => 'ID облікового запису';
+  String get accountId => 'ID акаунта';
 
   @override
-  String get invalidAccountId => 'Це не схоже на ID облікового запису';
+  String get invalidAccountId => 'Це не схоже на ID акаунта';
 
   @override
   String get reset => 'Скинути';
@@ -441,10 +446,10 @@ class AppLocalizationsUk extends AppLocalizations {
   String get newProduct => 'Новий продукт';
 
   @override
-  String get alreadyInPlan => 'Вже в плані';
+  String get alreadyInPlan => 'Уже в плані';
 
   @override
-  String get planEmpty => 'Нічого купувати';
+  String get planEmpty => 'Купувати нічого';
 
   @override
   String get allProductsEmpty => 'Продуктів ще немає';
@@ -514,7 +519,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get buyToo => 'Купити теж';
 
   @override
-  String get tellTheGroup => 'Сказати групі';
+  String get tellTheGroup => 'Повідомити групу';
 
   @override
   String tellProducts(int n, String names) {
@@ -539,7 +544,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get sayBuyOnSale => 'Купіть, якщо є знижка';
 
   @override
-  String get enterMyOwn => 'Ввести своє';
+  String get enterMyOwn => 'Свій варіант';
 
   @override
   String get message => 'Повідомлення';
@@ -605,7 +610,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get microphoneDenied => 'Немає доступу до мікрофона';
 
   @override
-  String get nothingHeard => 'Нічого не почуто';
+  String get nothingHeard => 'Нічого не чути';
 
   @override
   String get recognize => 'Розпізнати';
@@ -629,14 +634,14 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String foundCount(int n) {
-    return 'Знайдено $n';
+    return 'Знайдено: $n';
   }
 
   @override
   String get chooseName => 'Виберіть назву';
 
   @override
-  String get newMark => 'Новий';
+  String get newMark => 'Нове';
 
   @override
   String get skip => 'Пропустити';
@@ -664,19 +669,19 @@ class AppLocalizationsUk extends AppLocalizations {
   String get swipeRightToSelect => 'Проведіть праворуч, щоб вибрати';
 
   @override
-  String get addToPlan => 'Додати в план';
+  String get addToPlan => 'У план';
 
   @override
   String addCountToPlan(int n) {
-    return 'Додати в план: $n';
+    return 'У план: $n';
   }
 
   @override
-  String get markBought => 'Відмітити купленим';
+  String get markBought => 'Куплено';
 
   @override
   String markCountBought(int n) {
-    return 'Відмітити купленими: $n';
+    return 'Куплено: $n';
   }
 
   @override
@@ -684,7 +689,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String boughtBy(String name) {
-    return 'Куплено: $name';
+    return '$name: куплено';
   }
 
   @override
@@ -727,7 +732,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get rowActions => 'Дії';
 
   @override
-  String get showAllProducts => 'Показати всі товари';
+  String get showAllProducts => 'Показати всі продукти';
 
   @override
   String get showPlan => 'Показати план';

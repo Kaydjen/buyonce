@@ -7,15 +7,19 @@
   "undo": "Undo",
   "add": "Add",
   "nameHint": "Name",
+  "productNameHint": "Name",
   "save": "Save",
   "continueLabel": "Continue",
   "create": "Create",
   "join": "Join",
   "rename": "Rename",
+  "rowRename": "Rename",
   "remove": "Remove",
   "system": "System",
   "offline": "Offline",
   "failedToLoad": "Failed to load",
+  "personalList": "Personal",
+  "member": "Member",
   "owner": "Owner",
   "you": "You",
   "inviteCode": "Invite code",
@@ -42,22 +46,7 @@
       }
     }
   },
-  "removeMemberConfirm": "Remove {name}",
-  "@removeMemberConfirm": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "keepMember": "Keep {name}",
-  "@keepMember": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
+  "keepMember": "Keep",
   "leaveGroupTitle": "Leave {group}?",
   "@leaveGroupTitle": {
     "placeholders": {

@@ -67,7 +67,7 @@ class _GroupsCardState extends ConsumerState<_GroupsCard> {
               for (final group in groups)
                 KitChoiceRow(
                   key: ValueKey(group.id),
-                  label: group.name,
+                  label: l10n.groupLabel(group),
                   checked: group.id == activeId,
                   unread:
                       group.id != activeId &&

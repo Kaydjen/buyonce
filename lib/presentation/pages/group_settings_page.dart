@@ -333,7 +333,7 @@ class _Roster extends ConsumerWidget {
   Widget _member(BuildContext context, WidgetRef ref, String id, bool owner) {
     final kit = context.kit;
     final l10n = context.l10n;
-    final name = ref.watch(userNameProvider(id));
+    final name = l10n.userLabel(ref.watch(userNameProvider(id)));
     final role = [
       if (id == group.ownerId) l10n.owner,
       if (id == userId) l10n.you,
@@ -400,8 +400,8 @@ class _Roster extends ConsumerWidget {
       context,
       title: l10n.removeMemberTitle(name),
       body: l10n.removeMemberBody(name, group.name),
-      confirm: l10n.removeMemberConfirm(name),
-      keep: l10n.keepMember(name),
+      confirm: l10n.remove,
+      keep: l10n.keepMember,
     );
     if (!sure) return;
     if (await vm.removeMember(group.id, memberId) case Failure(:final error)) {

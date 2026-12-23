@@ -31,6 +31,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nameHint => 'Name';
 
   @override
+  String get productNameHint => 'Name';
+
+  @override
   String get save => 'Save';
 
   @override
@@ -46,6 +49,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rename => 'Rename';
 
   @override
+  String get rowRename => 'Rename';
+
+  @override
   String get remove => 'Remove';
 
   @override
@@ -56,6 +62,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get failedToLoad => 'Failed to load';
+
+  @override
+  String get personalList => 'Personal';
+
+  @override
+  String get member => 'Member';
 
   @override
   String get owner => 'Owner';
@@ -89,14 +101,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String removeMemberConfirm(String name) {
-    return 'Remove $name';
-  }
-
-  @override
-  String keepMember(String name) {
-    return 'Keep $name';
-  }
+  String get keepMember => 'Keep';
 
   @override
   String leaveGroupTitle(String group) {

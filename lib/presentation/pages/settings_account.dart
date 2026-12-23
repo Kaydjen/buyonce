@@ -122,7 +122,10 @@ class AccountCard extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(ref.watch(userNameProvider(me)), style: kit.fieldValue),
+                  Text(
+                    context.l10n.userLabel(ref.watch(userNameProvider(me))),
+                    style: kit.fieldValue,
+                  ),
                   Text(email, style: kit.note),
                 ],
               ),
@@ -144,7 +147,7 @@ class AccountCard extends ConsumerWidget {
       hint: l10n.nameHint,
       confirmLabel: l10n.save,
       cancelLabel: l10n.cancel,
-      initial: ref.read(userNameProvider(me)),
+      initial: l10n.userLabel(ref.read(userNameProvider(me))),
       check: (name) async => switch (await names.setName(me, name)) {
         Ok() => null,
         Failure() => l10n.enterNameLength(maxDisplayNameLength),

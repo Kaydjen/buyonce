@@ -125,11 +125,11 @@ void main() {
     await openGroupSettings(tester);
     await tapKey(tester, 'remove-partner');
     expect(find.text('Remove Anna?'), findsOneWidget);
-    await tapDialog(tester, 'Keep Anna');
+    await tapDialog(tester, 'Keep');
     expect(find.text('Anna'), findsOneWidget);
 
     await tapKey(tester, 'remove-partner');
-    await tapDialog(tester, 'Remove Anna');
+    await tapDialog(tester, 'Remove');
     expect(find.text('Anna'), findsNothing);
     expect(find.byKey(const Key('remove-partner')), findsNothing);
   });

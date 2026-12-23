@@ -199,6 +199,7 @@ class KitButton extends StatelessWidget {
     this.style = KitButtonStyle.plain,
     this.icon,
     this.dot = false,
+    this.tight = false,
   });
 
   final String label;
@@ -206,7 +207,11 @@ class KitButton extends StatelessWidget {
   final KitButtonStyle style;
   final KitIcons? icon;
 
-  /// An unread mark after the text.
+  /// Less room at the sides, for a row with many buttons.
+  final bool tight;
+
+  /// An unread mark at the end of the text. It takes no width: a label that fits
+  /// without it fits with it.
   final bool dot;
 
   @override
@@ -267,7 +272,7 @@ class KitButton extends StatelessWidget {
       scale: fill == null ? 0.96 : 0.97,
       builder: (context, pressed) => Container(
         constraints: BoxConstraints(minHeight: minHeight),
-        padding: padding,
+        padding: tight ? padding.copyWith(left: 8, right: 8) : padding,
         decoration: BoxDecoration(
           color: pressed
               ? (fill == null ? kit.pressed : kit.pressedRaised)
@@ -285,9 +290,15 @@ class KitButton extends StatelessWidget {
               const SizedBox(width: 8),
             ],
             Flexible(
-              child: Text(label, style: text, textAlign: TextAlign.center),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Text(label, style: text, textAlign: TextAlign.center),
+                  if (dot)
+                    const Positioned(top: -2, right: -8, child: KitDot()),
+                ],
+              ),
             ),
-            if (dot) ...[const SizedBox(width: 6), const KitDot()],
           ],
         ),
       ),

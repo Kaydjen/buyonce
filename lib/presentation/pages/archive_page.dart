@@ -95,7 +95,7 @@ class ArchivePage extends ConsumerWidget {
     await showKitTextDialog(
       context,
       title: l10n.restore,
-      hint: l10n.nameHint,
+      hint: l10n.productNameHint,
       confirmLabel: l10n.restore,
       cancelLabel: l10n.cancel,
       initial: product.name,

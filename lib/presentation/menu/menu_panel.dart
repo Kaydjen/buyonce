@@ -142,7 +142,7 @@ class _MenuState extends ConsumerState<_Menu> {
         FutureBuilder<Set<String>>(
           future: _unread,
           builder: (context, unread) => KitButton(
-            label: group?.name ?? l10n.groupsTitle,
+            label: group == null ? l10n.groupsTitle : l10n.groupLabel(group),
             style: KitButtonStyle.card,
             icon: KitIcons.users,
             dot: unread.data?.any((id) => id != activeId) ?? false,

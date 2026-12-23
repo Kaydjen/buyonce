@@ -61,9 +61,15 @@ class _KitPanelRoute<T> extends PopupRoute<T> {
     final kit = context.kit;
     final media = MediaQuery.of(context);
     final corner = side == KitPanelSide.corner;
+    // The corner panel grows with its labels: longer words in another language must
+    // not break inside its buttons.
+    final widest = media.size.width - 32;
     final width = corner
-        ? (media.size.width - 64).clamp(0.0, 276.0)
-        : media.size.width - 32;
+        ? BoxConstraints(
+            minWidth: (widest - 32).clamp(0.0, 276.0),
+            maxWidth: widest,
+          )
+        : BoxConstraints.tightFor(width: widest);
     final fade = CurvedAnimation(
       parent: animation,
       curve: const Interval(0, 190 / 240, curve: Curves.easeOut),
@@ -102,7 +108,7 @@ class _KitPanelRoute<T> extends PopupRoute<T> {
               scopesRoute: true,
               explicitChildNodes: true,
               child: Container(
-                width: width,
+                constraints: width,
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
                   color: kit.panel,
@@ -117,7 +123,9 @@ class _KitPanelRoute<T> extends PopupRoute<T> {
                   type: MaterialType.transparency,
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(12),
-                    child: Builder(builder: builder),
+                    child: corner
+                        ? IntrinsicWidth(child: Builder(builder: builder))
+                        : Builder(builder: builder),
                   ),
                 ),
               ),

@@ -218,7 +218,9 @@ class _ResultSheetState extends ConsumerState<_ResultSheet> {
 
   String? _partner(SheetRowView view) {
     final id = view.lockedBy;
-    return id == null ? null : ref.watch(userNameProvider(id));
+    return id == null
+        ? null
+        : context.l10n.userLabel(ref.watch(userNameProvider(id)));
   }
 
   Widget _many(BuildContext context, List<SheetRowView> rows) {

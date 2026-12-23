@@ -146,7 +146,7 @@ class _PurchaseRow extends ConsumerWidget {
     final time = timeLabel(purchase.markedAt, offset);
     final stamp = own
         ? time
-        : '${ref.watch(userNameProvider(purchase.userId))} · $time';
+        : '${context.l10n.userLabel(ref.watch(userNameProvider(purchase.userId)))} · $time';
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       child: Row(

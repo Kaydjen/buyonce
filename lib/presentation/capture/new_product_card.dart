@@ -150,11 +150,11 @@ class _NewProductCardState extends ConsumerState<_NewProductCard> {
             onTap: _editAmount,
           ),
           const SizedBox(height: 16),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 8,
+          OverflowBar(
+            alignment: MainAxisAlignment.spaceBetween,
+            overflowAlignment: OverflowBarAlignment.end,
+            spacing: 4,
+            overflowSpacing: 8,
             children: [
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -165,7 +165,7 @@ class _NewProductCardState extends ConsumerState<_NewProductCard> {
                     onTap: () => _leaveFor(_Way.camera),
                     child: const KitIcon(KitIcons.camera, size: 21),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 6),
                   KitTile(
                     label: l10n.microphone,
                     raised: true,
@@ -175,15 +175,17 @@ class _NewProductCardState extends ConsumerState<_NewProductCard> {
                 ],
               ),
               Wrap(
-                spacing: 8,
+                spacing: 4,
                 children: [
                   KitButton(
                     label: l10n.cancel,
+                    tight: true,
                     onTap: () => Navigator.of(context).pop(),
                   ),
                   KitButton(
                     label: l10n.add,
                     style: KitButtonStyle.raised,
+                    tight: true,
                     onTap: _add,
                   ),
                 ],
