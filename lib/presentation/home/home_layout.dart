@@ -43,7 +43,7 @@ class PlanStrip {
 }
 
 /// In the order the groups stand in the plan.
-enum PlanGroupKind { asks, own, willBuy, youWillBuy, stillToBuy }
+enum PlanGroupKind { asks, asksOnSale, own, willBuy, youWillBuy, stillToBuy }
 
 @immutable
 class PlanGroup {
@@ -57,7 +57,7 @@ class PlanGroup {
   final PlanGroupKind kind;
   final List<HomeRow> rows;
 
-  /// Who said it: several for `asks`, one for `own` and `willBuy`.
+  /// Who said it: several for `asks` and `asksOnSale`, one for `own` and `willBuy`.
   final List<String> userIds;
 
   /// The own phrase of `own`.
@@ -135,6 +135,8 @@ HomeLayout homeLayout(ListState s) {
   final all = <HomeRow>[];
   final askers = <String>{};
   final asks = <HomeRow>[];
+  final saleAskers = <String>{};
+  final onSale = <HomeRow>[];
   final own = <(String, String), List<HomeRow>>{};
   final willBuy = <String, List<HomeRow>>{};
   final youWillBuy = <HomeRow>[];
@@ -151,6 +153,9 @@ HomeLayout homeLayout(ListState s) {
       case SayKind.ask when by != me:
         askers.add(by!);
         asks.add(row(p));
+      case SayKind.sale when by != me:
+        saleAskers.add(by!);
+        onSale.add(row(p));
       case SayKind.text when by != me && (say!.text?.isNotEmpty ?? false):
         (own[(by!, say.text!)] ??= []).add(row(p));
       case SayKind.buy when by != me:
@@ -200,6 +205,12 @@ HomeLayout homeLayout(ListState s) {
     groups: [
       if (asks.isNotEmpty)
         PlanGroup(PlanGroupKind.asks, rows: asks, userIds: [...askers]),
+      if (onSale.isNotEmpty)
+        PlanGroup(
+          PlanGroupKind.asksOnSale,
+          rows: onSale,
+          userIds: [...saleAskers],
+        ),
       for (final e in own.entries)
         PlanGroup(
           PlanGroupKind.own,
@@ -216,7 +227,7 @@ HomeLayout homeLayout(ListState s) {
   );
 }
 
-enum NewsKind { asks, own, willBuy, bought }
+enum NewsKind { asks, asksOnSale, own, willBuy, bought }
 
 /// One thing another member told or did that the plan shows.
 @immutable
@@ -241,7 +252,7 @@ class NewsEvent {
   /// Events of one sort add up in the note. Requests of several people are one
   /// sort; a promise, a phrase or a purchase belongs to its author.
   Object get sort => switch (kind) {
-    NewsKind.asks => kind,
+    NewsKind.asks || NewsKind.asksOnSale => kind,
     NewsKind.own => (kind, userId, text),
     _ => (kind, userId),
   };
@@ -272,6 +283,7 @@ List<NewsEvent> newsEvents(ListState s) {
     if (say.by == s.userId) continue;
     final kind = switch (say.kind) {
       SayKind.ask => NewsKind.asks,
+      SayKind.sale => NewsKind.asksOnSale,
       SayKind.buy => NewsKind.willBuy,
       SayKind.text => NewsKind.own,
       SayKind.told => null,

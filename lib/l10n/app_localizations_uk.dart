@@ -467,6 +467,16 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String groupAsksOnSale(int n, String names) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$names: купіть, якщо є знижка',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String groupOwnText(String name, String text) {
     return '$name: $text';
   }
@@ -524,6 +534,9 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get sayIWillBuy => 'Я куплю';
+
+  @override
+  String get sayBuyOnSale => 'Купіть, якщо є знижка';
 
   @override
   String get enterMyOwn => 'Ввести своє';

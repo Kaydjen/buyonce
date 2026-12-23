@@ -115,6 +115,10 @@ List<DeckEntry> planEntries(
       final names = group.userIds.map(nameOf).join(', ');
       final sentence = switch (group.kind) {
         PlanGroupKind.asks => l10n.groupAsksToBuy(group.userIds.length, names),
+        PlanGroupKind.asksOnSale => l10n.groupAsksOnSale(
+          group.userIds.length,
+          names,
+        ),
         PlanGroupKind.own => l10n.groupOwnText(names, group.text!),
         PlanGroupKind.willBuy => l10n.groupWillBuy(names),
         PlanGroupKind.youWillBuy => l10n.groupYouWillBuy,

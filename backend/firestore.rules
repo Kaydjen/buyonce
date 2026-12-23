@@ -61,7 +61,7 @@ service cloud.firestore {
         && say.keys().hasOnly(['by', 'kind', 'text', 'at'])
         && say.by == me()
         && say.at == request.time
-        && say.kind in ['ask', 'buy', 'text', 'told']
+        && say.kind in ['ask', 'sale', 'buy', 'text', 'told']
         && (say.kind == 'text' ? text(say.text, 120) : !('text' in say));
     }
 

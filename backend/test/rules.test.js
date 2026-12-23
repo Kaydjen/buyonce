@@ -548,6 +548,7 @@ describe('products', () => {
       const d = milk('bob');
       await assertSucceeds(updateDoc(d, { ...plan, say: mine() }));
       await assertSucceeds(updateDoc(d, { say: mine({ kind: 'buy' }) }));
+      await assertSucceeds(updateDoc(d, { say: mine({ kind: 'sale' }) }));
       await assertSucceeds(updateDoc(d, { say: mine({ kind: 'told' }) }));
       await assertSucceeds(updateDoc(d, { say: mine({ kind: 'text', text: 'x'.repeat(120) }) }));
       await assertSucceeds(updateDoc(d, { say: deleteField() }));

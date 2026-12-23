@@ -926,6 +926,12 @@ abstract class AppLocalizations {
   /// **'{n, plural, one{{names} asks to buy} other{{names} ask to buy}}'**
   String groupAsksToBuy(int n, String names);
 
+  /// No description provided for @groupAsksOnSale.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, one{{names} asks to buy if on sale} other{{names} ask to buy if on sale}}'**
+  String groupAsksOnSale(int n, String names);
+
   /// No description provided for @groupOwnText.
   ///
   /// In en, this message translates to:
@@ -1003,6 +1009,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'I\'ll buy it'**
   String get sayIWillBuy;
+
+  /// No description provided for @sayBuyOnSale.
+  ///
+  /// In en, this message translates to:
+  /// **'Buy if on sale'**
+  String get sayBuyOnSale;
 
   /// No description provided for @enterMyOwn.
   ///

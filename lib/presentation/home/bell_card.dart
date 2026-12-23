@@ -72,6 +72,7 @@ class _BellCardState extends State<_BellCard> {
             segments: [
               KitSegment(value: SayKind.ask, label: l10n.sayPleaseBuy),
               KitSegment(value: SayKind.buy, label: l10n.sayIWillBuy),
+              KitSegment(value: SayKind.sale, label: l10n.sayBuyOnSale),
               if (_own case final own?)
                 KitSegment(value: SayKind.text, label: own),
             ],

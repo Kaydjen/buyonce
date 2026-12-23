@@ -75,6 +75,7 @@ void main() {
         products: [
           _product('Milk', by: 'anna', say: SayKind.ask),
           _product('Eggs', by: 'oleh', say: SayKind.ask),
+          _product('Fish', by: 'anna', say: SayKind.sale),
           _product('Salt', by: 'anna', say: SayKind.text, text: 'for soup'),
           _product('Tea', by: 'anna', say: SayKind.buy),
           _product('Jam', by: 'me', say: SayKind.buy),
@@ -85,12 +86,13 @@ void main() {
     );
     expect(_groups(layout), [
       'asks anna+oleh: Milk, Eggs',
+      'asksOnSale anna: Fish',
       'own anna: Salt',
       'willBuy anna: Tea',
       'youWillBuy : Jam',
       'stillToBuy : Rice, Soap',
     ]);
-    expect(layout.groups[1].text, 'for soup');
+    expect(layout.groups[2].text, 'for soup');
   });
 
   test('a request of an older app is known by its notice', () {

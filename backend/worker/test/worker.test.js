@@ -266,6 +266,7 @@ test('ask: the words and the amounts are read from the products', async () => {
 test('what one call says: own words only, the most frequent wins, a tie is a request', () => {
   const p = (kind, text, by = 'alice') => ({ fields: { say: { by, kind, text } } });
   assert.deepEqual(commonSay([p('buy'), p('buy'), p('ask')], 'alice'), { kind: 'buy' });
+  assert.deepEqual(commonSay([p('sale'), p('sale')], 'alice'), { kind: 'sale' });
   assert.deepEqual(commonSay([p('buy'), p('ask')], 'alice'), { kind: 'ask' });
   assert.deepEqual(commonSay([p('text', 'a'), p('text', 'b')], 'alice'), { kind: 'ask' });
   assert.deepEqual(commonSay([p('buy', undefined, 'bob')], 'alice'), { kind: 'ask' });
@@ -319,6 +320,8 @@ test('texts in Ukrainian: words, "and N more", units; unknown language is Englis
   assert.equal(boughtText('Anna', ['a', 'b', 'c', 'd', 'e'], 'uk').body, 'a, b, c і ще 2');
   assert.equal(saidText('Anna', ['Milk'], 'uk').title, 'Anna просить купити');
   assert.equal(saidText('Anna', ['Milk'], 'uk', { kind: 'buy' }).title, 'Anna купить');
+  assert.equal(saidText('Anna', ['Milk'], 'uk', { kind: 'sale' }).title, 'Anna: купіть, якщо є знижка');
+  assert.equal(saidText('Anna', ['Milk'], 'en', { kind: 'sale' }).title, 'Anna asks to buy if on sale');
   assert.equal(saidText('Anna', ['Milk'], 'uk', { kind: 'text', text: 'hi' }).title, 'Anna: hi');
   assert.equal(saidText('Anna', ['Milk'], 'en', { kind: 'buy' }).title, 'Anna will buy');
   assert.equal(saidText('Anna', ['a', 'b', 'c', 'd']).body, 'a, b, c and 1 more');

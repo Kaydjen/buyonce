@@ -19,6 +19,7 @@ const WORDS = {
   en: {
     bought: (who) => `${who} bought`,
     ask: (who) => `${who} asks to buy`,
+    sale: (who) => `${who} asks to buy if on sale`,
     buy: (who) => `${who} will buy`,
     more: (n) => `and ${n} more`,
     someone: 'Someone',
@@ -27,6 +28,7 @@ const WORDS = {
   uk: {
     bought: (who) => `${who}: куплено`,
     ask: (who) => `${who} просить купити`,
+    sale: (who) => `${who}: купіть, якщо є знижка`,
     buy: (who) => `${who} купить`,
     more: (n) => `і ще ${n}`,
     someone: 'Хтось',
@@ -83,7 +85,7 @@ const ASK = { kind: 'ask' };
 function saidAbout(product, userId) {
   const say = product.fields.say;
   if (say === null || typeof say !== 'object' || say.by !== userId) return ASK;
-  if (say.kind === 'buy') return { kind: 'buy' };
+  if (say.kind === 'buy' || say.kind === 'sale') return { kind: say.kind };
   if (say.kind !== 'text' || typeof say.text !== 'string') return ASK;
   const text = say.text.trim().slice(0, SAY_TEXT_MAX);
   return text ? { kind: 'text', text } : ASK;

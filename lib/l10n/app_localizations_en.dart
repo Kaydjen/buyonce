@@ -467,6 +467,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String groupAsksOnSale(int n, String names) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$names ask to buy if on sale',
+      one: '$names asks to buy if on sale',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String groupOwnText(String name, String text) {
     return '$name: $text';
   }
@@ -522,6 +533,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sayIWillBuy => 'I\'ll buy it';
+
+  @override
+  String get sayBuyOnSale => 'Buy if on sale';
 
   @override
   String get enterMyOwn => 'Enter my own';

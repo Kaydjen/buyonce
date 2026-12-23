@@ -1,6 +1,7 @@
-/// What a member told the group about a product: asks to buy it, will buy it, wrote an
-/// own phrase, or [told]: the group knows already and no heading is shown for it.
-enum SayKind { ask, buy, text, told }
+/// What a member told the group about a product: asks to buy it, asks to buy it only
+/// at a discount ([sale]), will buy it, wrote an own phrase, or [told]: the group knows
+/// already and no heading is shown for it.
+enum SayKind { ask, sale, buy, text, told }
 
 /// The words of one member about a needed product. They stay on the product when it
 /// leaves the plan and are cleared when a trip that holds the product is sent.

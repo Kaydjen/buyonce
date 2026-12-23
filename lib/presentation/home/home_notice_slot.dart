@@ -75,6 +75,7 @@ class HomeNoticeSlot extends ConsumerWidget {
     return KitNotice(
       text: switch (news.kind) {
         NewsKind.asks => l10n.groupAsksToBuy(news.userIds.length, who),
+        NewsKind.asksOnSale => l10n.groupAsksOnSale(news.userIds.length, who),
         NewsKind.own => l10n.groupOwnText(who, news.text ?? ''),
         NewsKind.willBuy => l10n.groupWillBuy(who),
         NewsKind.bought => l10n.stripBought(who),
