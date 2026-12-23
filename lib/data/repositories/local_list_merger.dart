@@ -64,6 +64,7 @@ class LocalListMerger {
             planned: p.planned,
             plannedBy: p.planned ? userId : null,
             plannedAt: p.plannedAt,
+            need: p.need,
           ),
         );
         if (created case Failure(:final error)) return Failure(error);

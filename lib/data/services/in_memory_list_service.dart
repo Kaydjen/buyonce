@@ -4,10 +4,12 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/utils/new_id.dart';
 import '../../core/utils/result.dart';
+import '../../domain/models/amount.dart';
 import '../../domain/models/group.dart';
 import '../../domain/models/notice.dart';
 import '../../domain/models/plan.dart';
 import '../../domain/models/product.dart';
+import '../../domain/models/product_say.dart';
 import '../../domain/models/trip.dart';
 import '../../domain/models/trip_mark.dart';
 import 'list_service.dart';
@@ -365,6 +367,34 @@ class InMemoryListService implements ListService {
   }
 
   @override
+  Future<Result<void>> writeAll(
+    String groupId, {
+    List<Product> created = const [],
+    List<Product> updated = const [],
+    List<Product> deleted = const [],
+    Trip? newTrip,
+    Trip? changedTrip,
+  }) async {
+    for (final p in deleted) {
+      if (p.hasPhoto) await _photos.delete(groupId, p.id);
+    }
+    final before = failWrites ? _Copy(this) : null;
+    for (final p in created) {
+      _products[p.id] = p.copyWith(usage: 0);
+    }
+    for (final p in updated) {
+      _products[p.id] = p;
+    }
+    for (final p in deleted) {
+      _products.remove(p.id);
+    }
+    for (final t in [?newTrip, ?changedTrip]) {
+      _trips[t.id] = t;
+    }
+    return _finishWrite(groupId, before, ['products', 'trips']);
+  }
+
+  @override
   Future<Result<Uint8List?>> getPhoto(String groupId, String productId) async =>
       Ok(await _photos.read(groupId, productId));
 
@@ -460,8 +490,9 @@ class InMemoryListService implements ListService {
     return const Ok<void>(null);
   }
 
-  /// Plays the server's part too: sent planned products leave the plan, count one more
-  /// trip, and every recipient gets a notice.
+  /// Plays the server's part too: sent planned products leave the plan, need and say of
+  /// every sent product are cleared, it counts one more trip, and every recipient gets
+  /// a notice.
   @override
   Future<Result<void>> closeTrip(
     Trip trip, {
@@ -474,7 +505,12 @@ class InMemoryListService implements ListService {
     for (final id in taken) {
       final p = _products[id];
       if (p != null) {
-        _products[id] = p.copyWith(planned: false, usage: p.usage + 1);
+        _products[id] = p.copyWith(
+          planned: false,
+          need: Amount.none,
+          clearSay: true,
+          usage: p.usage + 1,
+        );
       }
     }
     for (final other in notify) {
@@ -492,13 +528,19 @@ class InMemoryListService implements ListService {
   }
 
   @override
-  Future<Result<void>> ask(
+  Future<Result<void>> tell(
     String groupId,
     String userId,
-    List<String> productIds, {
+    List<String> productIds,
+    ProductSay say, {
     required List<String> notify,
   }) async {
     final now = DateTime.now();
+    final before = failWrites ? _Copy(this) : null;
+    for (final id in productIds) {
+      final p = _products[id];
+      if (p != null) _products[id] = p.copyWith(say: say);
+    }
     for (final other in notify) {
       final notice = Notice(
         id: newId(),
@@ -508,12 +550,13 @@ class InMemoryListService implements ListService {
         productIds: productIds,
         sentAt: now,
         kind: NoticeKind.needed,
+        say: say.kind,
+        text: say.text,
       );
       _notices[notice.id] = notice;
     }
     _askedAt['$groupId/$userId'] = now;
-    _changed.add('$groupId/notices');
-    return const Ok<void>(null);
+    return _finishWrite(groupId, before, ['products', 'notices']);
   }
 
   @override

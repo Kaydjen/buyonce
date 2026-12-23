@@ -4,6 +4,7 @@ import '../../core/utils/result.dart';
 import '../../domain/models/notice.dart';
 import '../../domain/models/plan.dart';
 import '../../domain/models/product.dart';
+import '../../domain/models/product_say.dart';
 import '../../domain/models/trip.dart';
 
 /// A write the server refused or never confirmed. The write itself already showed on
@@ -27,7 +28,7 @@ class ListWriteError {
 /// Writes are split by what the security rules tell apart: a document is created with
 /// fixed starting values and updated only in some fields. The server alone writes
 /// `usage`, the notices and the "finalized" state of a sent trip (the Worker);
-/// [closeTrip] and [ask] only stand in for it in the in-memory service.
+/// [closeTrip] and [tell] only stand in for it in the in-memory service.
 abstract class ListService {
   Stream<Result<List<Product>>> watchProducts(String groupId);
 
@@ -51,11 +52,24 @@ abstract class ListService {
   /// A new product; `usage` starts at 0 whatever the model says.
   Future<Result<void>> createProduct(Product product);
 
-  /// Name, position and the planned state of an existing product (never `usage`).
+  /// Name, position, the planned state, need and say of an existing product (never
+  /// `usage`). Of [Product.say] only a removal and the writer's own words are written.
   Future<Result<void>> updateProduct(Product product);
 
   /// Several updates in one write: all of them or none.
   Future<Result<void>> updateProducts(List<Product> products);
+
+  /// Products and one trip in one write: new products, updates of existing ones,
+  /// products removed for good (with their photos), a new trip or the new marks and
+  /// receipts of an open one.
+  Future<Result<void>> writeAll(
+    String groupId, {
+    List<Product> created = const [],
+    List<Product> updated = const [],
+    List<Product> deleted = const [],
+    Trip? newTrip,
+    Trip? changedTrip,
+  });
 
   /// The large photo of a product (read when the user opens it, never in a stream);
   /// `Ok(null)` when there is none.
@@ -108,12 +122,14 @@ abstract class ListService {
   /// clears the flags).
   Future<Result<void>> closeTrip(Trip trip, {required List<String> notify});
 
-  /// "Ask": remembers when [userId] asked, and tells [notify] that the products are
-  /// needed (the notices are the server's, see [closeTrip]).
-  Future<Result<void>> ask(
+  /// The bell: writes [say] on the products and remembers when [userId] told the
+  /// group, in one write, then tells [notify] (the notices are the server's, see
+  /// [closeTrip]).
+  Future<Result<void>> tell(
     String groupId,
     String userId,
-    List<String> productIds, {
+    List<String> productIds,
+    ProductSay say, {
     required List<String> notify,
   });
 

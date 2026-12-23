@@ -9,13 +9,16 @@ import '../../core/utils/result.dart';
 import '../../core/utils/result_x.dart';
 import '../../domain/models/amount.dart';
 import '../../domain/models/group.dart';
+import '../../domain/models/money.dart';
 import '../../domain/models/notice.dart';
 import '../../domain/models/plan.dart';
 import '../../domain/models/product.dart';
 import '../../domain/models/product_names.dart';
+import '../../domain/models/product_say.dart';
 import '../../domain/models/purchase.dart';
 import '../../domain/models/receipt.dart';
 import '../../domain/models/receipt_review.dart';
+import '../../domain/models/sheet.dart';
 import '../../domain/models/sort_key.dart';
 import '../../domain/models/trip.dart';
 import '../../domain/models/trip_mark.dart';
@@ -238,63 +241,102 @@ class ListRepository {
     return Ok(changed);
   }
 
+  /// Changes [product] as it is stored now, not as the caller saw it: the need and the
+  /// say another member wrote meanwhile must not be written over.
+  Future<Result<void>> _change(
+    Product product,
+    Product Function(Product current, List<Product> all) change,
+  ) => _service.getProducts(groupId).andThen((all) {
+    final current = all.where((p) => p.id == product.id).firstOrNull ?? product;
+    return _service.updateProduct(change(current, all));
+  });
+
+  /// The position above every product, the archived ones included.
+  static double _top(List<Product> products) =>
+      products.fold(0.0, (m, p) => p.position < m ? p.position : m);
+
+  /// [product] as it leaves the plan by the hand of [userId]. Need stays. A "will buy"
+  /// does not survive: the author's own becomes "told" (the group knows), another
+  /// member's is removed.
+  static Product _unplanned(Product product, String userId) {
+    final next = product.copyWith(planned: false);
+    final say = product.say;
+    if (!product.planned || say?.kind != SayKind.buy) return next;
+    return say!.by == userId
+        ? next.copyWith(
+            say: ProductSay(by: userId, kind: SayKind.told, at: DateTime.now()),
+          )
+        : next.copyWith(clearSay: true);
+  }
+
   /// A new name for [product] (cleaned by [ProductNames]; the caller has checked it).
-  Future<Result<void>> renameProduct(Product product, String name) => _service
-      .updateProduct(product.copyWith(name: ProductNames.normalize(name)));
+  Future<Result<void>> renameProduct(Product product, String name) => _change(
+    product,
+    (current, _) => current.copyWith(name: ProductNames.normalize(name)),
+  );
 
   /// Takes the product out of the lists (the archive): it stops being needed, and the
   /// user's own mark of it leaves the open trip (a partner's mark stays).
   Future<Result<void>> deleteProduct(Product product, String userId) async {
     final unmarked = await setMarks([product.id], userId, marked: false);
     if (unmarked case Failure(:final error)) return Failure(error);
-    return _service.updateProduct(
-      product.copyWith(
-        deleted: true,
-        deletedAt: DateTime.now(),
-        planned: false,
-      ),
+    return _change(
+      product,
+      (current, _) => _unplanned(
+        current,
+        userId,
+      ).copyWith(deleted: true, deletedAt: DateTime.now()),
     );
   }
 
   /// Undo of [deleteProduct]: [original] (as it was before) is back, planned again by
   /// [userId] when it was needed.
   Future<Result<void>> undeleteProduct(Product original, String userId) =>
-      _service.updateProduct(
-        original.copyWith(
+      _change(original, (current, _) {
+        // Only my own words can be written back.
+        final say = original.say?.by == userId ? original.say : current.say;
+        return original.copyWith(
           deleted: false,
           plannedBy: original.planned ? userId : null,
           plannedAt: original.planned ? DateTime.now() : null,
-        ),
-      );
-
-  /// Brings an archived product back under [name], not needed, on top of the list; its
-  /// usage is kept.
-  Future<Result<void>> restoreProduct(Product archived, String name) =>
-      _service.getProducts(groupId).andThen((products) {
-        final top =
-            products.fold(0.0, (m, p) => p.position < m ? p.position : m) - 1;
-        return _service.updateProduct(
-          archived.copyWith(
-            name: ProductNames.normalize(name),
-            deleted: false,
-            planned: false,
-            position: top,
-          ),
+          say: say,
+          clearSay: say == null,
         );
       });
 
-  /// Planning records [userId] and the time; un-planning clears them.
+  /// Brings an archived product back under [name], not needed, on top of the list; its
+  /// usage is kept.
+  Future<Result<void>> restoreProduct(Product archived, String name) => _change(
+    archived,
+    (current, all) => current.copyWith(
+      name: ProductNames.normalize(name),
+      deleted: false,
+      planned: false,
+      position: _top(all) - 1,
+    ),
+  );
+
+  /// Planning records [userId] and the time (a product already planned keeps both);
+  /// un-planning clears them, keeps the need and applies the say rule (see
+  /// [_unplanned]). With [onTop] the product also moves above all others, in the same
+  /// write.
   Future<Result<void>> setPlanned(
     Product product,
     bool planned,
-    String userId,
-  ) => _service.updateProduct(
-    product.copyWith(
-      planned: planned,
-      plannedBy: userId,
-      plannedAt: DateTime.now(),
-    ),
-  );
+    String userId, {
+    bool onTop = false,
+  }) => _change(product, (current, all) {
+    final next = !planned
+        ? _unplanned(current, userId)
+        : current.planned
+        ? current
+        : current.copyWith(
+            planned: true,
+            plannedBy: userId,
+            plannedAt: DateTime.now(),
+          );
+    return onTop ? next.copyWith(position: _top(all) - 1) : next;
+  });
 
   /// Pinned plans (templates) first, then the newest.
   Future<Result<List<Plan>>> getPlans() =>
@@ -453,10 +495,22 @@ class ListRepository {
   Future<Result<DateTime?>> getAskedAt(String userId) =>
       _service.getAskedAt(groupId, userId);
 
-  /// "Ask": tells every other member that [userId] needs [productIds], in one notice
-  /// each, and remembers the time so these products are not asked for again. Returns
-  /// how many products were announced; with nobody to tell, nothing is recorded.
-  Future<Result<int>> ask(String userId, List<String> productIds) async {
+  /// The bell: says [kind] (with [text] for an own phrase) about [productIds] and
+  /// tells every other member. Only products [userId] made needed take part, since
+  /// nobody else's words are shown. Returns how many were announced; with nobody to
+  /// tell, nothing is written.
+  Future<Result<int>> tell(
+    String userId,
+    List<String> productIds,
+    SayKind kind, {
+    String? text,
+  }) async {
+    final phrase = kind == SayKind.text
+        ? clip((text ?? '').trim(), ProductSay.maxText)
+        : null;
+    if (kind == SayKind.told || phrase?.isEmpty == true) {
+      return Failure(ArgumentError('Nothing to tell'));
+    }
     if (productIds.isEmpty) return const Ok(0);
     final members = switch (await _groups.getGroup(groupId)) {
       Ok(:final value) => value.memberIds,
@@ -464,15 +518,35 @@ class ListRepository {
     };
     final others = members.where((u) => u != userId).toList();
     if (others.isEmpty) return const Ok(0);
-    final saved = await _service.ask(
+    final products = await _service.getProducts(groupId);
+    if (products case Failure(:final error)) return Failure(error);
+    final mine = {
+      for (final p in (products as Ok<List<Product>>).value)
+        if (!p.deleted && p.planned && p.plannedBy == userId) p.id,
+    };
+    final ids = [
+      for (final id in productIds.toSet())
+        if (mine.contains(id)) id,
+    ];
+    if (ids.isEmpty) return const Ok(0);
+    final saved = await _service.tell(
       groupId,
       userId,
-      productIds,
+      ids,
+      ProductSay(by: userId, kind: kind, text: phrase, at: DateTime.now()),
       notify: others,
     );
     if (saved case Failure(:final error)) return Failure(error);
-    return Ok(productIds.length);
+    return Ok(ids.length);
   }
+
+  /// [tell] with [SayKind.ask].
+  Future<Result<int>> ask(String userId, List<String> productIds) =>
+      tell(userId, productIds, SayKind.ask);
+
+  /// "Buy too": my own mark on a product, whether the partner has marked it or not.
+  Future<Result<void>> markToo(String productId, String userId) =>
+      setMarks([productId], userId, marked: true);
 
   /// What each product needs now; a mark copies it.
   Future<Result<Map<String, Amount>>> _needs() => _service
@@ -643,11 +717,350 @@ class ListRepository {
       count++;
     }
     if (count == 0) return const Ok(0);
-    trip = trip.copyWith(marks: marks, receipts: [...trip.receipts, ?receipt]);
+    trip = trip.copyWith(
+      marks: marks,
+      receipts: _withReceipt(trip.receipts, receipt),
+    );
     final saved = await _saveTrip(open, trip);
     if (saved case Failure(:final error)) return Failure(error);
     return Ok(count);
   }
+
+  /// [receipts] with [receipt] added. A trip holds at most [maxReceipts] records: a
+  /// further receipt still marks its products, only its record is left out.
+  static List<Receipt> _withReceipt(List<Receipt> receipts, Receipt? receipt) =>
+      [...receipts, if (receipts.length < maxReceipts) ?receipt];
+
+  /// Writes the selected rows of a result sheet in one write. A row stands for its
+  /// [SheetRow.productId], else for the product of that name (an archived one comes
+  /// back), else for a new one; rows of one product count as one. A product the partner
+  /// marked (and I did not) is skipped, judged now and not when the sheet opened.
+  ///
+  /// [SheetTarget.plan] and [SheetTarget.planAndMark]: every row ends needed and on
+  /// top, the first row highest; the second also marks it as mine, with price, printed
+  /// text and the [receipt] record. [SheetTarget.catalog]: new and returning products
+  /// land on top, not needed; the others only take a given amount.
+  Future<Result<SheetResult>> applySheet(
+    List<SheetRow> rows, {
+    required SheetTarget target,
+    Receipt? receipt,
+    required String userId,
+  }) async {
+    final loaded = await _service.getProducts(groupId);
+    if (loaded case Failure(:final error)) return Failure(error);
+    final trips = await _service.getOpenTrips(groupId);
+    if (trips case Failure(:final error)) return Failure(error);
+    final all = (loaded as Ok<List<Product>>).value;
+    final openTrips = (trips as Ok<List<Trip>>).value;
+    final open = openTrips.where((t) => t.userId == userId).firstOrNull;
+    final myMarked = {for (final m in open?.marks ?? <TripMark>[]) m.productId};
+    final partnerMarked = {
+      for (final t in openTrips)
+        if (t.userId != userId)
+          for (final m in t.marks)
+            if (!myMarked.contains(m.productId)) m.productId,
+    };
+
+    // One line per product (or new name), in row order.
+    final lines = <String, _SheetLine>{};
+    for (final row in rows) {
+      final name = ProductNames.normalize(row.name);
+      final named = all.where((p) => ProductNames.same(p.name, name));
+      final product =
+          all.where((p) => p.id == row.productId && !p.deleted).firstOrNull ??
+          named.where((p) => !p.deleted).firstOrNull ??
+          _archived(named.toList()).firstOrNull;
+      if (product == null && name.isEmpty) continue;
+      final key = product?.id ?? 'new:${name.toLowerCase()}';
+      lines.putIfAbsent(key, () => _SheetLine(product, name)).add(row);
+    }
+    final skipped = lines.values
+        .where((l) => partnerMarked.contains(l.product?.id))
+        .length;
+    lines.removeWhere((_, l) => partnerMarked.contains(l.product?.id));
+
+    final planning = target != SheetTarget.catalog;
+    bool moves(_SheetLine l) =>
+        planning || l.product == null || l.product!.deleted;
+    final top = _top(all);
+    var place = top - lines.values.where(moves).length;
+
+    final now = DateTime.now();
+    final created = <Product>[];
+    final changed = <({Product before, Product after})>[];
+    final addedMarks = <TripMark>[];
+    final changedMarks = <({TripMark before, TripMark after})>[];
+    final marks = [...?open?.marks];
+    var added = 0;
+    var updated = 0;
+    var marked = 0;
+    for (final line in lines.values) {
+      final before = line.product;
+      final position = moves(line) ? place++ : before!.position;
+      final Product after;
+      var productChanged = false;
+      if (before == null) {
+        after = Product(
+          id: newId(),
+          groupId: groupId,
+          name: line.name,
+          position: position,
+          planned: planning,
+          plannedBy: planning ? userId : null,
+          plannedAt: planning ? now : null,
+          need: line.amount,
+        );
+        created.add(after);
+        added++;
+      } else {
+        final plans = planning && !before.planned;
+        after = before.copyWith(
+          deleted: false,
+          position: position,
+          planned: planning || (!before.deleted && before.planned),
+          plannedBy: plans ? userId : null,
+          plannedAt: plans ? now : null,
+          need: line.amount.isNone ? null : line.amount,
+        );
+        productChanged =
+            before.deleted ||
+            plans ||
+            after.position != before.position ||
+            after.need != before.need;
+        if (productChanged) changed.add((before: before, after: after));
+        if (before.deleted) added++;
+      }
+
+      final index = marks.indexWhere((m) => m.productId == after.id);
+      final printed = line.printed.isEmpty ? null : _printedText(line.printed);
+      final marking = target == SheetTarget.planAndMark;
+      var markChanged = false;
+      if (index >= 0) {
+        final old = marks[index];
+        final next = old.copyWith(
+          amount: line.amount.isNone ? null : line.amount,
+          price: marking ? line.price : null,
+          discount: marking ? line.discount : null,
+          receiptText: marking ? printed : null,
+        );
+        markChanged =
+            next.amount != old.amount ||
+            next.price != old.price ||
+            next.discount != old.discount ||
+            next.receiptText != old.receiptText;
+        if (markChanged) {
+          marks[index] = next;
+          changedMarks.add((before: old, after: next));
+        }
+      } else if (marking) {
+        final mark = TripMark(
+          productId: after.id,
+          userId: userId,
+          markedAt: now,
+          amount: after.need,
+          price: line.price,
+          discount: line.discount,
+          receiptText: printed,
+        );
+        marks.add(mark);
+        addedMarks.add(mark);
+        markChanged = true;
+      }
+      if (marking) marked++;
+      if (before != null &&
+          !before.deleted &&
+          (productChanged || markChanged)) {
+        updated++;
+      }
+    }
+
+    final receipts = open?.receipts ?? const <Receipt>[];
+    final kept = marked > 0 && target == SheetTarget.planAndMark
+        ? _withReceipt(receipts, receipt)
+        : receipts;
+    final recorded = kept.length > receipts.length;
+    Trip? trip;
+    if (addedMarks.isNotEmpty || changedMarks.isNotEmpty || recorded) {
+      trip =
+          (open ??
+                  Trip(
+                    id: newId(),
+                    groupId: groupId,
+                    userId: userId,
+                    startedAt: now,
+                  ))
+              .copyWith(marks: marks, receipts: kept);
+    }
+    final undo = SheetUndo(
+      groupId: groupId,
+      userId: userId,
+      created: created,
+      changed: changed,
+      tripId: trip?.id,
+      addedMarks: addedMarks,
+      changedMarks: changedMarks,
+      receipt: recorded ? receipt : null,
+    );
+    if (!undo.isEmpty) {
+      final saved = await _service.writeAll(
+        groupId,
+        created: created,
+        updated: [for (final c in changed) c.after],
+        newTrip: open == null ? trip : null,
+        changedTrip: open == null ? null : trip,
+      );
+      if (saved case Failure(:final error)) return Failure(error);
+    }
+    return Ok(
+      SheetResult(
+        added: added,
+        updated: updated,
+        marked: marked,
+        skipped: skipped,
+        undo: undo,
+      ),
+    );
+  }
+
+  /// Takes back what [applySheet] added, in one write: created products are really
+  /// deleted (unless somebody else has marked or planned them since, or a sent trip
+  /// counted them), returned ones go to the archive again, plans, marks, the receipt
+  /// record, amounts and places are as before. Anything changed later stays. Once the
+  /// trip is sent, its marks and receipt are history and are left alone.
+  Future<Result<void>> undoSheet(SheetUndo undo) async {
+    final loaded = await _service.getProducts(groupId);
+    if (loaded case Failure(:final error)) return Failure(error);
+    final trips = await _service.getOpenTrips(groupId);
+    if (trips case Failure(:final error)) return Failure(error);
+    final byId = {for (final p in (loaded as Ok<List<Product>>).value) p.id: p};
+    final openTrips = (trips as Ok<List<Trip>>).value;
+    final userId = undo.userId;
+    final mine = openTrips.where((t) => t.userId == userId).firstOrNull;
+    final sent = undo.tripId != null && mine?.id != undo.tripId;
+    final partnerMarked = {
+      for (final t in openTrips)
+        if (t.userId != userId)
+          for (final m in t.marks) m.productId,
+    };
+    final sheetMarked = {for (final m in undo.addedMarks) m.productId};
+    bool taken(Product p) =>
+        partnerMarked.contains(p.id) ||
+        (p.planned && p.plannedBy != userId) ||
+        (sent && sheetMarked.contains(p.id));
+
+    final deleted = <Product>[];
+    for (final made in undo.created) {
+      final current = byId[made.id];
+      if (current == null || current.usage > 0 || taken(current)) continue;
+      deleted.add(current);
+    }
+    final updated = <Product>[];
+    // Products that go out of sight take my mark with them.
+    final gone = {for (final p in deleted) p.id};
+    for (final (:before, :after) in undo.changed) {
+      final current = byId[before.id];
+      if (current == null) continue;
+      var next = current;
+      if (!before.planned &&
+          after.planned &&
+          current.planned &&
+          current.plannedBy == userId) {
+        next = _unplanned(next, userId);
+      }
+      if (current.need == after.need) next = next.copyWith(need: before.need);
+      if (current.position == after.position) {
+        next = next.copyWith(position: before.position);
+      }
+      if (before.deleted &&
+          !current.deleted &&
+          current.usage == before.usage &&
+          !taken(current)) {
+        next = next.copyWith(
+          planned: false,
+          deleted: true,
+          deletedAt: before.deletedAt,
+        );
+        gone.add(current.id);
+      }
+      if (next.planned != current.planned ||
+          next.deleted != current.deleted ||
+          next.need != current.need ||
+          next.position != current.position) {
+        updated.add(next);
+      }
+    }
+
+    final trip = mine == null ? null : _undone(mine, undo, gone);
+    if (deleted.isEmpty && updated.isEmpty && trip == null) {
+      return const Ok<void>(null);
+    }
+    return _service.writeAll(
+      groupId,
+      updated: updated,
+      deleted: deleted,
+      changedTrip: trip,
+    );
+  }
+
+  /// My open trip [mine] without what the sheet of [undo] put into it and without the
+  /// marks of the products in [gone]; null when nothing changes.
+  static Trip? _undone(Trip mine, SheetUndo undo, Set<String> gone) {
+    final same = mine.id == undo.tripId;
+    var changed = false;
+    final marks = <TripMark>[];
+    for (final mark in mine.marks) {
+      bool isOf(TripMark m) =>
+          same &&
+          m.productId == mark.productId &&
+          m.markedAt.isAtSameMomentAs(mark.markedAt);
+      if (gone.contains(mark.productId) || undo.addedMarks.any(isOf)) {
+        changed = true;
+        continue;
+      }
+      final edit = undo.changedMarks.where((c) => isOf(c.after)).firstOrNull;
+      if (edit == null) {
+        marks.add(mark);
+        continue;
+      }
+      final (:before, :after) = edit;
+      // Field by field: what was changed after the sheet stays.
+      marks.add(
+        TripMark(
+          productId: mark.productId,
+          userId: mark.userId,
+          markedAt: mark.markedAt,
+          amount: mark.amount == after.amount ? before.amount : mark.amount,
+          price: mark.price == after.price ? before.price : mark.price,
+          discount: mark.discount == after.discount
+              ? before.discount
+              : mark.discount,
+          receiptText: mark.receiptText == after.receiptText
+              ? before.receiptText
+              : mark.receiptText,
+        ),
+      );
+      changed = true;
+    }
+    final receipts = [...mine.receipts];
+    final receipt = undo.receipt;
+    if (same && receipt != null) {
+      final at = receipts.lastIndexWhere((r) => _sameReceipt(r, receipt));
+      if (at >= 0) {
+        receipts.removeAt(at);
+        changed = true;
+      }
+    }
+    return changed ? mine.copyWith(marks: marks, receipts: receipts) : null;
+  }
+
+  /// A stored date may come back in another time zone form, so instants are compared.
+  static bool _sameReceipt(Receipt a, Receipt b) =>
+      a.store == b.store &&
+      a.total == b.total &&
+      a.discount == b.discount &&
+      (a.date == null
+          ? b.date == null
+          : b.date != null && a.date!.isAtSameMomentAs(b.date!));
 
   /// The printed lines of a row as one short text for the trace on the mark.
   static String? _printedText(List<String> raws) {
@@ -656,8 +1069,7 @@ class ListRepository {
   }
 
   /// Sets how much of [product] is wanted. A product I have marked changes its mark in
-  /// my open trip; any other product gets the amount as its need (and becomes needed,
-  /// planned by [userId], when it was not: an amount is a wish to buy it).
+  /// my open trip; any other product gets the amount as its need, needed or not.
   Future<Result<void>> setAmount(
     Product product,
     String userId,
@@ -677,16 +1089,7 @@ class ListRepository {
         ),
       );
     }
-    return _service.updateProduct(
-      product.planned
-          ? product.copyWith(need: amount)
-          : product.copyWith(
-              planned: true,
-              plannedBy: userId,
-              plannedAt: DateTime.now(),
-              need: amount,
-            ),
-    );
+    return _change(product, (current, _) => current.copyWith(need: amount));
   });
 
   /// Tells the server when to send the user's open trip if the phone cannot (null:
@@ -756,6 +1159,28 @@ class ListRepository {
         return Ok(taken.length);
       });
 }
+
+/// The rows of a sheet that stand for one product; a later given value wins.
+class _SheetLine {
+  _SheetLine(this.product, this.name);
+
+  final Product? product;
+  final String name;
+  Amount amount = Amount.none;
+  Money? price;
+  Money? discount;
+  final printed = <String>[];
+
+  void add(SheetRow row) {
+    if (!row.amount.isNone) amount = row.amount;
+    price = row.price ?? price;
+    discount = row.discount ?? discount;
+    if (row.printed case final text?) printed.add(text);
+  }
+}
+
+/// The most receipt records the server takes on a trip.
+const maxReceipts = 5;
 
 /// How many of the latest sent trips the one-off "recent" sort looks at.
 const recentTripLimit = 50;

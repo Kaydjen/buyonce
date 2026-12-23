@@ -1,3 +1,5 @@
+import 'product_say.dart';
+
 /// What a notice reports: purchases made (Send) or products someone asks for (Ask).
 enum NoticeKind { bought, needed }
 
@@ -12,6 +14,8 @@ class Notice {
     required this.sentAt,
     this.kind = NoticeKind.bought,
     this.seen = false,
+    this.say,
+    this.text,
   });
 
   final String id;
@@ -23,6 +27,13 @@ class Notice {
   final NoticeKind kind;
   final bool seen;
 
+  /// What the sender said about the products of a [NoticeKind.needed] notice: ask, buy
+  /// or text. Null on a notice of an older server: an ask.
+  final SayKind? say;
+
+  /// The sender's own phrase; only with [SayKind.text].
+  final String? text;
+
   Notice copyWith({bool? seen}) => Notice(
     id: id,
     groupId: groupId,
@@ -32,5 +43,7 @@ class Notice {
     sentAt: sentAt,
     kind: kind,
     seen: seen ?? this.seen,
+    say: say,
+    text: text,
   );
 }

@@ -459,7 +459,7 @@ describe('products', () => {
     await assertFails(updateDoc(doc(db, 'groups/g1/products/milk'), { name: '' }));
   });
 
-  // The amount wanted (step 66): `need`, only while planned, whole numbers in range.
+  // The amount wanted: `need`, planned or not, whole numbers in range.
   describe('the need', () => {
     const plan = { planned: true, plannedBy: 'bob', plannedAt: serverTimestamp() };
 
@@ -497,17 +497,23 @@ describe('products', () => {
       await assertFails(updateDoc(doc(db, 'groups/g1/products/milk'), { 'need.price': 5 }));
     });
 
-    it('is refused on a product that is not planned', async () => {
+    it('is set on a product that is not planned, and stays when it leaves the plan', async () => {
       const db = as('bob');
-      await assertFails(updateDoc(doc(db, 'groups/g1/products/milk'), { need: { count: 2 } }));
+      const d = doc(db, 'groups/g1/products/milk');
+      await assertSucceeds(updateDoc(d, { need: { count: 2 } }));
+      await assertSucceeds(updateDoc(d, { ...plan, need: { count: 3 } }));
+      await assertSucceeds(updateDoc(d, { planned: false, plannedBy: deleteField(), plannedAt: deleteField() }));
+      assert.deepEqual((await getDoc(d)).data().need, { count: 3 });
+      await assertFails(updateDoc(d, { need: { count: 0 } }));
     });
 
-    it('is refused when un-planning leaves it behind', async () => {
+    it('may come with a new product, checked the same way', async () => {
       const db = as('bob');
-      await assertSucceeds(updateDoc(doc(db, 'groups/g1/products/milk'), { ...plan, need: { count: 2 } }));
-      await assertFails(updateDoc(doc(db, 'groups/g1/products/milk'), {
-        planned: false, plannedBy: deleteField(), plannedAt: deleteField(),
-      }));
+      await assertSucceeds(setDoc(doc(db, 'groups/g1/products/a'), newProduct({ need: { g: 500 } })));
+      await assertFails(setDoc(doc(db, 'groups/g1/products/b'), newProduct({ need: { g: 0 } })));
+      await assertFails(setDoc(doc(db, 'groups/g1/products/c'), newProduct({
+        say: { by: 'bob', kind: 'ask', at: serverTimestamp() },
+      })));
     });
 
     it('must be a map of whole numbers in range with known keys', async () => {
@@ -522,6 +528,140 @@ describe('products', () => {
 
     it('a stranger cannot set it', async () => {
       await assertFails(updateDoc(doc(as('carol'), 'groups/g1/products/milk'), { ...plan, need: { count: 2 } }));
+    });
+  });
+
+  // What a member told the group about a product: `say`, always in the writer's own name.
+  describe('the say', () => {
+    const plan = { planned: true, plannedBy: 'bob', plannedAt: serverTimestamp() };
+    const unplan = { planned: false, plannedBy: deleteField(), plannedAt: deleteField() };
+    const mine = (over = {}) => ({ by: 'bob', kind: 'ask', at: serverTimestamp(), ...over });
+    const milk = (uid) => doc(as(uid), 'groups/g1/products/milk');
+    const seedSay = (over = {}) => env.withSecurityRulesDisabled(async (ctx) => {
+      await updateDoc(doc(ctx.firestore(), 'groups/g1/products/milk'), {
+        planned: true, plannedBy: 'alice', plannedAt: Timestamp.now(),
+        say: { by: 'alice', kind: 'ask', at: Timestamp.now() }, ...over,
+      });
+    });
+
+    it('is written with every kind, with a phrase only for the kind text', async () => {
+      const d = milk('bob');
+      await assertSucceeds(updateDoc(d, { ...plan, say: mine() }));
+      await assertSucceeds(updateDoc(d, { say: mine({ kind: 'buy' }) }));
+      await assertSucceeds(updateDoc(d, { say: mine({ kind: 'told' }) }));
+      await assertSucceeds(updateDoc(d, { say: mine({ kind: 'text', text: 'x'.repeat(120) }) }));
+      await assertSucceeds(updateDoc(d, { say: deleteField() }));
+    });
+
+    it('cannot be forged or misshaped', async () => {
+      const d = milk('bob');
+      for (const say of [
+        mine({ by: 'alice' }),
+        mine({ at: Timestamp.fromMillis(0) }),
+        { by: 'bob', kind: 'ask' },
+        { by: 'bob', at: serverTimestamp() },
+        mine({ kind: 'shout' }),
+        mine({ kind: 'text' }),
+        mine({ kind: 'text', text: '' }),
+        mine({ kind: 'text', text: 'x'.repeat(121) }),
+        mine({ kind: 'text', text: 5 }),
+        mine({ text: 'hi' }),
+        mine({ extra: 1 }),
+        'ask',
+      ]) {
+        await assertFails(updateDoc(d, { say }));
+      }
+      await assertFails(updateDoc(milk('carol'), { say: mine({ by: 'carol' }) }));
+    });
+
+    it('of another member stays or goes, but is never rewritten', async () => {
+      await seedSay();
+      const d = milk('bob');
+      await assertSucceeds(updateDoc(d, { position: 5 }));
+      await assertFails(updateDoc(d, { 'say.kind': 'buy' }));
+      await assertFails(updateDoc(d, { say: { by: 'alice', kind: 'buy', at: serverTimestamp() } }));
+      await assertSucceeds(updateDoc(d, { say: deleteField() }));
+    });
+
+    it('the author un-planning turns "will buy" into told', async () => {
+      await seedSay({ say: { by: 'alice', kind: 'buy', at: Timestamp.now() } });
+      await assertSucceeds(updateDoc(milk('alice'), {
+        ...unplan, say: { by: 'alice', kind: 'told', at: serverTimestamp() },
+      }));
+    });
+
+    // The released app knows nothing of `say` and `need`: none of its writes may be refused.
+    describe('writes of the older app on a product that has them', () => {
+      it('un-planning, planning again and renaming', async () => {
+        await seedSay({ need: { count: 2 } });
+        const d = milk('bob');
+        await assertSucceeds(updateDoc(d, { ...unplan, need: deleteField() }));
+        await assertSucceeds(updateDoc(d, plan));
+        await assertSucceeds(updateDoc(d, { name: 'Milk 1l' }));
+      });
+
+      it('un-planning without touching the need', async () => {
+        await seedSay({ need: { count: 2 } });
+        await assertSucceeds(updateDoc(milk('bob'), unplan));
+      });
+
+      it('deleting and restoring', async () => {
+        await seedSay();
+        const d = milk('bob');
+        await assertSucceeds(updateDoc(d, { deleted: true, deletedAt: serverTimestamp(), ...unplan }));
+        await assertSucceeds(updateDoc(d, { deleted: deleteField(), deletedAt: deleteField() }));
+      });
+
+      it('sending by the partner: the trip closes and the planned product clears', async () => {
+        await seedSay({ need: { count: 2 } });
+        const db = as('alice');
+        const b = writeBatch(db);
+        b.update(doc(db, 'groups/g1/trips/t-alice'), { sentAt: serverTimestamp(), open: false });
+        b.update(doc(db, 'groups/g1/products/milk'), unplan);
+        await assertSucceeds(b.commit());
+      });
+    });
+  });
+
+  // Taking back a result sheet (Undo): exactly the writes the app makes for it.
+  describe('undoing a sheet', () => {
+    const unplan = { planned: false, plannedBy: deleteField(), plannedAt: deleteField() };
+
+    it('a created product is really deleted', async () => {
+      const db = as('bob');
+      await assertSucceeds(setDoc(doc(db, 'groups/g1/products/new'), {
+        name: 'Kefir', position: 0, planned: true, plannedBy: 'bob', plannedAt: serverTimestamp(),
+        usage: 0, need: { count: 2 },
+      }));
+      await assertSucceeds(deleteDoc(doc(db, 'groups/g1/products/new')));
+    });
+
+    it('plan, amount and position go back in one batch with the marks and the receipt', async () => {
+      const db = as('alice');
+      const trip = doc(db, 'groups/g1/trips/t-alice');
+      const milk = doc(db, 'groups/g1/products/milk');
+      const applied = writeBatch(db);
+      applied.update(milk, {
+        planned: true, plannedBy: 'alice', plannedAt: serverTimestamp(), position: -1, need: { count: 3 },
+      });
+      applied.update(trip, { receipts: [{ total: { minor: 100, cur: 'UAH' } }] });
+      await assertSucceeds(applied.commit());
+
+      const undo = writeBatch(db);
+      undo.update(milk, { ...unplan, position: 1, need: deleteField() });
+      undo.update(trip, { marks: {}, receipts: deleteField() });
+      await assertSucceeds(undo.commit());
+    });
+
+    it('a product restored from the archive goes back into it', async () => {
+      const db = as('bob');
+      const milk = doc(db, 'groups/g1/products/milk');
+      await assertSucceeds(updateDoc(milk, { deleted: true, deletedAt: serverTimestamp() }));
+      await assertSucceeds(updateDoc(milk, {
+        deleted: deleteField(), deletedAt: deleteField(),
+        planned: true, plannedBy: 'bob', plannedAt: serverTimestamp(),
+      }));
+      await assertSucceeds(updateDoc(milk, { ...unplan, deleted: true, deletedAt: serverTimestamp() }));
     });
   });
 

@@ -43,16 +43,34 @@ service cloud.firestore {
       return data.get(key, null) == null;
     }
 
-    // `need` of a product (how much is wanted): only while planned, a map of whole
+    // `need` of a product (how much is wanted), planned or not: a map of whole
     // numbers in range: count 1..99, g and ml 1..99999.
     function needOk(d) {
       return unset(d, 'need')
-        || (d.planned == true
-          && d.need is map
+        || (d.need is map
           && d.need.keys().hasOnly(['count', 'g', 'ml'])
           && (!('count' in d.need) || (d.need.count is int && d.need.count >= 1 && d.need.count <= 99))
           && (!('g' in d.need) || (d.need.g is int && d.need.g >= 1 && d.need.g <= 99999))
           && (!('ml' in d.need) || (d.need.ml is int && d.need.ml >= 1 && d.need.ml <= 99999)));
+    }
+
+    // A `say` as the writer may set it: their own words, at the server's time. `text`
+    // is the own phrase and belongs to the kind `text` only.
+    function newSayOk(say) {
+      return say is map
+        && say.keys().hasOnly(['by', 'kind', 'text', 'at'])
+        && say.by == me()
+        && say.at == request.time
+        && say.kind in ['ask', 'buy', 'text', 'told']
+        && (say.kind == 'text' ? text(say.text, 120) : !('text' in say));
+    }
+
+    // `say` of a product (what a member told the group about it): left as it is,
+    // removed by any member, or replaced by the writer's own words.
+    function sayOk() {
+      return !('say' in changed())
+        || unset(request.resource.data, 'say')
+        || newSayOk(request.resource.data.say);
     }
 
     // `receipts` of a trip (scanned receipts): absent, or a list of at most 5.
@@ -174,7 +192,8 @@ service cloud.firestore {
 
         allow create: if isMember(gid)
           && request.resource.data.keys().hasOnly(
-            ['name', 'position', 'planned', 'plannedBy', 'plannedAt', 'usage'])
+            ['name', 'position', 'planned', 'plannedBy', 'plannedAt', 'usage', 'need'])
+          && needOk(request.resource.data)
           && text(request.resource.data.name, 100)
           && request.resource.data.position is number
           && request.resource.data.usage == 0
@@ -186,8 +205,9 @@ service cloud.firestore {
 
         // `usage` is not in the list: only the Worker changes it.
         allow update: if isMember(gid)
-          && changed().hasOnly(['name', 'position', 'planned', 'plannedBy', 'plannedAt', 'deleted', 'deletedAt', 'need', 'photo'])
+          && changed().hasOnly(['name', 'position', 'planned', 'plannedBy', 'plannedAt', 'deleted', 'deletedAt', 'need', 'say', 'photo'])
           && needOk(request.resource.data)
+          && sayOk()
           // `photo` marks a stored photo: true, or absent.
           && request.resource.data.get('photo', true) == true
           && text(request.resource.data.name, 100)

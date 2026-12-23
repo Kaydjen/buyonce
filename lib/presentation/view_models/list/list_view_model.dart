@@ -12,8 +12,11 @@ import '../../../domain/models/amount.dart';
 import '../../../domain/models/notice.dart';
 import '../../../domain/models/plan.dart';
 import '../../../domain/models/product.dart';
+import '../../../domain/models/product_say.dart';
+import '../../../domain/models/receipt.dart';
 import '../../../domain/models/receipt_review.dart';
 import '../../../domain/models/product_names.dart';
+import '../../../domain/models/sheet.dart';
 import '../../../domain/models/sort_key.dart';
 import '../../../domain/models/trip.dart';
 import '../groups/groups_view_model.dart';
@@ -209,17 +212,25 @@ class ListViewModel extends AsyncNotifier<ListState> {
 
   /// Restarts the idle countdown after a trip action (a mark added or removed);
   /// stops it when the user has no marks left. Other edits of the list do not count.
-  void _restartIdleTimer(String userId, {required bool hasMarks}) {
+  /// [groupId] names the list of the action when it may not be the shown one any more.
+  void _restartIdleTimer(
+    String userId, {
+    required bool hasMarks,
+    String? groupId,
+  }) {
+    final list = groupId ?? _groupId;
+    final shown = list == _groupId && state.hasValue;
     final timers = ref.read(idleTimersProvider);
-    final key = _idleKey(userId);
+    final key = '$list/$userId';
     timers.remove(key)?.cancel();
     final deadlines = ref.read(idleDeadlinesProvider);
     deadlines.remove(key);
     final delay = ref.read(autoNotifyDelayProvider);
-    final groupId = _groupId;
-    final repo = ref.read(listRepositoryForProvider(groupId));
+    final repo = ref.read(listRepositoryForProvider(list));
     if (!hasMarks || delay == null) {
-      state = AsyncData(state.requireValue.copyWith(clearAutoSend: true));
+      if (shown) {
+        state = AsyncData(state.requireValue.copyWith(clearAutoSend: true));
+      }
       unawaited(repo.setAutoSendAt(userId, null));
       return;
     }
@@ -228,8 +239,10 @@ class ListViewModel extends AsyncNotifier<ListState> {
     // the trip. The grace lets the phone's own timer go first when it is alive.
     unawaited(repo.setAutoSendAt(userId, deadline.add(serverSendGrace)));
     deadlines[key] = deadline;
-    state = AsyncData(state.requireValue.copyWith(autoSendAt: deadline));
-    timers[key] = Timer(delay, () => _sendIdleTrip(groupId, userId));
+    if (shown) {
+      state = AsyncData(state.requireValue.copyWith(autoSendAt: deadline));
+    }
+    timers[key] = Timer(delay, () => _sendIdleTrip(list, userId));
   }
 
   /// Sends the idle trip of [groupId], which may not be the group shown now.
@@ -648,19 +661,24 @@ class ListViewModel extends AsyncNotifier<ListState> {
     return changed;
   }
 
-  /// Plan "Ask": tells the group about my products nobody has taken. Returns how many
-  /// were announced.
-  Future<int> ask() async {
+  /// The bell: tells the group [kind] (with [text] for an own phrase) about
+  /// [productIds], by default the [ListState.untold] ones. Returns how many were
+  /// announced.
+  Future<int> tell(
+    SayKind kind, {
+    String? text,
+    List<String>? productIds,
+  }) async {
     var count = 0;
     final userId = ref.read(currentUserIdProvider);
-    final ids = [for (final p in state.requireValue.askProducts) p.id];
+    final ids = productIds ?? [for (final p in state.requireValue.untold) p.id];
     await _apply((repo) async {
-      final result = await repo.ask(userId, ids);
+      final result = await repo.tell(userId, ids, kind, text: text);
       if (result case Ok(:final value)) {
         count = value;
-        // The time of this Ask decides which products the next one announces. It is
-        // "now" here: the server stamps the stored value later, and a read right after
-        // the write may not see it yet.
+        // The time of this telling decides which products the next one announces. It
+        // is "now" here: the server stamps the stored value later, and a read right
+        // after the write may not see it yet.
         if (count > 0 && state.hasValue) {
           state = AsyncData(
             state.requireValue.withSession(
@@ -673,6 +691,73 @@ class ListViewModel extends AsyncNotifier<ListState> {
       return result;
     });
     return count;
+  }
+
+  /// Plan "Ask": [tell] with [SayKind.ask].
+  Future<int> ask() => tell(SayKind.ask);
+
+  /// Puts [product] into the plan (on top with [onTop]) or takes it out. A product only
+  /// the partner has marked is locked.
+  Future<void> setPlanned(
+    Product product,
+    bool planned, {
+    bool onTop = true,
+  }) async {
+    final userId = ref.read(currentUserIdProvider);
+    if (state.requireValue.markOf(product.id) == RowMark.partner) return;
+    await _apply(
+      (repo) => repo.setPlanned(product, planned, userId, onTop: onTop),
+    );
+  }
+
+  /// "Buy too": marks as mine a product the partner has marked.
+  Future<void> buyToo(Product product) async {
+    final userId = ref.read(currentUserIdProvider);
+    final groupId = _groupId;
+    await _apply((repo) => repo.markToo(product.id, userId));
+    _restartIdleTimer(userId, hasMarks: true, groupId: groupId);
+  }
+
+  /// Writes the selected rows of a result sheet (see [ListRepository.applySheet]).
+  /// Returns null when the write failed (nothing was written; the caller may try
+  /// again).
+  Future<SheetResult?> applySheet(
+    List<SheetRow> rows, {
+    required SheetTarget target,
+    Receipt? receipt,
+  }) async {
+    final userId = ref.read(currentUserIdProvider);
+    final groupId = _groupId;
+    final result = await ref
+        .read(listRepositoryForProvider(groupId))
+        .applySheet(rows, target: target, receipt: receipt, userId: userId);
+    if (result case Ok(:final value)) {
+      if (value.marked > 0 && ref.mounted) {
+        _restartIdleTimer(userId, hasMarks: true, groupId: groupId);
+      }
+      return value;
+    }
+    return null;
+  }
+
+  /// Takes back what a sheet added, in the list it was added to.
+  Future<void> undoSheet(SheetUndo undo) async {
+    final repo = ref.read(listRepositoryForProvider(undo.groupId));
+    if (await repo.undoSheet(undo) case Failure()) {
+      ref.read(writeFailuresProvider.notifier).report();
+      return;
+    }
+    if (undo.addedMarks.isEmpty) return;
+    final trips = await repo.getOpenTrips();
+    if (trips case Ok(:final value) when ref.mounted) {
+      _restartIdleTimer(
+        undo.userId,
+        hasMarks: value.any(
+          (t) => t.userId == undo.userId && t.marks.isNotEmpty,
+        ),
+        groupId: undo.groupId,
+      );
+    }
   }
 
   /// Debug menu: acts as another user of the group on the same phone.

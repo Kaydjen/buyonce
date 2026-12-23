@@ -110,44 +110,46 @@ void main() {
     },
   );
 
-  test('a product need is read while planned and written with the change', () {
-    final p = productFromData('g', 'p', {
-      'name': 'Milk',
-      'position': 1,
-      'planned': true,
-      'plannedBy': 'bob',
-      'plannedAt': Timestamp.fromDate(t0),
-      'need': {'count': 2, 'ml': 1500},
-    });
-    expect(p.need, const Amount(count: 2, millilitres: 1500));
-    // A need on an unplanned product is ignored.
-    expect(
-      productFromData('g', 'q', {
-        'name': 'x',
+  test(
+    'a product need is read, planned or not, and written with the change',
+    () {
+      final p = productFromData('g', 'p', {
+        'name': 'Milk',
         'position': 1,
-        'need': {'count': 2},
-      }).need,
-      Amount.none,
-    );
-    final change = productChange(p, wasPlanned: true, me: 'bob');
-    // Field by field; what is not set is deleted, so no old measure can stay.
-    expect(change['need.count'], 2);
-    expect(change['need.ml'], 1500);
-    expect(change['need.g'], isA<FieldValue>());
-    expect(change.containsKey('need'), isFalse);
-    // Unchanged: not written. Cleared: deleted.
-    expect(
-      productChange(p, wasPlanned: true, wasNeed: p.need, me: 'bob').keys,
-      isNot(contains('need')),
-    );
-    final cleared = productChange(
-      p.copyWith(need: Amount.none),
-      wasPlanned: true,
-      wasNeed: p.need,
-      me: 'bob',
-    );
-    expect(cleared['need'], isA<FieldValue>());
-  });
+        'planned': true,
+        'plannedBy': 'bob',
+        'plannedAt': Timestamp.fromDate(t0),
+        'need': {'count': 2, 'ml': 1500},
+      });
+      expect(p.need, const Amount(count: 2, millilitres: 1500));
+      expect(
+        productFromData('g', 'q', {
+          'name': 'x',
+          'position': 1,
+          'need': {'count': 2},
+        }).need,
+        const Amount(count: 2),
+      );
+      final change = productChange(p, wasPlanned: true, me: 'bob');
+      // Field by field; what is not set is deleted, so no old measure can stay.
+      expect(change['need.count'], 2);
+      expect(change['need.ml'], 1500);
+      expect(change['need.g'], isA<FieldValue>());
+      expect(change.containsKey('need'), isFalse);
+      // Unchanged: not written. Cleared: deleted.
+      expect(
+        productChange(p, wasPlanned: true, wasNeed: p.need, me: 'bob').keys,
+        isNot(contains('need')),
+      );
+      final cleared = productChange(
+        p.copyWith(need: Amount.none),
+        wasPlanned: true,
+        wasNeed: p.need,
+        me: 'bob',
+      );
+      expect(cleared['need'], isA<FieldValue>());
+    },
+  );
 
   test('plan and notice documents', () {
     final plan = planFromData('g', 'pl', {

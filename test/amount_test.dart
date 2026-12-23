@@ -76,27 +76,27 @@ void main() {
   group('Product need', () {
     const base = Product(id: 'p', groupId: 'g', name: 'Milk', position: 1);
 
-    test('lives only while planned', () {
+    test('stays when the product leaves the plan', () {
       final planned = base.copyWith(
         planned: true,
         need: const Amount(count: 2),
       );
       expect(planned.need.count, 2);
       expect(planned.copyWith(name: 'Oat').need.count, 2);
-      expect(planned.copyWith(planned: false).need, Amount.none);
-      expect(base.copyWith(need: const Amount(count: 3)).need, Amount.none);
+      expect(planned.copyWith(planned: false).need.count, 2);
+      expect(base.copyWith(need: const Amount(count: 3)).need.count, 3);
     });
   });
 
   group('Repository', () {
-    test('an amount on an unplanned product plans it with that need', () async {
+    test('an amount on an unplanned product does not plan it', () async {
       final repo = newRepo();
       final bread = await product(repo, 'Bread');
       expect(bread.planned, isFalse);
       await repo.setAmount(bread, 'me', const Amount(count: 2));
       final after = await product(repo, 'Bread');
-      expect(after.planned, isTrue);
-      expect(after.plannedBy, 'me');
+      expect(after.planned, isFalse);
+      expect(after.plannedBy, isNull);
       expect(after.need.count, 2);
     });
 
@@ -157,14 +157,15 @@ void main() {
       );
     });
 
-    test('un-planning and sending clear the need', () async {
+    test('un-planning keeps the need, sending clears it', () async {
       final repo = newRepo();
       final bread = await product(repo, 'Bread');
       final eggs = await product(repo, 'Eggs');
       await repo.setAmount(bread, 'me', const Amount(count: 2));
       await repo.setAmount(eggs, 'me', const Amount(count: 4));
+      await repo.setPlanned(await product(repo, 'Eggs'), true, 'me');
       await repo.setPlanned(await product(repo, 'Bread'), false, 'me');
-      expect((await product(repo, 'Bread')).need, Amount.none);
+      expect((await product(repo, 'Bread')).need.count, 2);
 
       await repo.toggleMark(eggs.id, 'me');
       await repo.sendTrip('me');

@@ -2,6 +2,7 @@ import '../../domain/models/plan.dart';
 import 'amount_codec.dart';
 import 'money_codec.dart';
 import '../../domain/models/product.dart';
+import '../../domain/models/product_say.dart';
 import '../../domain/models/receipt.dart';
 import '../../domain/models/trip.dart';
 import '../../domain/models/trip_mark.dart';
@@ -60,6 +61,13 @@ class ListSnapshot {
     if (p.deleted) ...{'deleted': true, 'deletedAt': _time(p.deletedAt)},
     if (!p.need.isNone) 'need': amountToData(p.need),
     if (p.hasPhoto) 'photo': true,
+    if (p.say case final say?)
+      'say': {
+        'by': say.by,
+        'kind': say.kind.name,
+        if (say.text != null) 'text': say.text,
+        'at': _time(say.at),
+      },
   };
 
   static Product _parseProduct(Map m) => Product(
@@ -75,7 +83,17 @@ class ListSnapshot {
     deletedAt: _parseTime(m['deletedAt']),
     need: amountFromData(m['need']),
     hasPhoto: m['photo'] == true,
+    say: _parseSay(m['say']),
   );
+
+  static ProductSay? _parseSay(Object? m) => m is! Map
+      ? null
+      : ProductSay(
+          by: m['by'] as String,
+          kind: SayKind.values.byName(m['kind'] as String),
+          text: m['text'] as String?,
+          at: _parseTime(m['at'])!,
+        );
 
   static Map<String, Object?> _plan(Plan p) => {
     'id': p.id,

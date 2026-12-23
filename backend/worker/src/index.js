@@ -1,6 +1,6 @@
 // BuyOnce Worker: finishes the send of a trip (notices, usage, push) for both paths.
 //   POST /send {groupId, tripId}  with the caller's Firebase ID token: manual Send.
-//   POST /ask {groupId, productIds}: "Notify N" (products the caller still needs).
+//   POST /ask {groupId, productIds}: tell the others about products the caller needs.
 //   cron (every minute): trips whose `autoSendAt` has passed: auto-send, or the retry of a
 //   send that died half way.
 // The client sends ids only; every name and text is read from the documents here.

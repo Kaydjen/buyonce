@@ -1,4 +1,5 @@
 import 'amount.dart';
+import 'product_say.dart';
 
 class Product {
   const Product({
@@ -14,6 +15,7 @@ class Product {
     this.deletedAt,
     this.need = Amount.none,
     this.hasPhoto = false,
+    this.say,
   });
 
   final String id;
@@ -44,15 +46,23 @@ class Product {
   /// When it was deleted; null while it is not.
   final DateTime? deletedAt;
 
-  /// How much is needed; it lives only while the product is planned (un-planning and
-  /// sending clear it). [Amount.none] shows nothing.
+  /// How much is needed. It stays when the product leaves the plan and is cleared when
+  /// a trip with the product is sent. [Amount.none] shows nothing.
   final Amount need;
+
+  /// What a member told the group about the product; see [shownSay].
+  final ProductSay? say;
 
   /// A large photo of the product is stored (the bytes live apart, see `ListService`);
   /// the flag lets a row show the photo icon without reading the photo.
   final bool hasPhoto;
 
+  /// [say] as the lists show it: only on a needed product, and only the words of the
+  /// member who made it needed.
+  ProductSay? get shownSay => planned && say?.by == plannedBy ? say : null;
+
   /// Planning sets [plannedBy] and [plannedAt] (when given), un-planning clears them.
+  /// What leaving the plan does to [say] is the repository's rule, not this copy's.
   Product copyWith({
     String? name,
     double? position,
@@ -64,6 +74,8 @@ class Product {
     DateTime? deletedAt,
     Amount? need,
     bool? hasPhoto,
+    ProductSay? say,
+    bool clearSay = false,
   }) {
     final isPlanned = planned ?? this.planned;
     final isDeleted = deleted ?? this.deleted;
@@ -78,8 +90,9 @@ class Product {
       usage: usage ?? this.usage,
       deleted: isDeleted,
       deletedAt: isDeleted ? deletedAt ?? this.deletedAt : null,
-      need: isPlanned ? need ?? this.need : Amount.none,
+      need: need ?? this.need,
       hasPhoto: hasPhoto ?? this.hasPhoto,
+      say: clearSay ? null : say ?? this.say,
     );
   }
 }

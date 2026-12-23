@@ -529,8 +529,7 @@ class _ListScreenState extends ConsumerState<ListScreen>
 
   Future<void> _ask() async {
     Haptics.send(context);
-    final expected =
-        ref.read(listViewModelProvider).value?.askProducts.length ?? 0;
+    final expected = ref.read(listViewModelProvider).value?.untold.length ?? 0;
     _confirmSent(
       ask: true,
       text: context.l10n.notifiedCount(expected),
@@ -755,12 +754,11 @@ class _ListScreenState extends ConsumerState<ListScreen>
       ),
       SendButton(
         buttonKey: const Key('askButton'),
-        visible:
-            s.mode == ListMode.need && s.askProducts.isNotEmpty && _hasPartners,
+        visible: s.mode == ListMode.need && s.untold.isNotEmpty && _hasPartners,
         confirmed: s.mode == ListMode.need && _sent?.ask == true
             ? _sent!.text
             : null,
-        count: s.askProducts.length,
+        count: s.untold.length,
         autoSendAt: null,
         onSend: _ask,
         label: context.l10n.notify,

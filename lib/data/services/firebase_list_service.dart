@@ -9,6 +9,7 @@ import '../../domain/models/amount.dart';
 import '../../domain/models/notice.dart';
 import '../../domain/models/plan.dart';
 import '../../domain/models/product.dart';
+import '../../domain/models/product_say.dart';
 import '../../domain/models/receipt.dart';
 import '../../domain/models/trip.dart';
 import '../../domain/models/trip_mark.dart';
@@ -31,6 +32,28 @@ DateTime? askedAtFromData(Object? value, {required bool hasPendingWrites}) {
   return hasPendingWrites ? DateTime.now() : null;
 }
 
+/// `say` = `{by, kind, text, at}`; null when absent or unreadable. A kind this version
+/// does not know reads as "told", which shows nothing.
+ProductSay? sayFromData(Object? value) {
+  if (value is! Map || value['by'] is! String) return null;
+  final kind = SayKind.values.asNameMap()[value['kind']] ?? SayKind.told;
+  final text = value['text'];
+  return ProductSay(
+    by: value['by'] as String,
+    kind: kind,
+    text: kind == SayKind.text && text is String ? text : null,
+    at: _time(value['at']),
+  );
+}
+
+/// The write of [say]; the time is always the server's.
+Map<String, Object> sayToData(ProductSay say) => {
+  'by': say.by,
+  'kind': say.kind.name,
+  if (say.text != null) 'text': say.text!,
+  'at': FieldValue.serverTimestamp(),
+};
+
 Product productFromData(String groupId, String id, Doc data) => Product(
   id: id,
   groupId: groupId,
@@ -44,8 +67,9 @@ Product productFromData(String groupId, String id, Doc data) => Product(
   deletedAt: data['deleted'] == true && data['deletedAt'] != null
       ? _time(data['deletedAt'])
       : null,
-  need: data['planned'] == true ? amountFromData(data['need']) : Amount.none,
+  need: amountFromData(data['need']),
   hasPhoto: data['photo'] == true,
+  say: sayFromData(data['say']),
 );
 
 Trip tripFromData(String groupId, String id, Doc data) {
@@ -142,6 +166,8 @@ Notice noticeFromData(String groupId, String id, Doc data) => Notice(
   sentAt: _time(data['sentAt']),
   kind: data['kind'] == 'needed' ? NoticeKind.needed : NoticeKind.bought,
   seen: data['seen'] == true,
+  say: SayKind.values.asNameMap()[data['say']],
+  text: data['text'] is String ? data['text'] as String : null,
 );
 
 /// The write of a changed need, field by field (`need.g`, `need.ml`, `need.count`):
@@ -157,12 +183,14 @@ Map<String, Object?> needChange(Amount need) => need.isNone
 
 /// What an update of a product writes (never `usage`). Planning stamps the planner and
 /// the server time, un-planning removes both; a product that stays planned keeps them,
-/// because the rules refuse a change of either.
+/// because the rules refuse a change of either. `say` is removed or replaced by the
+/// writer's own words; the words of another member are never written back.
 Map<String, Object?> productChange(
   Product p, {
   required bool wasPlanned,
   bool wasDeleted = false,
   Amount wasNeed = Amount.none,
+  ProductSay? wasSay,
   required String me,
 }) => {
   'name': p.name,
@@ -184,9 +212,12 @@ Map<String, Object?> productChange(
     'deleted': FieldValue.delete(),
     'deletedAt': FieldValue.delete(),
   },
-  // The need lives only while the product is planned (the rules check it too); it is
-  // written only when it changes.
+  // Written only when it changes.
   if (p.need != wasNeed) ...needChange(p.need),
+  if (p.say == null && wasSay != null)
+    'say': FieldValue.delete()
+  else if (p.say case final say? when say.by == me && !say.sameAs(wasSay))
+    'say': sayToData(say),
 };
 
 /// Products, trips, plans and notices of the groups on Firestore, for the real
@@ -386,29 +417,34 @@ class FirebaseListService implements ListService {
     ],
   );
 
+  Doc _newProduct(Product product) => {
+    'name': product.name,
+    'position': product.position,
+    'planned': product.planned,
+    if (product.planned) ...{
+      'plannedBy': product.plannedBy ?? _uid(),
+      'plannedAt': FieldValue.serverTimestamp(),
+    },
+    'usage': 0,
+    if (!product.need.isNone) 'need': amountToData(product.need),
+  };
+
   @override
   Future<Result<void>> createProduct(Product product) async {
-    final planned = product.planned;
     _report(
-      _col(product.groupId, 'products').doc(product.id).set({
-        'name': product.name,
-        'position': product.position,
-        'planned': planned,
-        if (planned) ...{
-          'plannedBy': product.plannedBy ?? _uid(),
-          'plannedAt': FieldValue.serverTimestamp(),
-        },
-        'usage': 0,
-      }),
+      _col(
+        product.groupId,
+        'products',
+      ).doc(product.id).set(_newProduct(product)),
     );
     return const Ok<void>(null);
   }
 
-  /// Which of the products are planned and which deleted now, by id, from the local
-  /// data.
-  Future<Map<String, ({bool planned, bool deleted, Amount need})>> _stateNow(
-    String groupId,
-  ) async => {
+  /// What the products are now, by id, from the local data.
+  Future<
+    Map<String, ({bool planned, bool deleted, Amount need, ProductSay? say})>
+  >
+  _stateNow(String groupId) async => {
     for (final d in (await _local(
       _col(groupId, 'products'),
       '$groupId/products',
@@ -417,6 +453,7 @@ class FirebaseListService implements ListService {
         planned: d.data()['planned'] == true,
         deleted: d.data()['deleted'] == true,
         need: amountFromData(d.data()['need']),
+        say: sayFromData(d.data()['say']),
       ),
   };
 
@@ -434,17 +471,63 @@ class FirebaseListService implements ListService {
         for (final p in products) {
           batch.update(
             _col(groupId, 'products').doc(p.id),
-            productChange(
-              p,
-              wasPlanned: now[p.id]?.planned ?? false,
-              wasDeleted: now[p.id]?.deleted ?? false,
-              wasNeed: now[p.id]?.need ?? Amount.none,
-              me: _uid(),
-            ),
+            _change(p, now[p.id]),
           );
         }
         _report(batch.commit());
       });
+
+  Map<String, Object?> _change(
+    Product p,
+    ({bool planned, bool deleted, Amount need, ProductSay? say})? was,
+  ) => productChange(
+    p,
+    wasPlanned: was?.planned ?? false,
+    wasDeleted: was?.deleted ?? false,
+    wasNeed: was?.need ?? Amount.none,
+    wasSay: was?.say,
+    me: _uid(),
+  );
+
+  /// A batch holds at most 500 writes.
+  static const _batchSize = 450;
+
+  @override
+  Future<Result<void>> writeAll(
+    String groupId, {
+    List<Product> created = const [],
+    List<Product> updated = const [],
+    List<Product> deleted = const [],
+    Trip? newTrip,
+    Trip? changedTrip,
+  }) => _guard(() async {
+    final now = updated.isEmpty ? null : await _stateNow(groupId);
+    DocumentReference<Doc> product(String id) =>
+        _col(groupId, 'products').doc(id);
+    final writes = <void Function(WriteBatch batch)>[
+      for (final p in created) (b) => b.set(product(p.id), _newProduct(p)),
+      for (final p in updated)
+        (b) => b.update(product(p.id), _change(p, now![p.id])),
+      for (final p in deleted) ...[
+        (b) => b.delete(product(p.id)),
+        if (p.hasPhoto) (b) => b.delete(_col(groupId, 'photos').doc(p.id)),
+      ],
+      if (newTrip != null)
+        (b) => b.set(_col(groupId, 'trips').doc(newTrip.id), _newTrip(newTrip)),
+      if (changedTrip != null)
+        (b) => b.update(
+          _col(groupId, 'trips').doc(changedTrip.id),
+          _tripChange(changedTrip),
+        ),
+    ];
+    for (var i = 0; i < writes.length; i += _batchSize) {
+      final batch = _db.batch();
+      for (final write in writes.skip(i).take(_batchSize)) {
+        write(batch);
+      }
+      _report(batch.commit());
+    }
+  });
 
   @override
   Future<Result<Uint8List?>> getPhoto(String groupId, String productId) =>
@@ -583,30 +666,33 @@ class FirebaseListService implements ListService {
     ],
   );
 
+  Doc _newTrip(Trip trip) => {
+    'userId': trip.userId,
+    'startedAt': FieldValue.serverTimestamp(),
+    'marks': marksToData(trip.marks),
+    if (trip.receipts.isNotEmpty) 'receipts': receiptsToData(trip.receipts),
+    'open': true,
+    if (trip.autoSendAt != null)
+      'autoSendAt': Timestamp.fromDate(trip.autoSendAt!),
+  };
+
+  /// An open trip that lost its last receipt drops the field.
+  Map<String, Object> _tripChange(Trip trip) => {
+    'marks': marksToData(trip.marks),
+    'receipts': trip.receipts.isEmpty
+        ? FieldValue.delete()
+        : receiptsToData(trip.receipts),
+  };
+
   @override
   Future<Result<void>> createTrip(Trip trip) async {
-    _report(
-      _col(trip.groupId, 'trips').doc(trip.id).set({
-        'userId': trip.userId,
-        'startedAt': FieldValue.serverTimestamp(),
-        'marks': marksToData(trip.marks),
-        if (trip.receipts.isNotEmpty) 'receipts': receiptsToData(trip.receipts),
-        'open': true,
-        if (trip.autoSendAt != null)
-          'autoSendAt': Timestamp.fromDate(trip.autoSendAt!),
-      }),
-    );
+    _report(_col(trip.groupId, 'trips').doc(trip.id).set(_newTrip(trip)));
     return const Ok<void>(null);
   }
 
   @override
   Future<Result<void>> updateTripMarks(Trip trip) async {
-    _report(
-      _col(trip.groupId, 'trips').doc(trip.id).update({
-        'marks': marksToData(trip.marks),
-        if (trip.receipts.isNotEmpty) 'receipts': receiptsToData(trip.receipts),
-      }),
-    );
+    _report(_col(trip.groupId, 'trips').doc(trip.id).update(_tripChange(trip)));
     return const Ok<void>(null);
   }
 
@@ -623,8 +709,8 @@ class FirebaseListService implements ListService {
     return const Ok<void>(null);
   }
 
-  /// One batch: the trip closes (server time) and the planned flags of its products
-  /// clear, so this phone shows the result at once. The lease `autoSendAt` makes the
+  /// One batch: the trip closes (server time), the planned flags of its products clear
+  /// and so do their need and say, so this phone shows the result at once. The lease `autoSendAt` makes the
   /// server finish the send if the call below does not get through. The count in
   /// `usage`, the notices and the push are the Worker's.
   @override
@@ -638,14 +724,18 @@ class FirebaseListService implements ListService {
           'autoSendAt': Timestamp.fromDate(DateTime.now().add(sendLease)),
         });
         for (final m in trip.marks) {
-          if (now[m.productId]?.planned == true) {
-            batch.update(_col(trip.groupId, 'products').doc(m.productId), {
+          final was = now[m.productId];
+          if (was == null) continue;
+          if (!was.planned && was.need.isNone && was.say == null) continue;
+          batch.update(_col(trip.groupId, 'products').doc(m.productId), {
+            if (was.planned) ...{
               'planned': false,
               'plannedBy': FieldValue.delete(),
               'plannedAt': FieldValue.delete(),
-              'need': FieldValue.delete(),
-            });
-          }
+            },
+            'need': FieldValue.delete(),
+            'say': FieldValue.delete(),
+          });
         }
         final committed = batch.commit();
         _report(committed);
@@ -660,30 +750,37 @@ class FirebaseListService implements ListService {
         }
       });
 
-  /// Stamps the time of the ask (server time); once the server has it, the Worker is
-  /// called and answers the ask only if the stamp is fresh. Notices and push are its.
+  /// The say and the time of it (server time) go in one batch; once the server has it,
+  /// the Worker is called and answers only if the stamp is fresh. Notices and push are
+  /// its.
   @override
-  Future<Result<void>> ask(
+  Future<Result<void>> tell(
     String groupId,
     String userId,
-    List<String> productIds, {
+    List<String> productIds,
+    ProductSay say, {
     required List<String> notify,
-  }) async {
-    final stamped = _member(
-      groupId,
-      userId,
-    ).update({'askedAt': FieldValue.serverTimestamp()});
-    _report(stamped);
+  }) => _guard(() async {
+    final now = await _stateNow(groupId);
+    final batch = _db.batch();
+    for (final id in productIds) {
+      if (!now.containsKey(id)) continue;
+      batch.update(_col(groupId, 'products').doc(id), {'say': sayToData(say)});
+    }
+    batch.update(_member(groupId, userId), {
+      'askedAt': FieldValue.serverTimestamp(),
+    });
+    final committed = batch.commit();
+    _report(committed);
     final worker = _worker;
     if (worker != null) {
       unawaited(
-        stamped
+        committed
             .then((_) => worker.finishAsk(groupId, productIds))
             .catchError((Object _) {}),
       );
     }
-    return const Ok<void>(null);
-  }
+  });
 
   Future<void> _deleteAll(Iterable<DocumentReference<Doc>> refs) async {
     final all = refs.toList();

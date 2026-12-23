@@ -14,9 +14,24 @@ const cut = (n) => (n.length > 30 ? `${n.slice(0, 29)}…` : n);
 /// The language of a push comes from the user's document; anything but 'uk' is English.
 export const pushLang = (lang) => (lang === 'uk' ? 'uk' : 'en');
 
+/// Titles say who did what; the body is the products.
 const WORDS = {
-  en: { bought: 'Bought', needs: 'Needs', more: (n) => `and ${n} more`, someone: 'Someone', g: 'g', kg: 'kg', ml: 'ml', l: 'l' },
-  uk: { bought: 'Купили', needs: 'Треба', more: (n) => `і ще ${n}`, someone: 'Хтось', g: 'г', kg: 'кг', ml: 'мл', l: 'л' },
+  en: {
+    bought: (who) => `${who} bought`,
+    ask: (who) => `${who} asks to buy`,
+    buy: (who) => `${who} will buy`,
+    more: (n) => `and ${n} more`,
+    someone: 'Someone',
+    g: 'g', kg: 'kg', ml: 'ml', l: 'l',
+  },
+  uk: {
+    bought: (who) => `${who}: куплено`,
+    ask: (who) => `${who} просить купити`,
+    buy: (who) => `${who} купить`,
+    more: (n) => `і ще ${n}`,
+    someone: 'Хтось',
+    g: 'г', kg: 'кг', ml: 'мл', l: 'л',
+  },
 };
 
 /// The word for "Someone" when the sender has no name.
@@ -25,7 +40,8 @@ export const someone = (lang) => WORDS[pushLang(lang)].someone;
 const whole = (v) => Number.isInteger(v) && v > 0;
 const size = (v, small, big) => (v < 1000 ? `${v} ${small}` : `${v / 1000} ${big}`);
 
-/// "x2 1.5 l" from a mark value: a bare time (no amount) or a map {at, count, g, ml}.
+/// "x2 1.5 l" from a mark value (a bare time, or a map {at, count, g, ml}) or from the
+/// `need` of a product ({count, g, ml}).
 /// Anything that is not a plain whole number is ignored (the rules cannot check it).
 export function amountLabel(mark, lang = 'en') {
   const w = WORDS[pushLang(lang)];
@@ -43,18 +59,47 @@ export function amountLabel(mark, lang = 'en') {
 const withAmount = (item) =>
   typeof item === 'string' ? cut(item) : `${cut(item.name)}${item.amount ? ` ${item.amount}` : ''}`;
 
+/// The first names with their amounts, then "and N more".
+function namesLine(items, w) {
+  const shown = items.slice(0, SHOWN).map(withAmount).join(', ');
+  const more = items.length - SHOWN;
+  return more > 0 ? `${shown} ${w.more(more)}` : shown;
+}
+
 /// The text is built here from the documents; the client only sends ids. Product names are
 /// the group's own, cut so one long name cannot fill the screen. Each item is a name or
 /// `{name, amount}` (amount from `amountLabel`).
-export function boughtText(senderName, productNames, lang = 'en') {
+export function boughtText(senderName, items, lang = 'en') {
   const w = WORDS[pushLang(lang)];
-  const names = productNames.map(withAmount);
-  const shown = names.slice(0, SHOWN).join(', ');
-  const more = names.length - SHOWN;
-  return {
-    title: senderName,
-    body: more > 0 ? `${w.bought}: ${shown} ${w.more(more)}` : `${w.bought}: ${shown}`,
-  };
+  return { title: w.bought(senderName), body: namesLine(items, w) };
+}
+
+export const SAY_TEXT_MAX = 120;
+
+const ASK = { kind: 'ask' };
+
+/// What the caller said about one product. Only the caller's own words count; without them
+/// (an older app writes none) it is a plain request.
+function saidAbout(product, userId) {
+  const say = product.fields.say;
+  if (say === null || typeof say !== 'object' || say.by !== userId) return ASK;
+  if (say.kind === 'buy') return { kind: 'buy' };
+  if (say.kind !== 'text' || typeof say.text !== 'string') return ASK;
+  const text = say.text.trim().slice(0, SAY_TEXT_MAX);
+  return text ? { kind: 'text', text } : ASK;
+}
+
+/// One push speaks for all the products of a call. The app says the same about all of
+/// them; if they differ, the most frequent kind and phrase wins, and a tie is a request.
+export function commonSay(products, userId) {
+  const counts = new Map();
+  for (const product of products) {
+    const say = saidAbout(product, userId);
+    const key = JSON.stringify([say.kind, say.text ?? '']);
+    counts.set(key, { say, n: (counts.get(key)?.n ?? 0) + 1 });
+  }
+  const [first, second] = [...counts.values()].sort((a, b) => b.n - a.n);
+  return !first || first.n === second?.n ? ASK : first.say;
 }
 
 /// What finalizing a closed (or due) trip writes, as ops for `opToWrite`.
@@ -73,11 +118,17 @@ export function finalizeOps({ trip, groupPath, products, recipients, now, notice
   ];
   for (const id of productIds) {
     const p = products.get(id);
+    const planned = p.fields.planned === true;
+    // A bought product keeps no wish: its amount and what was said about it go, planned
+    // or not.
+    const remove = [
+      ...(planned ? ['plannedBy', 'plannedAt'] : []),
+      ...['need', 'say'].filter((f) => p.fields[f] !== undefined),
+    ];
     ops.push({
       path: `${groupPath}/products/${id}`,
-      ...(p.fields.planned === true
-        ? { set: { planned: false }, remove: ['plannedBy', 'plannedAt', 'need'] }
-        : {}),
+      ...(planned ? { set: { planned: false } } : {}),
+      ...(remove.length ? { remove } : {}),
       increment: { usage: 1 },
       must: { exists: true },
     });
@@ -101,21 +152,16 @@ export function finalizeOps({ trip, groupPath, products, recipients, now, notice
   return { ops, productIds };
 }
 
-/// "Ask": the products the sender planned and nobody has taken yet.
-export function neededText(senderName, productNames, lang = 'en') {
+/// What the caller tells about the products they need; `say` is from `commonSay`.
+export function saidText(senderName, items, lang = 'en', say = ASK) {
   const w = WORDS[pushLang(lang)];
-  const names = productNames.map(cut);
-  const shown = names.slice(0, SHOWN).join(', ');
-  const more = names.length - SHOWN;
-  return {
-    title: senderName,
-    body: more > 0 ? `${w.needs}: ${shown} ${w.more(more)}` : `${w.needs}: ${shown}`,
-  };
+  const title = say.kind === 'text' ? `${senderName}: ${say.text}` : w[say.kind](senderName);
+  return { title, body: namesLine(items, w) };
 }
 
 /// Ops of an ask: one notice per recipient, and the member document remembers which
 /// `askedAt` was answered (the precondition makes a repeated call a no-op).
-export function askOps({ member, groupPath, userId, productIds, recipients, now, noticeId }) {
+export function askOps({ member, groupPath, userId, productIds, say = ASK, recipients, now, noticeId }) {
   const ops = [
     {
       path: member.path,
@@ -126,7 +172,16 @@ export function askOps({ member, groupPath, userId, productIds, recipients, now,
   for (const to of recipients) {
     ops.push({
       path: `${groupPath}/notices/${noticeId()}`,
-      set: { toUserId: to, fromUserId: userId, productIds, sentAt: now, kind: 'needed', seen: false },
+      set: {
+        toUserId: to,
+        fromUserId: userId,
+        productIds,
+        sentAt: now,
+        kind: 'needed',
+        say: say.kind,
+        ...(say.kind === 'text' ? { text: say.text } : {}),
+        seen: false,
+      },
       must: { exists: false },
     });
   }

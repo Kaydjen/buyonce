@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { decodeDoc, decodeValue, encodeValue, opToWrite } from '../src/firestore.js';
-import { amountLabel, boughtText, finalizeOps, neededText, recipientIds } from '../src/logic.js';
+import { amountLabel, boughtText, commonSay, finalizeOps, recipientIds, saidText } from '../src/logic.js';
 import { processAsk, processTrip } from '../src/process.js';
 import { handleAsk, handleSend } from '../src/index.js';
 
@@ -46,8 +46,8 @@ test('recipients skip the sender and muted members', () => {
 });
 
 test('text lists three names and counts the rest', () => {
-  assert.deepEqual(boughtText('Anna', ['Milk', 'Bread']), { title: 'Anna', body: 'Bought: Milk, Bread' });
-  assert.equal(boughtText('Anna', ['a', 'b', 'c', 'd', 'e']).body, 'Bought: a, b, c and 2 more');
+  assert.deepEqual(boughtText('Anna', ['Milk', 'Bread']), { title: 'Anna bought', body: 'Milk, Bread' });
+  assert.equal(boughtText('Anna', ['a', 'b', 'c', 'd', 'e']).body, 'a, b, c and 2 more');
   assert.ok(boughtText('A', ['x'.repeat(80)]).body.length < 50);
 });
 
@@ -110,17 +110,18 @@ test('send: finalize once, one notice and one push for the other unmuted member'
   assert.deepEqual(finalize[0].set, { open: false });
   assert.deepEqual(finalize[0].serverTime, ['finalizedAt']); // sentAt already set by the client
   const p1 = finalize.find((o) => o.path.endsWith('products/p1'));
-  assert.deepEqual(p1.remove, ['plannedBy', 'plannedAt', 'need']);
+  assert.deepEqual(p1.remove, ['plannedBy', 'plannedAt']); // nothing else was on it
   assert.deepEqual(p1.increment, { usage: 1 });
   const p2 = finalize.find((o) => o.path.endsWith('products/p2'));
-  assert.equal(p2.set, undefined); // not planned: only the counter moves
+  assert.equal(p2.set, undefined); // not planned and nothing to clear: only the counter moves
+  assert.equal(p2.remove, undefined);
   const notices = finalize.filter((o) => o.path.includes('/notices/'));
   assert.equal(notices.length, 1);
   assert.equal(notices[0].set.toUserId, 'bob');
   assert.equal(w.log.pushes.length, 1);
   assert.equal(w.log.pushes[0].token, 'token-bob');
-  assert.equal(w.log.pushes[0].title, 'Alice');
-  assert.equal(w.log.pushes[0].body, 'Bought: Milk, Bread');
+  assert.equal(w.log.pushes[0].title, 'Alice bought');
+  assert.equal(w.log.pushes[0].body, 'Milk, Bread');
   const last = w.log.commits.at(-1)[0];
   assert.deepEqual(last.remove, ['autoSendAt']);
   assert.ok(last.set.pushedAt);
@@ -180,7 +181,20 @@ test('deleted products are skipped', async () => {
   w.docs.delete(`${G}/products/p2`);
   await processTrip(w.api, w.trip());
   assert.equal(w.log.commits[0].filter((o) => o.path.includes('/products/')).length, 1);
-  assert.equal(w.log.pushes[0].body, 'Bought: Milk');
+  assert.equal(w.log.pushes[0].body, 'Milk');
+});
+
+test('send clears the amount and the words of every product of the trip, planned or not', async () => {
+  const w = world();
+  const said = { by: 'bob', kind: 'ask', at: new Date() };
+  Object.assign(w.docs.get(`${G}/products/p1`).fields, { need: { count: 2 }, say: said });
+  Object.assign(w.docs.get(`${G}/products/p2`).fields, { need: { g: 500 }, say: said });
+  await processTrip(w.api, w.trip());
+  const ops = w.log.commits[0];
+  assert.deepEqual(ops.find((o) => o.path.endsWith('products/p1')).remove, ['plannedBy', 'plannedAt', 'need', 'say']);
+  const p2 = ops.find((o) => o.path.endsWith('products/p2'));
+  assert.deepEqual(p2.remove, ['need', 'say']);
+  assert.equal(p2.set, undefined);
 });
 
 // ---- /send authorisation ----
@@ -229,7 +243,36 @@ test('ask: notices and a push for products the caller planned, not of others', a
   assert.equal(ops[1].set.kind, 'needed');
   assert.deepEqual(ops[1].set.productIds, ['p1']);
   assert.equal(ops[1].set.toUserId, 'bob');
-  assert.equal(w.log.pushes[0].body, 'Needs: Milk');
+  assert.equal(ops[1].set.say, 'ask'); // an older app writes no `say`
+  assert.equal(ops[1].set.text, undefined);
+  assert.equal(w.log.pushes[0].title, 'Alice asks to buy');
+  assert.equal(w.log.pushes[0].body, 'Milk');
+});
+
+test('ask: the words and the amounts are read from the products', async () => {
+  const w = askWorld();
+  const p1 = w.docs.get(`${G}/products/p1`).fields;
+  p1.need = { count: 2, ml: 1500 };
+  p1.say = { by: 'alice', kind: 'text', text: 'on the way home', at: new Date() };
+  await processAsk(w.api, w.member, ['p1']);
+  const notice = w.log.commits[0][1].set;
+  assert.equal(notice.kind, 'needed'); // older apps know this kind only
+  assert.equal(notice.say, 'text');
+  assert.equal(notice.text, 'on the way home');
+  assert.equal(w.log.pushes[0].title, 'Alice: on the way home');
+  assert.equal(w.log.pushes[0].body, 'Milk x2 1.5 l');
+});
+
+test('what one call says: own words only, the most frequent wins, a tie is a request', () => {
+  const p = (kind, text, by = 'alice') => ({ fields: { say: { by, kind, text } } });
+  assert.deepEqual(commonSay([p('buy'), p('buy'), p('ask')], 'alice'), { kind: 'buy' });
+  assert.deepEqual(commonSay([p('buy'), p('ask')], 'alice'), { kind: 'ask' });
+  assert.deepEqual(commonSay([p('text', 'a'), p('text', 'b')], 'alice'), { kind: 'ask' });
+  assert.deepEqual(commonSay([p('buy', undefined, 'bob')], 'alice'), { kind: 'ask' });
+  assert.deepEqual(commonSay([p('told')], 'alice'), { kind: 'ask' });
+  assert.deepEqual(commonSay([p('text', '  ')], 'alice'), { kind: 'ask' });
+  assert.deepEqual(commonSay([{ fields: {} }], 'alice'), { kind: 'ask' });
+  assert.equal(commonSay([p('text', 'x'.repeat(200))], 'alice').text.length, 120);
 });
 
 test('ask: an old ask and an answered ask send nothing', async () => {
@@ -267,18 +310,20 @@ test('the push names the amounts: x2, 1.5 kg, both; bare marks and bad values ad
   assert.equal(amountLabel({ count: 'x', g: -5, ml: 1.5 }), '');
   assert.deepEqual(
     boughtText('Anna', [{ name: 'Milk', amount: 'x2' }, { name: 'Tomatoes', amount: '1.5 kg' }, 'Bread']),
-    { title: 'Anna', body: 'Bought: Milk x2, Tomatoes 1.5 kg, Bread' },
+    { title: 'Anna bought', body: 'Milk x2, Tomatoes 1.5 kg, Bread' },
   );
 });
 
 test('texts in Ukrainian: words, "and N more", units; unknown language is English', () => {
-  assert.deepEqual(boughtText('Anna', ['Milk', 'Bread'], 'uk'), { title: 'Anna', body: 'Купили: Milk, Bread' });
-  assert.equal(boughtText('Anna', ['a', 'b', 'c', 'd', 'e'], 'uk').body, 'Купили: a, b, c і ще 2');
-  assert.equal(neededText('Anna', ['Milk'], 'uk').body, 'Треба: Milk');
-  assert.equal(neededText('Anna', ['a', 'b', 'c', 'd'], 'uk').body, 'Треба: a, b, c і ще 1');
-  assert.equal(neededText('Anna', ['a', 'b', 'c', 'd']).body, 'Needs: a, b, c and 1 more');
-  assert.equal(boughtText('Anna', ['Milk'], 'de').body, 'Bought: Milk');
-  assert.equal(boughtText('Anna', ['Milk'], undefined).body, 'Bought: Milk');
+  assert.deepEqual(boughtText('Anna', ['Milk', 'Bread'], 'uk'), { title: 'Anna: куплено', body: 'Milk, Bread' });
+  assert.equal(boughtText('Anna', ['a', 'b', 'c', 'd', 'e'], 'uk').body, 'a, b, c і ще 2');
+  assert.equal(saidText('Anna', ['Milk'], 'uk').title, 'Anna просить купити');
+  assert.equal(saidText('Anna', ['Milk'], 'uk', { kind: 'buy' }).title, 'Anna купить');
+  assert.equal(saidText('Anna', ['Milk'], 'uk', { kind: 'text', text: 'hi' }).title, 'Anna: hi');
+  assert.equal(saidText('Anna', ['Milk'], 'en', { kind: 'buy' }).title, 'Anna will buy');
+  assert.equal(saidText('Anna', ['a', 'b', 'c', 'd']).body, 'a, b, c and 1 more');
+  assert.equal(boughtText('Anna', ['Milk'], 'de').title, 'Anna bought');
+  assert.equal(boughtText('Anna', ['Milk'], undefined).title, 'Anna bought');
   assert.equal(amountLabel({ count: 2, g: 1500 }, 'uk'), 'x2 1.5 кг');
   assert.equal(amountLabel({ g: 500 }, 'uk'), '500 г');
   assert.equal(amountLabel({ ml: 250 }, 'uk'), '250 мл');
@@ -292,9 +337,9 @@ test('send: each recipient gets the text in their own language', async () => {
   w.docs.get('groups/g/members/carl').fields = { muted: false };
   const r = await processTrip(w.api, w.trip());
   assert.equal(r.pushed, 2);
-  const by = Object.fromEntries(w.log.pushes.map((p) => [p.token, p.body]));
-  assert.equal(by['token-bob'], 'Купили: Milk, Bread');
-  assert.equal(by['token-carl'], 'Bought: Milk, Bread');
+  const by = Object.fromEntries(w.log.pushes.map((p) => [p.token, p.title]));
+  assert.equal(by['token-bob'], 'Alice: куплено');
+  assert.equal(by['token-carl'], 'Alice bought');
 });
 
 test('ask: each recipient gets the text in their own language', async () => {
@@ -302,5 +347,6 @@ test('ask: each recipient gets the text in their own language', async () => {
   w.docs.get('users/bob').fields.lang = 'uk';
   const r = await processAsk(w.api, w.member, ['p1']);
   assert.equal(r.pushed, 1);
-  assert.equal(w.log.pushes[0].body, 'Треба: Milk');
+  assert.equal(w.log.pushes[0].title, 'Alice просить купити');
+  assert.equal(w.log.pushes[0].body, 'Milk');
 });

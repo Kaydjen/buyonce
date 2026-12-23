@@ -9,7 +9,18 @@
 // api.push({token, title, body, data}) -> 'ok' | 'unregistered'
 // api.newId() -> string
 
-import { LEASE_MS, amountLabel, askOps, boughtText, finalizeOps, neededText, pushLang, recipientIds, someone } from './logic.js';
+import {
+  LEASE_MS,
+  amountLabel,
+  askOps,
+  boughtText,
+  commonSay,
+  finalizeOps,
+  pushLang,
+  recipientIds,
+  saidText,
+  someone,
+} from './logic.js';
 
 export async function processTrip(api, tripDoc) {
   const groupPath = tripDoc.path.split('/trips/')[0];
@@ -86,7 +97,8 @@ export const ASK_FRESH_MS = 2 * 60 * 1000;
 
 /// "Ask" of one member. `member` is the caller's member document (read with the caller's
 /// token, which proves membership). The client sends ids; each must be a product the
-/// caller planned. Exactly one notice set per `askedAt`.
+/// caller planned. Exactly one notice set per `askedAt`. What is said about them is read
+/// from the products too, never from the request.
 export async function processAsk(api, member, productIds) {
   const groupPath = member.path.split('/members/')[0];
   const userId = member.id;
@@ -105,8 +117,9 @@ export async function processAsk(api, member, productIds) {
   const members = await api.listDocs(`${groupPath}/members`);
   const recipients = recipientIds(members, userId);
 
+  const say = commonSay(mine, userId);
   const plan = askOps({
-    member, groupPath, userId, productIds: mine.map((p) => p.id), recipients, now, noticeId: api.newId,
+    member, groupPath, userId, productIds: mine.map((p) => p.id), say, recipients, now, noticeId: api.newId,
   });
   await api.commit(plan); // fails when another call answered this ask first
   if (mine.length === 0 || recipients.length === 0) return { status: 'sent', pushed: 0 };
@@ -115,7 +128,8 @@ export async function processAsk(api, member, productIds) {
   const texts = new Map();
   const textFor = (lang) => {
     if (!texts.has(lang)) {
-      texts.set(lang, neededText(profile?.fields.displayName || someone(lang), mine.map((p) => p.fields.name ?? ''), lang));
+      const items = mine.map((p) => ({ name: p.fields.name ?? '', amount: amountLabel(p.fields.need, lang) }));
+      texts.set(lang, saidText(profile?.fields.displayName || someone(lang), items, lang, say));
     }
     return texts.get(lang);
   };

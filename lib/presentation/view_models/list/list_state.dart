@@ -67,14 +67,15 @@ class ListState {
   /// When I last asked the group for products; null if never.
   final DateTime? askedAt;
 
-  /// The "Ask" button: products I made needed after my last ask that nobody has taken
-  /// yet (those additions may have been silent), in catalog order.
-  List<Product> get askProducts {
+  /// What the bell is about: products I made needed after I last told the group, that
+  /// nobody has taken and about which I have said nothing, in catalog order.
+  List<Product> get untold {
     final taken = {...myMarkIds, ...partnerMarkIds};
     return [
       for (final p in products)
         if (p.planned &&
             p.plannedBy == userId &&
+            p.say?.by != userId &&
             p.plannedAt != null &&
             (askedAt == null || p.plannedAt!.isAfter(askedAt!)) &&
             !taken.contains(p.id))

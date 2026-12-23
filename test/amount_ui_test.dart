@@ -166,6 +166,9 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
+    // The amount alone does not put a product into the plan.
+    await tester.tap(rowNamed('Bread'));
+    await tester.pumpAndSettle();
     await openEditor(tester, 'Bread');
     await times(tester, 'countMore', 2);
     await closeEditor(tester);

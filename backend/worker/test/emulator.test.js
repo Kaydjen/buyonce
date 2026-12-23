@@ -19,8 +19,8 @@ async function seed() {
   await put(`${G}/members/wk-alice`, { muted: false });
   await put(`${G}/members/wk-bob`, { muted: false });
   await put(`${G}/members/wk-carl`, { muted: true });
-  await put(`${G}/products/p1`, { name: 'Milk', planned: true, plannedBy: 'wk-bob', plannedAt: new Date(), usage: 2, need: { count: 2, ml: 1500 } });
-  await put(`${G}/products/p2`, { name: 'Bread', planned: false, usage: 0 });
+  await put(`${G}/products/p1`, { name: 'Milk', planned: true, plannedBy: 'wk-bob', plannedAt: new Date(), usage: 2, need: { count: 2, ml: 1500 }, say: { by: 'wk-bob', kind: 'ask', at: new Date() } });
+  await put(`${G}/products/p2`, { name: 'Bread', planned: false, usage: 0, need: { g: 500 }, say: { by: 'wk-bob', kind: 'told', at: new Date() } });
   await put('profiles/wk-alice', { displayName: 'Alice' });
   await put('users/wk-bob', { fcmToken: 'tok-wk-bob' });
   await put(`${G}/trips/t1`, {
@@ -60,6 +60,9 @@ test('due trip is found by the collection-group query and sent once', async () =
   const p2 = (await read(`${G}/products/p2`)).fields;
   assert.equal(p2.usage, 1);
   assert.equal(p2.planned, false);
+  assert.equal(p2.need, undefined);
+  assert.equal(p2.say, undefined);
+  assert.equal(p1.say, undefined);
 
   const trip = (await read(`${G}/trips/t1`)).fields;
   assert.ok(trip.finalizedAt instanceof Date);
@@ -79,7 +82,8 @@ test('ask: one notice set per askedAt, the member document keeps the answer', as
   const G2 = 'groups/wk2';
   await put(`${G2}/members/wk-alice`, { muted: false, askedAt: new Date() });
   await put(`${G2}/members/wk-bob`, { muted: false });
-  await put(`${G2}/products/p1`, { name: 'Milk', planned: true, plannedBy: 'wk-alice' });
+  const say = { by: 'wk-alice', kind: 'text', text: 'on the way home', at: new Date() };
+  await put(`${G2}/products/p1`, { name: 'Milk', planned: true, plannedBy: 'wk-alice', say });
   await put('profiles/wk-alice', { displayName: 'Alice' });
   await put('users/wk-bob', { fcmToken: 'tok-wk-bob' });
   pushes.length = 0;
@@ -87,7 +91,8 @@ test('ask: one notice set per askedAt, the member document keeps the answer', as
   const member = await read(`${G2}/members/wk-alice`);
   const first = await processAsk(api, member, ['p1']);
   assert.deepEqual(first, { status: 'sent', pushed: 1 });
-  assert.equal(pushes[0].body, 'Needs: Milk');
+  assert.equal(pushes[0].title, 'Alice: on the way home');
+  assert.equal(pushes[0].body, 'Milk');
 
   // The same stale copy again: the precondition refuses it, nothing is sent twice.
   await assert.rejects(processAsk(api, member, ['p1']));
@@ -98,5 +103,7 @@ test('ask: one notice set per askedAt, the member document keeps the answer', as
   const notices = (await api.listDocs(`${G2}/notices`)).map((d) => d.fields);
   assert.equal(notices.length, 1);
   assert.equal(notices[0].kind, 'needed');
+  assert.equal(notices[0].say, 'text');
+  assert.equal(notices[0].text, 'on the way home');
   assert.equal(notices[0].toUserId, 'wk-bob');
 });
