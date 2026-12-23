@@ -469,8 +469,10 @@ class InMemoryListService implements ListService {
   }
 
   @override
-  Future<Result<List<Trip>>> getOpenTrips(String groupId) async =>
-      Ok(_openTripsOf(groupId));
+  Future<Result<List<Trip>>> getOpenTrips(
+    String groupId, {
+    bool fresh = false,
+  }) async => Ok(_openTripsOf(groupId));
 
   @override
   Future<Result<void>> createTrip(Trip trip) async =>
@@ -497,6 +499,7 @@ class InMemoryListService implements ListService {
   Future<Result<void>> closeTrip(
     Trip trip, {
     required List<String> notify,
+    bool quiet = false,
   }) async {
     final taken = {for (final m in trip.marks) m.productId};
     final now = DateTime.now();
@@ -509,11 +512,11 @@ class InMemoryListService implements ListService {
           planned: false,
           need: Amount.none,
           clearSay: true,
-          usage: p.usage + 1,
+          usage: quiet ? p.usage : p.usage + 1,
         );
       }
     }
-    for (final other in notify) {
+    for (final other in quiet ? const <String>[] : notify) {
       final notice = Notice(
         id: newId(),
         groupId: trip.groupId,

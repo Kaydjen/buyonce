@@ -164,6 +164,7 @@ class ListViewModel extends AsyncNotifier<ListState> {
     if (stale()) return Completer<ListState>().future;
     final askedAt = _unwrap(await repo.getAskedAt(userId));
     if (stale()) return Completer<ListState>().future;
+    unawaited(_closeStaleElsewhere(userId));
     // No await from here to the return: a change arriving later updates the state.
     built = true;
     return ListState(
@@ -176,6 +177,23 @@ class ListViewModel extends AsyncNotifier<ListState> {
       plans: plans!,
       notices: notices!,
     );
+  }
+
+  /// The lists checked for forgotten marks on this visit, as `group/user`.
+  final _checkedForStale = <String>{};
+
+  /// Forgotten marks of a past day in my other groups. Runs beside the screen, which
+  /// does not wait for it; a group that gives no answer is checked on the next visit.
+  Future<void> _closeStaleElsewhere(String userId) async {
+    final groups = ref.read(groupsViewModelProvider).value ?? const [];
+    _checkedForStale.add('$_groupId/$userId');
+    await Future.wait([
+      for (final group in groups)
+        if (_checkedForStale.add('${group.id}/$userId'))
+          ref
+              .read(listRepositoryForProvider(group.id))
+              .sendStaleTrips(onlyUser: userId, fresh: true),
+    ]);
   }
 
   String get _groupId => ref.read(activeGroupIdProvider)!;
@@ -491,14 +509,16 @@ class ListViewModel extends AsyncNotifier<ListState> {
   /// A notice nobody read for this long is not news any more.
   static const noticeLifetime = Duration(hours: 24);
 
-  /// The lists are live and need no reload. This does the checks of a visit: sends a
-  /// trip left from a past day, and reads the last "Notify" again.
+  /// The lists are live and need no reload. This does the checks of a visit: closes
+  /// the trips left from a past day, and reads the last "Notify" again.
   Future<void> refresh() async {
     await future;
     final repo = ref.read(listRepositoryProvider);
     _unwrap(
       await repo.sendStaleTrips(onlyUser: ref.read(currentUserIdProvider)),
     );
+    _checkedForStale.clear();
+    unawaited(_closeStaleElsewhere(ref.read(currentUserIdProvider)));
     // An old notice does not hang in the banner for ever (a failure changes nothing).
     await repo.markNoticesSeen(
       ref.read(currentUserIdProvider),

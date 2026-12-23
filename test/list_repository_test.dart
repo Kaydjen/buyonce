@@ -40,7 +40,7 @@ void main() {
   test('markNoticesSeen with sentBefore keeps the newer notices', () async {
     final repo = newRepo(InMemoryListService());
     await repo.toggleMark('seed0', 'partner');
-    await repo.sendStaleTrips(now: DateTime.now().add(const Duration(days: 2)));
+    await repo.sendTrip('partner');
     Future<int> unseen() async =>
         ((await repo.getNotices('me')) as Ok<List<Notice>>).value.length;
     expect(await unseen(), 1);
@@ -86,7 +86,7 @@ void main() {
     Future<List<Trip>> open(ListRepository repo) async =>
         ((await repo.getOpenTrips()) as Ok<List<Trip>>).value;
 
-    test('a trip from a past day is sent and notifies the partner', () async {
+    test('a trip from a past day is closed and nobody is told', () async {
       final repo = newRepo();
       await repo.toggleMark('seed0', 'me');
       expect(await open(repo), hasLength(1));
@@ -95,8 +95,7 @@ void main() {
       );
       expect(await open(repo), isEmpty);
       final notices = ((await repo.getNotices('partner')) as Ok).value as List;
-      expect(notices, hasLength(1));
-      // history stays: the frequency sort still counts the cleared trip
+      expect(notices, isEmpty);
       await repo.sortBy(SortKey.frequency);
       expect((await names(repo)).take(2), ['Milk', 'Bread']);
     });

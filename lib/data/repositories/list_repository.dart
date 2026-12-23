@@ -1025,30 +1025,34 @@ class ListRepository {
       open == null ? _service.createTrip(trip) : _service.updateTripMarks(trip);
 
   /// Daily clearing of Bought: an open trip whose last mark is older than the start of
-  /// today in the group's zone is sent first (the partner is notified), so its marks
-  /// leave the list. A trip with a mark from today stays whole. History is kept.
-  /// With [onlyUser] only that user's trip is sent: on the server nobody writes the trip
-  /// of another member, the partner's stale trip is sent by their own phone (and by the
-  /// server's clock).
-  Future<Result<void>> sendStaleTrips({DateTime? now, String? onlyUser}) =>
-      _groups.getGroup(groupId).andThen<void>((group) async {
-        final trips = await _service.getOpenTrips(groupId);
-        if (trips case Failure(:final error)) return Failure(error);
-        final boundary = dayStart(now ?? DateTime.now(), group.utcOffset);
-        for (final trip in (trips as Ok<List<Trip>>).value) {
-          if (trip.marks.isEmpty) continue;
-          if (onlyUser != null && trip.userId != onlyUser) continue;
-          if (trip.marks.any((m) => !m.markedAt.isBefore(boundary))) continue;
-          final sent = await sendTrip(trip.userId);
-          if (sent case Failure(:final error)) return Failure(error);
-        }
-        return const Ok<void>(null);
-      });
+  /// today in the group's zone is closed first, so its marks leave the list. Nobody is
+  /// told: news of a past day is no use. A trip with a mark from today stays whole.
+  /// History is kept.
+  /// With [onlyUser] only that user's trip is closed: on the server nobody writes the
+  /// trip of another member, the partner's stale trip is closed by their own phone.
+  /// [fresh] is for a group that is not shown (see [ListService.getOpenTrips]).
+  Future<Result<void>> sendStaleTrips({
+    DateTime? now,
+    String? onlyUser,
+    bool fresh = false,
+  }) => _groups.getGroup(groupId).andThen<void>((group) async {
+    final trips = await _service.getOpenTrips(groupId, fresh: fresh);
+    if (trips case Failure(:final error)) return Failure(error);
+    final boundary = dayStart(now ?? DateTime.now(), group.utcOffset);
+    for (final trip in (trips as Ok<List<Trip>>).value) {
+      if (trip.marks.isEmpty) continue;
+      if (onlyUser != null && trip.userId != onlyUser) continue;
+      if (trip.marks.any((m) => !m.markedAt.isBefore(boundary))) continue;
+      final sent = await sendTrip(trip.userId, quiet: true);
+      if (sent case Failure(:final error)) return Failure(error);
+    }
+    return const Ok<void>(null);
+  });
 
   /// Closes the user's open trip; sent planned products leave the plan. Returns how
   /// many were sent. The service closes the trip and, as the server's part, counts the
-  /// usage and tells the other members; the plan is saved here.
-  Future<Result<int>> sendTrip(String userId) =>
+  /// usage and tells the other members (not with [quiet]); the plan is saved here.
+  Future<Result<int>> sendTrip(String userId, {bool quiet = false}) =>
       _service.getOpenTrips(groupId).andThen<int>((trips) async {
         final open = trips.where((t) => t.userId == userId).firstOrNull;
         if (open == null || open.marks.isEmpty) return const Ok(0);
@@ -1067,6 +1071,7 @@ class ListRepository {
             for (final u in members)
               if (u != userId) u,
           ],
+          quiet: quiet,
         );
         if (sent case Failure(:final error)) return Failure(error);
         final recorded = await _recordPlan([

@@ -104,7 +104,9 @@ abstract class ListService {
   /// The open trips plus the [limit] latest sent ones (history, "recent" sort).
   Future<Result<List<Trip>>> getTrips(String groupId, {required int limit});
 
-  Future<Result<List<Trip>>> getOpenTrips(String groupId);
+  /// With [fresh] the server is asked and no answer is a failure: the local copy of a
+  /// group that is not shown can hold a trip that is closed by now.
+  Future<Result<List<Trip>>> getOpenTrips(String groupId, {bool fresh = false});
 
   /// The first mark of a user opens a trip.
   Future<Result<void>> createTrip(Trip trip);
@@ -119,8 +121,13 @@ abstract class ListService {
   /// Sends the trip: it closes, the planned flags of its products are cleared, and the
   /// server counts the trip in `usage` and tells [notify] (the Worker; the
   /// in-memory service does all of it, the Firestore one only closes the trip and
-  /// clears the flags).
-  Future<Result<void>> closeTrip(Trip trip, {required List<String> notify});
+  /// clears the flags). With [quiet] the server has no part in it: nobody is told and
+  /// `usage` stays.
+  Future<Result<void>> closeTrip(
+    Trip trip, {
+    required List<String> notify,
+    bool quiet = false,
+  });
 
   /// The bell: writes [say] on the products and remembers when [userId] told the
   /// group, in one write, then tells [notify] (the notices are the server's, see

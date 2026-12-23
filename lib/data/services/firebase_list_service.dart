@@ -656,15 +656,16 @@ class FirebaseListService implements ListService {
       });
 
   @override
-  Future<Result<List<Trip>>> getOpenTrips(String groupId) => _guard(
-    () async => [
-      for (final d in (await _local(
-        _col(groupId, 'trips').where('open', isEqualTo: true),
-        '$groupId/trips',
-      )).docs)
-        tripFromData(groupId, d.id, d.data()),
-    ],
-  );
+  Future<Result<List<Trip>>> getOpenTrips(
+    String groupId, {
+    bool fresh = false,
+  }) => _guard(() async {
+    final query = _col(groupId, 'trips').where('open', isEqualTo: true);
+    final found = fresh
+        ? await query.get(const GetOptions(source: Source.server))
+        : await _local(query, '$groupId/trips');
+    return [for (final d in found.docs) tripFromData(groupId, d.id, d.data())];
+  });
 
   Doc _newTrip(Trip trip) => {
     'userId': trip.userId,
@@ -712,43 +713,49 @@ class FirebaseListService implements ListService {
   /// One batch: the trip closes (server time), the planned flags of its products clear
   /// and so do their need and say, so this phone shows the result at once. The lease `autoSendAt` makes the
   /// server finish the send if the call below does not get through. The count in
-  /// `usage`, the notices and the push are the Worker's.
+  /// `usage`, the notices and the push are the Worker's. A quiet close leaves no lease and
+  /// calls nobody, so the Worker never sees the trip.
   @override
-  Future<Result<void>> closeTrip(Trip trip, {required List<String> notify}) =>
-      _guard(() async {
-        final now = await _stateNow(trip.groupId);
-        final batch = _db.batch();
-        batch.update(_col(trip.groupId, 'trips').doc(trip.id), {
-          'sentAt': FieldValue.serverTimestamp(),
-          'open': false,
-          'autoSendAt': Timestamp.fromDate(DateTime.now().add(sendLease)),
-        });
-        for (final m in trip.marks) {
-          final was = now[m.productId];
-          if (was == null) continue;
-          if (!was.planned && was.need.isNone && was.say == null) continue;
-          batch.update(_col(trip.groupId, 'products').doc(m.productId), {
-            if (was.planned) ...{
-              'planned': false,
-              'plannedBy': FieldValue.delete(),
-              'plannedAt': FieldValue.delete(),
-            },
-            'need': FieldValue.delete(),
-            'say': FieldValue.delete(),
-          });
-        }
-        final committed = batch.commit();
-        _report(committed);
-        // Only a trip the server has seen closed can be finished; offline this waits.
-        final worker = _worker;
-        if (worker != null) {
-          unawaited(
-            committed
-                .then((_) => worker.finishSend(trip.groupId, trip.id))
-                .catchError((Object _) {}),
-          );
-        }
+  Future<Result<void>> closeTrip(
+    Trip trip, {
+    required List<String> notify,
+    bool quiet = false,
+  }) => _guard(() async {
+    final now = await _stateNow(trip.groupId);
+    final batch = _db.batch();
+    batch.update(_col(trip.groupId, 'trips').doc(trip.id), {
+      'sentAt': FieldValue.serverTimestamp(),
+      'open': false,
+      'autoSendAt': quiet
+          ? FieldValue.delete()
+          : Timestamp.fromDate(DateTime.now().add(sendLease)),
+    });
+    for (final m in trip.marks) {
+      final was = now[m.productId];
+      if (was == null) continue;
+      if (!was.planned && was.need.isNone && was.say == null) continue;
+      batch.update(_col(trip.groupId, 'products').doc(m.productId), {
+        if (was.planned) ...{
+          'planned': false,
+          'plannedBy': FieldValue.delete(),
+          'plannedAt': FieldValue.delete(),
+        },
+        'need': FieldValue.delete(),
+        'say': FieldValue.delete(),
       });
+    }
+    final committed = batch.commit();
+    _report(committed);
+    // Only a trip the server has seen closed can be finished; offline this waits.
+    final worker = _worker;
+    if (worker != null && !quiet) {
+      unawaited(
+        committed
+            .then((_) => worker.finishSend(trip.groupId, trip.id))
+            .catchError((Object _) {}),
+      );
+    }
+  });
 
   /// The say and the time of it (server time) go in one batch; once the server has it,
   /// the Worker is called and answers only if the stamp is fresh. Notices and push are
