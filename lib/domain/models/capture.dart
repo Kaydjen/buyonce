@@ -34,7 +34,9 @@ class CaptureLine {
   /// The text on the receipt or package; null for voice.
   final String? printed;
 
-  /// One to three names, the likeliest first (several only for a photo of items).
+  /// One to three names. A photo of items: the likeliest first. A receipt: the full
+  /// name in the receipt's language, its translation, the text as printed (each only
+  /// when it differs). Voice: one.
   final List<String> names;
 
   /// The catalog product this is, in the catalog's own spelling; null when [trust] is

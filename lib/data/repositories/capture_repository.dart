@@ -122,7 +122,7 @@ class CaptureRepository {
   /// need it all.
   static const maxKnownNames = 300;
 
-  /// Most names one item photo gives.
+  /// Most names the model gives for one product.
   static const maxNames = 3;
 
   /// The free Groq plan gives 1000 output tokens a minute.
@@ -252,24 +252,29 @@ class CaptureRepository {
   }
 
   static String photoPrompt(String language, List<String> catalog) {
-    final (milk, bananas, pasta) = language == 'Ukrainian'
-        ? ('Молоко', 'Банани', 'Макарони')
-        : ('Milk', 'Bananas', 'Pasta');
+    final (milk, bananas, yogurt, pasta) = language == 'Ukrainian'
+        ? ('Молоко', 'Банани', 'Натуральний йогурт', 'Макарони')
+        : ('Milk', 'Bananas', 'Plain yogurt', 'Pasta');
     return 'The photo shows either one shop receipt or grocery / household items. '
         'Answer only JSON on one line, without spaces, like '
         '{"kind":"receipt","store":"Lidl","currency":"PLN","total":"12,34","lines":['
-        '{"t":"Mleko 2% 1L","n":"$milk","m":4,"ml":1000,"s":"3,49"},'
-        '{"t":"Banany kg","n":"$bananas","g":1240,"s":"7,43"},'
+        '{"t":"Mleko 2% 1L","n":"Mleko","u":"$milk","m":4,"ml":1000,"s":"3,49"},'
+        '{"t":"Banany kg","n":"Banany","u":"$bananas","g":1240,"s":"7,43"},'
+        '{"t":"Jog nat 400g","n":"Jogurt naturalny","u":"$yogurt","g":400,"s":"2,79"},'
         '{"t":"Rabat","d":"1,20"},'
-        '{"t":"Makaron 500g","n":"$pasta","c":2,"g":500,"s":"7,98"}]}. '
+        '{"t":"Makaron 500g","n":"Makaron","u":"$pasta","c":2,"g":500,"s":"7,98"}]}. '
         'kind = receipt, items or none. Leave out every field that is unknown. Fields '
         'of a line: '
         't = the product text copied as printed, without quantity and price. '
-        'n = always present for a product: what it is, translated into $language, a '
-        'short everyday name, capitalised, no size, percent or shop code; a brand only '
-        'when it defines the product. For kind items n is a list of 1 to 3 different '
-        'names for the same product, most likely first; for kind receipt n is one '
-        'name. '
+        'n = always present for a product, capitalised, no size, percent or shop code. '
+        'For kind receipt n is the name in the language of the receipt, never '
+        'translated: the printed words with every shortened word written out in full '
+        'and its accents restored; a word you cannot complete stays as printed. '
+        'u = only for kind receipt: n translated into $language, a short everyday '
+        'name; left out when the receipt is in $language. '
+        'For kind items n is a list of 1 to 3 different short everyday names in '
+        '$language for the same product, most likely first; a brand only when it '
+        'defines the product. '
         'm = the number of the same product in the catalog, only when surely the same: '
         'a wrong m is much worse than none, so abbreviated, garbled or merely similar '
         'text has no m. '
@@ -758,18 +763,29 @@ class CaptureRepository {
 
       final n = item['n'];
       final names = <String>[];
-      for (final candidate in n is List ? n : [n]) {
+      // A receipt line: the full name in its own language, then the translation.
+      for (final candidate in [
+        if (n is! List) n else if (receipt) n.firstOrNull else ...n,
+        if (receipt) item['u'],
+      ]) {
         final name = _name(candidate);
         if (name.isNotEmpty &&
             !names.any((x) => ProductNames.same(x, name)) &&
-            names.length < (receipt ? 1 : maxNames)) {
+            names.length < maxNames) {
           names.add(name);
         }
       }
-      final proposed = _proposal(item['m'], names.firstOrNull ?? '', catalog);
+      var proposed = _proposal(item['m'], names.firstOrNull ?? '', catalog);
+      if (receipt && names.length > 1) {
+        proposed ??= _proposal(null, names[1], catalog);
+      }
       if (names.isEmpty) {
         above = null;
         continue;
+      }
+      if (receipt && printed != null) {
+        final asPrinted = ProductNames.normalize(printed);
+        if (_saysMore(asPrinted, names)) names.add(asPrinted);
       }
       var price = total;
       Money? discount;
@@ -831,6 +847,13 @@ class CaptureRepository {
     final sum = lines.fold<int>(0, (s, l) => s + (l.price?.minor ?? 0));
     final i = lines.lastIndexWhere((l) => l.price?.minor == total);
     if (i >= 0 && sum - total - unattached == total) lines.removeAt(i);
+  }
+
+  /// Is the printed text a name of its own (shortened, a local word), and not one of
+  /// [names] with a size, other capitals or missing accents?
+  static bool _saysMore(String printed, List<String> names) {
+    final key = printedKey(printed);
+    return key.isNotEmpty && !names.any((n) => printedKey(n) == key);
   }
 
   /// Does the printed text carry the whole of [name], word for word?

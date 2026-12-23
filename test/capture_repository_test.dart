@@ -193,6 +193,33 @@ void main() {
       expect(_printed(capture, 'Cebula kg').trust, CaptureTrust.unknown);
     });
 
+    test('a receipt line is named in full in its own language', () async {
+      final r = await _rig(
+        (c) => _reply(
+          c,
+          _receiptOf([
+            '{"t":"Jogurt nat 400g","n":"Jogurt naturalny",'
+                '"u":"Натуральний йогурт","s":"0,50"}',
+            // Only a size and capitals: the printed text is no name of its own.
+            '{"t":"MASLO 200g","n":"Masło","u":"Масло","s":"0,50"}',
+            // Already in the app language: nothing to translate.
+            '{"t":"Хліб","n":"Хліб","u":"Хліб","s":"0,50"}',
+            // The translation finds the product of the list.
+            '{"t":"Awokado","n":"Awokado","u":"Авокадо","s":"0,50"}',
+          ]),
+        ),
+        cloudflare: false,
+      );
+      final lines = _capture(await r.photo()).lines;
+      expect(lines.map((l) => l.names), [
+        ['Jogurt naturalny', 'Натуральний йогурт', 'Jogurt nat 400g'],
+        ['Masło', 'Масло'],
+        ['Хліб'],
+        ['Awokado', 'Авокадо'],
+      ]);
+      expect(lines.last.match, 'Авокадо');
+    });
+
     test('millilitres given as grams are put right', () async {
       final r = await _rig(
         (c) => _reply(
