@@ -19,6 +19,19 @@ class SettingsRepository {
 
   static String _aiModelKey(AiProvider provider) => 'aiModel.${provider.name}';
 
+  static String _templateOrderKey(String groupId) => 'templateOrder.$groupId';
+
+  /// The order the user gave the templates of a group, kept on this phone only;
+  /// empty when never set or unreadable.
+  Future<List<String>> loadTemplateOrder(String groupId) async =>
+      switch (await _service.getString(_templateOrderKey(groupId))) {
+        Ok(value: final stored?) when stored.isNotEmpty => stored.split(','),
+        _ => const [],
+      };
+
+  Future<Result<void>> saveTemplateOrder(String groupId, List<String> ids) =>
+      _service.setString(_templateOrderKey(groupId), ids.join(','));
+
   /// Whether the user chose to use the app without an account; null if never chosen
   /// or unreadable.
   Future<bool?> loadLocalMode() async =>

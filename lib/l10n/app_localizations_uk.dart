@@ -998,4 +998,10 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get rowBought => 'Куплено';
+
+  @override
+  String get noTemplates => 'Ще немає шаблонів';
+
+  @override
+  String get aiModel => 'Модель';
 }

@@ -593,6 +593,17 @@ class ListViewModel extends AsyncNotifier<ListState> {
   Future<void> togglePinned(Plan plan) =>
       _apply((repo) => repo.setPinned(plan, !plan.pinned));
 
+  /// The id of the saved template; null when it could not be written.
+  Future<String?> saveTemplate(List<String> ids) async {
+    String? saved;
+    await _apply((repo) async {
+      final result = await repo.saveTemplate(ids);
+      if (result case Ok(:final value)) saved = value;
+      return result;
+    });
+    return saved;
+  }
+
   Future<void> deletePlan(Plan plan) => _apply((repo) => repo.deletePlan(plan));
 
   Future<void> restorePlan(Plan plan) =>

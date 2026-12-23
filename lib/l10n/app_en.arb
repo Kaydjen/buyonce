@@ -515,5 +515,7 @@
   "rowActions": "Actions",
   "showAllProducts": "Show All products",
   "showPlan": "Show Plan",
-  "rowBought": "Bought"
+  "rowBought": "Bought",
+  "noTemplates": "No templates yet",
+  "aiModel": "Model"
 }

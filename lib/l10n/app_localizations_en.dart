@@ -992,4 +992,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rowBought => 'Bought';
+
+  @override
+  String get noTemplates => 'No templates yet';
+
+  @override
+  String get aiModel => 'Model';
 }

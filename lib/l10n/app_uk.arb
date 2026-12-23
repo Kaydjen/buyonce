@@ -295,5 +295,7 @@
   "rowActions": "Дії",
   "showAllProducts": "Показати всі товари",
   "showPlan": "Показати план",
-  "rowBought": "Куплено"
+  "rowBought": "Куплено",
+  "noTemplates": "Ще немає шаблонів",
+  "aiModel": "Модель"
 }

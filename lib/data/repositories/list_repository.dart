@@ -362,18 +362,39 @@ class ListRepository {
   Future<Result<void>> setPinned(Plan plan, bool pinned) =>
       _service.updatePlan(plan.copyWith(pinned: pinned));
 
+  static Plan? _sameSet(List<Plan> plans, Set<String> ids) => plans
+      .where(
+        (p) =>
+            p.productIds.length == ids.length &&
+            p.productIds.toSet().containsAll(ids),
+      )
+      .firstOrNull;
+
+  /// Makes the set of products a template; an identical plan is pinned instead of
+  /// being doubled. Returns the id of the template.
+  Future<Result<String>> saveTemplate(List<String> ids) =>
+      _service.getPlans(groupId).andThen((plans) async {
+        final same = _sameSet(plans, ids.toSet());
+        final plan =
+            same?.copyWith(pinned: true) ??
+            Plan(
+              id: newId(),
+              groupId: groupId,
+              productIds: ids,
+              createdAt: DateTime.now(),
+              pinned: true,
+            );
+        final written = same == null
+            ? await _service.createPlan(plan)
+            : await _service.updatePlan(plan);
+        return written.map((_) => plan.id);
+      });
+
   /// Saves the set of sent products as a plan; an identical set only refreshes its date.
   Future<Result<void>> _recordPlan(List<String> ids) async {
     if (ids.isEmpty) return const Ok<void>(null);
     return _service.getPlans(groupId).andThen((plans) {
-      final key = ids.toSet();
-      final same = plans
-          .where(
-            (p) =>
-                p.productIds.length == key.length &&
-                p.productIds.toSet().containsAll(key),
-          )
-          .firstOrNull;
+      final same = _sameSet(plans, ids.toSet());
       final now = DateTime.now();
       return same == null
           ? _service.createPlan(
