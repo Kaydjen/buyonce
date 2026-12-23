@@ -270,8 +270,6 @@ void main() {
     await _tap(tester, find.text('Settings'));
 
     for (final key in [
-      'autoSendSwitch',
-      'autoSendPeriod',
       'themeTile',
       'languageTile',
       'textSizeTile',

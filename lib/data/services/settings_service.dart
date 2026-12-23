@@ -21,17 +21,11 @@ class SettingsService {
   Future<Result<bool?>> getBool(String key) async =>
       (await _open()).map((p) => p.getBool(key));
 
-  Future<Result<int?>> getInt(String key) async =>
-      (await _open()).map((p) => p.getInt(key));
-
   Future<Result<String?>> getString(String key) async =>
       (await _open()).map((p) => p.getString(key));
 
   Future<Result<void>> setBool(String key, bool value) =>
       _write((p) => p.setBool(key, value));
-
-  Future<Result<void>> setInt(String key, int value) =>
-      _write((p) => p.setInt(key, value));
 
   Future<Result<void>> setString(String key, String value) =>
       _write((p) => p.setString(key, value));

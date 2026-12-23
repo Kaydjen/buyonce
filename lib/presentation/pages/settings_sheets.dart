@@ -19,9 +19,6 @@ import '../view_models/settings/settings_view_model.dart';
 import '../view_models/settings/style_variant_view_model.dart';
 
 /// "30 s", "5 min".
-String periodName(AppLocalizations l10n, int seconds) => seconds < 60
-    ? l10n.secondsShort(seconds)
-    : l10n.minutesShort(seconds ~/ 60);
 
 String themeName(AppLocalizations l10n, ThemeChoice theme) => switch (theme) {
   ThemeChoice.system => l10n.system,
@@ -90,19 +87,6 @@ Future<void> _choose<T>(
 
 ProviderContainer _containerOf(BuildContext context) =>
     ProviderScope.containerOf(context, listen: false);
-
-Future<void> showPeriodSheet(BuildContext context) {
-  final container = _containerOf(context);
-  final l10n = context.l10n;
-  return _choose<int>(
-    context,
-    title: l10n.sendAfter,
-    values: AppSettings.autoSendPeriods,
-    label: (s) => periodName(l10n, s),
-    selected: container.read(settingsProvider).autoSendSeconds,
-    onChosen: container.read(settingsProvider.notifier).setAutoSendSeconds,
-  );
-}
 
 Future<void> showThemeSheet(BuildContext context) {
   final container = _containerOf(context);

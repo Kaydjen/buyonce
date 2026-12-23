@@ -21,8 +21,6 @@ enum TextScaleChoice {
 /// Personal settings of the user; stored on the device, never shared with a group.
 class AppSettings {
   const AppSettings({
-    this.autoSendEnabled = true,
-    this.autoSendSeconds = defaultAutoSendSeconds,
     this.theme = ThemeChoice.light,
     this.textScale = TextScaleChoice.system,
     this.language = LanguageChoice.system,
@@ -30,13 +28,6 @@ class AppSettings {
     this.aiModels = const {},
   });
 
-  static const defaultAutoSendSeconds = 3600;
-
-  /// The periods offered in Settings (seconds); 30 s is there in every build.
-  static const autoSendPeriods = [30, 300, 600, 900, 1800, 2700, 3600, 7200];
-
-  final bool autoSendEnabled;
-  final int autoSendSeconds;
   final ThemeChoice theme;
   final TextScaleChoice textScale;
   final LanguageChoice language;
@@ -49,16 +40,12 @@ class AppSettings {
   List<String> activeModels() => aiProvider.orderedModels(aiModels[aiProvider]);
 
   AppSettings copyWith({
-    bool? autoSendEnabled,
-    int? autoSendSeconds,
     ThemeChoice? theme,
     TextScaleChoice? textScale,
     LanguageChoice? language,
     AiProvider? aiProvider,
     Map<AiProvider, String>? aiModels,
   }) => AppSettings(
-    autoSendEnabled: autoSendEnabled ?? this.autoSendEnabled,
-    autoSendSeconds: autoSendSeconds ?? this.autoSendSeconds,
     theme: theme ?? this.theme,
     textScale: textScale ?? this.textScale,
     language: language ?? this.language,
@@ -69,9 +56,7 @@ class AppSettings {
   @override
   bool operator ==(Object other) {
     if (other is! AppSettings) return false;
-    if (other.autoSendEnabled != autoSendEnabled ||
-        other.autoSendSeconds != autoSendSeconds ||
-        other.theme != theme ||
+    if (other.theme != theme ||
         other.textScale != textScale ||
         other.language != language ||
         other.aiProvider != aiProvider) {
@@ -85,8 +70,6 @@ class AppSettings {
 
   @override
   int get hashCode => Object.hashAll([
-    autoSendEnabled,
-    autoSendSeconds,
     theme,
     textScale,
     language,

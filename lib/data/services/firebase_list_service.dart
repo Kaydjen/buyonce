@@ -100,7 +100,6 @@ Trip tripFromData(String groupId, String id, Doc data) {
         ),
     ]..sort((a, b) => a.markedAt.compareTo(b.markedAt)),
     sentAt: data['sentAt'] == null ? null : _time(data['sentAt']),
-    autoSendAt: data['autoSendAt'] == null ? null : _time(data['autoSendAt']),
     receipts: receiptsFromData(data['receipts']),
   );
 }
@@ -673,8 +672,6 @@ class FirebaseListService implements ListService {
     'marks': marksToData(trip.marks),
     if (trip.receipts.isNotEmpty) 'receipts': receiptsToData(trip.receipts),
     'open': true,
-    if (trip.autoSendAt != null)
-      'autoSendAt': Timestamp.fromDate(trip.autoSendAt!),
   };
 
   /// An open trip that lost its last receipt drops the field.
@@ -699,16 +696,6 @@ class FirebaseListService implements ListService {
 
   /// How long the server waits for the phone's own call before it sends the trip itself.
   static const sendLease = Duration(minutes: 2);
-
-  @override
-  Future<Result<void>> setAutoSendAt(Trip trip, DateTime? at) async {
-    _report(
-      _col(trip.groupId, 'trips').doc(trip.id).update({
-        'autoSendAt': at == null ? FieldValue.delete() : Timestamp.fromDate(at),
-      }),
-    );
-    return const Ok<void>(null);
-  }
 
   /// One batch: the trip closes (server time), the planned flags of its products clear
   /// and so do their need and say, so this phone shows the result at once. The lease `autoSendAt` makes the

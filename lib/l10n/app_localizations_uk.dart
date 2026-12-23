@@ -202,12 +202,6 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get autoSend => 'Автонадсилання';
-
-  @override
-  String get sendAfter => 'Надіслати через';
-
-  @override
   String get theme => 'Тема';
 
   @override

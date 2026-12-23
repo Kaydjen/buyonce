@@ -21,7 +21,7 @@ void main() {
   ) async {
     await pumpApp(tester);
     await openSettings(tester);
-    for (final key in ['autoSendSwitch', 'autoSendPeriod']) {
+    for (final key in ['versionRow', 'licensesRow']) {
       final row = find.byKey(Key(key));
       final theme = Theme.of(tester.element(row));
       expect(theme.splashFactory, NoSplash.splashFactory);

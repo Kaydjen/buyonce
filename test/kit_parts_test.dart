@@ -147,7 +147,7 @@ void main() {
                 ),
                 left: DeckCardData(
                   title: _long,
-                  signs: const KitCardSigns(timer: '60 min', offline: true),
+                  signs: const KitCardSigns(offline: true),
                   action: const KitCardAction(label: 'Add', onTap: _nothing),
                   entries: [
                     DeckRow(

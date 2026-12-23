@@ -117,7 +117,6 @@ class ListSnapshot {
     'userId': t.userId,
     'startedAt': _time(t.startedAt),
     'sentAt': _time(t.sentAt),
-    'autoSendAt': _time(t.autoSendAt),
     'marks': [
       for (final m in t.marks)
         {
@@ -148,7 +147,6 @@ class ListSnapshot {
     userId: m['userId'] as String,
     startedAt: _parseTime(m['startedAt'])!,
     sentAt: _parseTime(m['sentAt']),
-    autoSendAt: _parseTime(m['autoSendAt']),
     marks: [
       for (final x in m['marks'] as List)
         TripMark(

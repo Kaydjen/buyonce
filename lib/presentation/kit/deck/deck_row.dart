@@ -239,52 +239,20 @@ class KitGroupHeading extends StatelessWidget {
   }
 }
 
-/// The marks right of a card title: an automatic timer and "no connection".
+/// The mark right of a card title: "no connection".
 class KitCardSigns extends StatelessWidget {
-  const KitCardSigns({
-    super.key,
-    this.timer,
-    this.timerLabel,
-    this.offline = false,
-    this.offlineLabel,
-  });
+  const KitCardSigns({super.key, this.offline = false, this.offlineLabel});
 
-  final String? timer;
-  final String? timerLabel;
   final bool offline;
   final String? offlineLabel;
 
   @override
-  Widget build(BuildContext context) {
-    final kit = context.kit;
-    final dim = kit.rowText.withValues(alpha: 0.5);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (timer case final timer?)
-          MergeSemantics(
-            child: Semantics(
-              label: timerLabel,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  KitIcon(KitIcons.clock, size: 18, color: dim),
-                  const SizedBox(width: 5),
-                  Text(timer, style: kit.sign, maxLines: 1),
-                ],
-              ),
-            ),
-          ),
-        if (offline) ...[
-          if (timer != null) const SizedBox(width: 9),
-          KitIcon(
-            KitIcons.offline,
-            size: 18,
-            color: dim,
-            semanticLabel: offlineLabel,
-          ),
-        ],
-      ],
-    );
-  }
+  Widget build(BuildContext context) => offline
+      ? KitIcon(
+          KitIcons.offline,
+          size: 18,
+          color: context.kit.rowText.withValues(alpha: 0.5),
+          semanticLabel: offlineLabel,
+        )
+      : const SizedBox.shrink();
 }

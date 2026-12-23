@@ -14,7 +14,6 @@ class ListState {
     this.userId = 'me',
     this.notices = const [],
     this.plans = const [],
-    this.autoSendAt,
     this.askedAt,
   });
 
@@ -27,9 +26,6 @@ class ListState {
   /// Notifications from the partner that this user has not dismissed.
   final List<Notice> notices;
   final List<Plan> plans;
-
-  /// When my idle trip is sent by itself; null without unsent marks.
-  final DateTime? autoSendAt;
 
   /// When I last asked the group for products; null if never.
   final DateTime? askedAt;
@@ -109,7 +105,6 @@ class ListState {
     userId: userId,
     notices: notices,
     plans: plans,
-    autoSendAt: autoSendAt,
     askedAt: askedAt,
   );
 
@@ -120,18 +115,6 @@ class ListState {
     userId: userId,
     notices: notices,
     plans: plans,
-    autoSendAt: autoSendAt,
     askedAt: askedAt,
   );
-
-  ListState copyWith({DateTime? autoSendAt, bool clearAutoSend = false}) =>
-      ListState(
-        products: products,
-        trips: trips,
-        userId: userId,
-        notices: notices,
-        plans: plans,
-        autoSendAt: clearAutoSend ? null : autoSendAt ?? this.autoSendAt,
-        askedAt: askedAt,
-      );
 }

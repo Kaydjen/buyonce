@@ -9,8 +9,6 @@ class SettingsRepository {
   SettingsRepository(this._service);
   final SettingsService _service;
 
-  static const _autoSendEnabled = 'autoSendEnabled';
-  static const _autoSendSeconds = 'autoSendSeconds';
   static const _theme = 'theme';
   static const _textScale = 'textScale';
   static const _language = 'language';
@@ -46,8 +44,6 @@ class SettingsRepository {
   /// Unreadable or unknown stored values fall back to the defaults.
   Future<Result<AppSettings>> load() async {
     const defaults = AppSettings();
-    final enabled = await _service.getBool(_autoSendEnabled);
-    final seconds = await _service.getInt(_autoSendSeconds);
     final theme = await _service.getString(_theme);
     final scale = await _service.getString(_textScale);
     final language = await _service.getString(_language);
@@ -57,8 +53,6 @@ class SettingsRepository {
         p: await _service.getString(_aiModelKey(p)),
     };
     for (final r in [
-      enabled,
-      seconds,
       theme,
       scale,
       language,
@@ -67,7 +61,6 @@ class SettingsRepository {
     ]) {
       if (r case Failure(:final error)) return Failure(error);
     }
-    final storedSeconds = (seconds as Ok<int?>).value;
     final storedTheme = (theme as Ok<String?>).value;
     final storedScale = (scale as Ok<String?>).value;
     final storedLanguage = (language as Ok<String?>).value;
@@ -81,11 +74,6 @@ class SettingsRepository {
     }
     return Ok(
       AppSettings(
-        autoSendEnabled:
-            (enabled as Ok<bool?>).value ?? defaults.autoSendEnabled,
-        autoSendSeconds: AppSettings.autoSendPeriods.contains(storedSeconds)
-            ? storedSeconds!
-            : defaults.autoSendSeconds,
         theme: ThemeChoice.values.firstWhere(
           (t) => t.name == storedTheme,
           orElse: () => defaults.theme,
@@ -111,8 +99,6 @@ class SettingsRepository {
 
   Future<Result<void>> save(AppSettings settings) async {
     final results = [
-      await _service.setBool(_autoSendEnabled, settings.autoSendEnabled),
-      await _service.setInt(_autoSendSeconds, settings.autoSendSeconds),
       await _service.setString(_theme, settings.theme.name),
       await _service.setString(_textScale, settings.textScale.name),
       await _service.setString(_language, settings.language.name),

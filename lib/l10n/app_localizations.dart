@@ -446,18 +446,6 @@ abstract class AppLocalizations {
   /// **'Enter 1-{max} characters'**
   String enterNameLength(int max);
 
-  /// No description provided for @autoSend.
-  ///
-  /// In en, this message translates to:
-  /// **'Auto-send'**
-  String get autoSend;
-
-  /// No description provided for @sendAfter.
-  ///
-  /// In en, this message translates to:
-  /// **'Send after'**
-  String get sendAfter;
-
   /// No description provided for @theme.
   ///
   /// In en, this message translates to:

@@ -8,7 +8,6 @@ import '../../l10n/l10n.dart';
 import '../kit/kit_buttons.dart';
 import '../kit/kit_rows.dart';
 import '../kit/kit_scroll_edges.dart';
-import '../kit/kit_switches.dart';
 import '../view_models/settings/settings_view_model.dart';
 import '../view_models/settings/style_variant_view_model.dart';
 import '../view_models/update/update_view_model.dart';
@@ -46,7 +45,6 @@ class SettingsPage extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       spacing: 12,
                       children: [
-                        const _AutoSendCard(),
                         _pair(
                           _Tile(
                             key: const Key('themeTile'),
@@ -114,65 +112,6 @@ class SettingsPage extends ConsumerWidget {
       ],
     ),
   );
-}
-
-class _AutoSendCard extends ConsumerWidget {
-  const _AutoSendCard();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final kit = context.kit;
-    final l10n = context.l10n;
-    final settings = ref.watch(settingsProvider);
-    final enabled = settings.autoSendEnabled;
-    return KitCard(
-      radius: KitRadius.menu,
-      padding: const EdgeInsets.fromLTRB(18, 10, 14, 10),
-      // Large text moves the controls under the label.
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 10,
-        children: [
-          Text(l10n.autoSend, style: kit.valueTitle),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 10,
-            children: [
-              Opacity(
-                opacity: enabled ? 1 : 0.42,
-                child: KitPressable(
-                  key: const Key('autoSendPeriod'),
-                  label:
-                      '${l10n.sendAfter} ${periodName(l10n, settings.autoSendSeconds)}',
-                  onTap: enabled ? () => showPeriodSheet(context) : null,
-                  builder: (context, pressed) => ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minHeight: KitSize.target,
-                    ),
-                    child: Center(
-                      widthFactor: 1,
-                      child: KitPill(
-                        periodName(l10n, settings.autoSendSeconds),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              KitToggle(
-                key: const Key('autoSendSwitch'),
-                label: l10n.autoSend,
-                value: enabled,
-                onChanged: ref
-                    .read(settingsProvider.notifier)
-                    .setAutoSendEnabled,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// One setting of the grid: its name on top, its value below.

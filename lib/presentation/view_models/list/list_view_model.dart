@@ -19,36 +19,8 @@ import '../../../domain/models/sort_key.dart';
 import '../../../domain/models/trip.dart';
 import '../groups/groups_view_model.dart';
 import '../session/session.dart';
-import '../settings/settings_view_model.dart';
 import 'list_state.dart';
 import 'sync_state.dart';
-
-/// How long a user can stay idle in a trip before it is sent automatically; null
-/// when auto-send is switched off in Settings.
-final autoNotifyDelayProvider = Provider<Duration?>((ref) {
-  final settings = ref.watch(settingsProvider);
-  return settings.autoSendEnabled
-      ? Duration(seconds: settings.autoSendSeconds)
-      : null;
-});
-
-/// Idle timers, one per group and user with an open trip. They live outside the view
-/// model, which is rebuilt when the group changes, and only as long as the process.
-final idleTimersProvider = Provider<Map<String, Timer>>((ref) {
-  final timers = <String, Timer>{};
-  ref.onDispose(() {
-    for (final timer in timers.values) {
-      timer.cancel();
-    }
-  });
-  return timers;
-});
-
-/// How much later than the phone's own timer the server sends an idle trip.
-const serverSendGrace = Duration(seconds: 30);
-
-/// When each idle timer fires, by the same key.
-final idleDeadlinesProvider = Provider<Map<String, DateTime>>((_) => {});
 
 class ListViewModel extends AsyncNotifier<ListState> {
   /// Counts the builds (see the stale check in [build]).
@@ -56,34 +28,6 @@ class ListViewModel extends AsyncNotifier<ListState> {
 
   @override
   Future<ListState> build() async {
-    // Switching auto-send off stops the running countdowns; a new period only
-    // applies from the next mark.
-    ref.listen(autoNotifyDelayProvider, (_, delay) {
-      if (delay != null) return;
-      final timers = ref.read(idleTimersProvider);
-      // The server holds a lease for each running countdown: drop it too, or the
-      // cron would still send the trip.
-      for (final key in timers.keys) {
-        final at = key.indexOf('/');
-        if (at < 0) continue;
-        unawaited(
-          ref
-              .read(listRepositoryForProvider(key.substring(0, at)))
-              .setAutoSendAt(key.substring(at + 1), null),
-        );
-      }
-      for (final timer in timers.values) {
-        timer.cancel();
-      }
-      timers.clear();
-      ref.read(idleDeadlinesProvider).clear();
-      // Not during a build: the change can arrive while Settings rebuilds.
-      scheduleMicrotask(() {
-        if (ref.mounted && state.hasValue) {
-          state = AsyncData(state.requireValue.copyWith(clearAutoSend: true));
-        }
-      });
-    });
     final repo = ref.watch(listRepositoryProvider);
     // A user switch (debug) starts the list over for that user.
     final userId = ref.watch(currentUserIdProvider);
@@ -167,11 +111,7 @@ class ListViewModel extends AsyncNotifier<ListState> {
     unawaited(_closeStaleElsewhere(userId));
     // No await from here to the return: a change arriving later updates the state.
     built = true;
-    return ListState(
-      userId: userId,
-      autoSendAt: ref.read(idleDeadlinesProvider)[_idleKey(userId)],
-      askedAt: askedAt,
-    ).withData(
+    return ListState(userId: userId, askedAt: askedAt).withData(
       products: products!,
       trips: trips!,
       plans: plans!,
@@ -185,8 +125,12 @@ class ListViewModel extends AsyncNotifier<ListState> {
   /// Forgotten marks of a past day in my other groups. Runs beside the screen, which
   /// does not wait for it; a group that gives no answer is checked on the next visit.
   Future<void> _closeStaleElsewhere(String userId) async {
+    // The groups may be gone by now (signed out while the list was loading).
+    if (!ref.mounted) return;
+    final shown = ref.read(activeGroupIdProvider);
+    if (shown == null) return;
     final groups = ref.read(groupsViewModelProvider).value ?? const [];
-    _checkedForStale.add('$_groupId/$userId');
+    _checkedForStale.add('$shown/$userId');
     await Future.wait([
       for (final group in groups)
         if (_checkedForStale.add('${group.id}/$userId'))
@@ -197,56 +141,6 @@ class ListViewModel extends AsyncNotifier<ListState> {
   }
 
   String get _groupId => ref.read(activeGroupIdProvider)!;
-
-  String _idleKey(String userId) => '$_groupId/$userId';
-
-  /// Restarts the idle countdown after a trip action (a mark added or removed);
-  /// stops it when the user has no marks left. Other edits of the list do not count.
-  /// [groupId] names the list of the action when it may not be the shown one any more.
-  void _restartIdleTimer(
-    String userId, {
-    required bool hasMarks,
-    String? groupId,
-  }) {
-    final list = groupId ?? _groupId;
-    final shown = list == _groupId && state.hasValue;
-    final timers = ref.read(idleTimersProvider);
-    final key = '$list/$userId';
-    timers.remove(key)?.cancel();
-    final deadlines = ref.read(idleDeadlinesProvider);
-    deadlines.remove(key);
-    final delay = ref.read(autoNotifyDelayProvider);
-    final repo = ref.read(listRepositoryForProvider(list));
-    if (!hasMarks || delay == null) {
-      if (shown) {
-        state = AsyncData(state.requireValue.copyWith(clearAutoSend: true));
-      }
-      unawaited(repo.setAutoSendAt(userId, null));
-      return;
-    }
-    final deadline = DateTime.now().add(delay);
-    // The server's copy of the deadline: if this phone is dead by then, the server sends
-    // the trip. The grace lets the phone's own timer go first when it is alive.
-    unawaited(repo.setAutoSendAt(userId, deadline.add(serverSendGrace)));
-    deadlines[key] = deadline;
-    if (shown) {
-      state = AsyncData(state.requireValue.copyWith(autoSendAt: deadline));
-    }
-    timers[key] = Timer(delay, () => _sendIdleTrip(list, userId));
-  }
-
-  /// Sends the idle trip of [groupId], which may not be the group shown now.
-  Future<void> _sendIdleTrip(String groupId, String userId) async {
-    ref.read(idleTimersProvider).remove('$groupId/$userId');
-    ref.read(idleDeadlinesProvider).remove('$groupId/$userId');
-    // Signed out or switched to another user since the mark: nothing to send.
-    if (userId != ref.read(currentUserIdProvider)) return;
-    if (groupId == ref.read(activeGroupIdProvider)) {
-      await _apply((repo) => repo.sendTrip(userId));
-    } else {
-      await ref.read(listRepositoryForProvider(groupId)).sendTrip(userId);
-    }
-  }
 
   T _unwrap<T>(Result<T> result) => switch (result) {
     Ok(:final value) => value,
@@ -269,13 +163,8 @@ class ListViewModel extends AsyncNotifier<ListState> {
   Future<void> toggleBought(Product product) async {
     final userId = ref.read(currentUserIdProvider);
     final current = state.requireValue;
-    final marked = current.myMarkIds.contains(product.id);
     if (current.markOf(product.id) == RowMark.partner) return;
     await _apply((repo) => repo.toggleMark(product.id, userId));
-    _restartIdleTimer(
-      userId,
-      hasMarks: !marked || current.myMarkIds.length > 1,
-    );
   }
 
   /// Moves a product inside [group], the rows of one list as shown; other slots keep
@@ -349,12 +238,7 @@ class ListViewModel extends AsyncNotifier<ListState> {
   /// it goes too. [undoDeleteProduct] brings it back.
   Future<void> deleteProduct(Product product) async {
     final userId = ref.read(currentUserIdProvider);
-    final s = state.requireValue;
-    final marked = s.myMarkIds.contains(product.id);
     await _apply((repo) => repo.deleteProduct(product, userId));
-    if (marked) {
-      _restartIdleTimer(userId, hasMarks: s.myMarkIds.length > 1);
-    }
   }
 
   /// Undo of [deleteProduct]: [product] as it was before comes back.
@@ -446,9 +330,7 @@ class ListViewModel extends AsyncNotifier<ListState> {
   /// "Buy too": marks as mine a product the partner has marked.
   Future<void> buyToo(Product product) async {
     final userId = ref.read(currentUserIdProvider);
-    final groupId = _groupId;
     await _apply((repo) => repo.markToo(product.id, userId));
-    _restartIdleTimer(userId, hasMarks: true, groupId: groupId);
   }
 
   /// Writes the selected rows of a result sheet (see [ListRepository.applySheet]).
@@ -465,9 +347,6 @@ class ListViewModel extends AsyncNotifier<ListState> {
         .read(listRepositoryForProvider(groupId))
         .applySheet(rows, target: target, receipt: receipt, userId: userId);
     if (result case Ok(:final value)) {
-      if (value.marked > 0 && ref.mounted) {
-        _restartIdleTimer(userId, hasMarks: true, groupId: groupId);
-      }
       return value;
     }
     return null;
@@ -478,18 +357,6 @@ class ListViewModel extends AsyncNotifier<ListState> {
     final repo = ref.read(listRepositoryForProvider(undo.groupId));
     if (await repo.undoSheet(undo) case Failure()) {
       ref.read(writeFailuresProvider.notifier).report();
-      return;
-    }
-    if (undo.addedMarks.isEmpty) return;
-    final trips = await repo.getOpenTrips();
-    if (trips case Ok(:final value) when ref.mounted) {
-      _restartIdleTimer(
-        undo.userId,
-        hasMarks: value.any(
-          (t) => t.userId == undo.userId && t.marks.isNotEmpty,
-        ),
-        groupId: undo.groupId,
-      );
     }
   }
 
@@ -517,6 +384,7 @@ class ListViewModel extends AsyncNotifier<ListState> {
     _unwrap(
       await repo.sendStaleTrips(onlyUser: ref.read(currentUserIdProvider)),
     );
+    if (!ref.mounted) return;
     _checkedForStale.clear();
     unawaited(_closeStaleElsewhere(ref.read(currentUserIdProvider)));
     // An old notice does not hang in the banner for ever (a failure changes nothing).
@@ -535,8 +403,6 @@ class ListViewModel extends AsyncNotifier<ListState> {
   Future<int> notify() async {
     var count = 0;
     final userId = ref.read(currentUserIdProvider);
-    ref.read(idleTimersProvider).remove(_idleKey(userId))?.cancel();
-    ref.read(idleDeadlinesProvider).remove(_idleKey(userId));
     await _apply((repo) async {
       final result = await repo.sendTrip(userId);
       if (result case Ok(:final value)) count = value;

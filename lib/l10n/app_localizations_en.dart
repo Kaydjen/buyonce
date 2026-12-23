@@ -202,12 +202,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get autoSend => 'Auto-send';
-
-  @override
-  String get sendAfter => 'Send after';
-
-  @override
   String get theme => 'Theme';
 
   @override

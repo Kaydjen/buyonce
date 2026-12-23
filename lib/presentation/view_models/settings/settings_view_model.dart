@@ -21,12 +21,6 @@ class SettingsViewModel extends Notifier<AppSettings> {
     if (result case Ok(:final value)) state = value;
   }
 
-  Future<void> setAutoSendEnabled(bool value) =>
-      _update(state.copyWith(autoSendEnabled: value));
-
-  Future<void> setAutoSendSeconds(int seconds) =>
-      _update(state.copyWith(autoSendSeconds: seconds));
-
   Future<void> setTheme(ThemeChoice theme) =>
       _update(state.copyWith(theme: theme));
 

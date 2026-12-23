@@ -112,7 +112,7 @@ void main() {
 
       await openSettings(tester);
       expectNoOverflow(tester, 'settings');
-      for (final key in ['autoSendPeriod', 'textSizeTile', 'aiTile']) {
+      for (final key in ['textSizeTile', 'aiTile']) {
         await tapKey(tester, key);
         expectNoOverflow(tester, key);
         await closeTop(tester);

@@ -58,8 +58,6 @@
   "signInWithGoogle": "Увійти через Google",
   "continueWithoutAccount": "Продовжити без входу",
   "enterNameLength": "Введіть від 1 до {max} символів",
-  "autoSend": "Автонадсилання",
-  "sendAfter": "Надіслати через",
   "theme": "Тема",
   "light": "Світла",
   "dark": "Темна",

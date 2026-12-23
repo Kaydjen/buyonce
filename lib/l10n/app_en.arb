@@ -118,8 +118,6 @@
       }
     }
   },
-  "autoSend": "Auto-send",
-  "sendAfter": "Send after",
   "theme": "Theme",
   "light": "Light",
   "dark": "Dark",
