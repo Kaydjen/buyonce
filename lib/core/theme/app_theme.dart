@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_tokens.dart';
+import 'kit_tokens.dart';
 import 'style_variant.dart';
 
 /// The only place that maps tokens to `ThemeData`.
@@ -39,7 +40,7 @@ abstract final class AppTheme {
     );
     if (t.fontFamily != null) text = _typeset(text, t);
     return base.copyWith(
-      extensions: [t],
+      extensions: [t, KitTokens.of(t.brightness)],
       textTheme: text,
       dividerTheme: DividerThemeData(color: t.line, thickness: t.lineWidth),
       // The bar keeps the page colour when the content scrolls under it.

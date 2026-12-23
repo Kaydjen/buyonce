@@ -1291,6 +1291,498 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'l/ml'**
   String get unitVolume;
+
+  /// No description provided for @allProducts.
+  ///
+  /// In en, this message translates to:
+  /// **'All products'**
+  String get allProducts;
+
+  /// No description provided for @newProduct.
+  ///
+  /// In en, this message translates to:
+  /// **'New product'**
+  String get newProduct;
+
+  /// No description provided for @alreadyInPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in Plan'**
+  String get alreadyInPlan;
+
+  /// No description provided for @planEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to buy'**
+  String get planEmpty;
+
+  /// No description provided for @allProductsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No products yet'**
+  String get allProductsEmpty;
+
+  /// No description provided for @moveToPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to Plan'**
+  String get moveToPlan;
+
+  /// No description provided for @moveToAllProducts.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to All products'**
+  String get moveToAllProducts;
+
+  /// No description provided for @groupAsksToBuy.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, one{{names} asks to buy} other{{names} ask to buy}}'**
+  String groupAsksToBuy(int n, String names);
+
+  /// No description provided for @groupOwnText.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: {text}'**
+  String groupOwnText(String name, String text);
+
+  /// No description provided for @groupWillBuy.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} will buy'**
+  String groupWillBuy(String name);
+
+  /// No description provided for @groupYouWillBuy.
+  ///
+  /// In en, this message translates to:
+  /// **'You will buy'**
+  String get groupYouWillBuy;
+
+  /// No description provided for @groupStillToBuy.
+  ///
+  /// In en, this message translates to:
+  /// **'Still to buy'**
+  String get groupStillToBuy;
+
+  /// No description provided for @stripShopping.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is shopping, already took'**
+  String stripShopping(String name);
+
+  /// No description provided for @stripBought.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} bought'**
+  String stripBought(String name);
+
+  /// No description provided for @hide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get hide;
+
+  /// No description provided for @alreadyTookIt.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} already took it'**
+  String alreadyTookIt(String name);
+
+  /// No description provided for @buyToo.
+  ///
+  /// In en, this message translates to:
+  /// **'Buy too'**
+  String get buyToo;
+
+  /// No description provided for @tellTheGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell the group'**
+  String get tellTheGroup;
+
+  /// No description provided for @tellProducts.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, one{{n} product} other{{n} products}}: {names}'**
+  String tellProducts(int n, String names);
+
+  /// No description provided for @sayPleaseBuy.
+  ///
+  /// In en, this message translates to:
+  /// **'Please buy'**
+  String get sayPleaseBuy;
+
+  /// No description provided for @sayIWillBuy.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'ll buy it'**
+  String get sayIWillBuy;
+
+  /// No description provided for @enterMyOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter my own'**
+  String get enterMyOwn;
+
+  /// No description provided for @message.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get message;
+
+  /// No description provided for @enterMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a message'**
+  String get enterMessage;
+
+  /// No description provided for @tellSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get tellSend;
+
+  /// No description provided for @toldCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Notified: {n}'**
+  String toldCount(int n);
+
+  /// No description provided for @tripSentCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent: {n}'**
+  String tripSentCount(int n);
+
+  /// No description provided for @dialogDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get dialogDone;
+
+  /// No description provided for @howMany.
+  ///
+  /// In en, this message translates to:
+  /// **'How many'**
+  String get howMany;
+
+  /// No description provided for @weight.
+  ///
+  /// In en, this message translates to:
+  /// **'Weight'**
+  String get weight;
+
+  /// No description provided for @volume.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get volume;
+
+  /// No description provided for @ofOneItem.
+  ///
+  /// In en, this message translates to:
+  /// **'of one item'**
+  String get ofOneItem;
+
+  /// No description provided for @notSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get notSet;
+
+  /// No description provided for @piecesShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} pcs'**
+  String piecesShort(int n);
+
+  /// No description provided for @photoAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo added'**
+  String get photoAdded;
+
+  /// No description provided for @photoReplaced.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo replaced'**
+  String get photoReplaced;
+
+  /// No description provided for @camera.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera'**
+  String get camera;
+
+  /// No description provided for @microphone.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone'**
+  String get microphone;
+
+  /// No description provided for @finishRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish recording'**
+  String get finishRecording;
+
+  /// No description provided for @cancelRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel recording'**
+  String get cancelRecording;
+
+  /// No description provided for @microphoneDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'No access to the microphone'**
+  String get microphoneDenied;
+
+  /// No description provided for @nothingHeard.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing heard'**
+  String get nothingHeard;
+
+  /// No description provided for @recognize.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognize'**
+  String get recognize;
+
+  /// No description provided for @recognizing.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognizing…'**
+  String get recognizing;
+
+  /// No description provided for @couldntRecognizePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t recognize the photo'**
+  String get couldntRecognizePhoto;
+
+  /// No description provided for @couldntRecognizeVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t recognize the recording'**
+  String get couldntRecognizeVoice;
+
+  /// No description provided for @limitTryIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Limit reached. Try again in {time}.'**
+  String limitTryIn(String time);
+
+  /// No description provided for @limitTryLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Limit reached. Try again later.'**
+  String get limitTryLater;
+
+  /// No description provided for @apiKeyNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an API key'**
+  String get apiKeyNeeded;
+
+  /// No description provided for @foundCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Found {n}'**
+  String foundCount(int n);
+
+  /// No description provided for @chooseName.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose name'**
+  String get chooseName;
+
+  /// No description provided for @newMark.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get newMark;
+
+  /// No description provided for @skip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get skip;
+
+  /// No description provided for @selectProduct.
+  ///
+  /// In en, this message translates to:
+  /// **'Select'**
+  String get selectProduct;
+
+  /// No description provided for @selectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get selectAll;
+
+  /// No description provided for @selectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected · {n}'**
+  String selectedCount(int n);
+
+  /// No description provided for @skippedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped · {n}'**
+  String skippedCount(int n);
+
+  /// No description provided for @swipeLeftToSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe left to skip'**
+  String get swipeLeftToSkip;
+
+  /// No description provided for @swipeRightToSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe right to select'**
+  String get swipeRightToSelect;
+
+  /// No description provided for @addToPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to plan'**
+  String get addToPlan;
+
+  /// No description provided for @addCountToPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Add {n} to plan'**
+  String addCountToPlan(int n);
+
+  /// No description provided for @markBought.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as bought'**
+  String get markBought;
+
+  /// No description provided for @markCountBought.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark {n} as bought'**
+  String markCountBought(int n);
+
+  /// No description provided for @answerNo.
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get answerNo;
+
+  /// No description provided for @boughtBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Bought by {name}'**
+  String boughtBy(String name);
+
+  /// No description provided for @inTheList.
+  ///
+  /// In en, this message translates to:
+  /// **'In the list'**
+  String get inTheList;
+
+  /// No description provided for @groupsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Groups'**
+  String get groupsTitle;
+
+  /// No description provided for @notifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get notifications;
+
+  /// No description provided for @backToMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to menu'**
+  String get backToMenu;
+
+  /// No description provided for @addTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Add template'**
+  String get addTemplate;
+
+  /// No description provided for @templatesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Templates'**
+  String get templatesTitle;
+
+  /// No description provided for @currentPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Current plan'**
+  String get currentPlan;
+
+  /// No description provided for @recentPurchases.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent purchases'**
+  String get recentPurchases;
+
+  /// No description provided for @inTemplates.
+  ///
+  /// In en, this message translates to:
+  /// **'In templates'**
+  String get inTemplates;
+
+  /// No description provided for @updateAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Update available'**
+  String get updateAvailable;
+
+  /// No description provided for @unread.
+  ///
+  /// In en, this message translates to:
+  /// **'Unread'**
+  String get unread;
+
+  /// No description provided for @moveRowUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Move up'**
+  String get moveRowUp;
+
+  /// No description provided for @moveRowDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Move down'**
+  String get moveRowDown;
+
+  /// No description provided for @rowActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions'**
+  String get rowActions;
+
+  /// No description provided for @showAllProducts.
+  ///
+  /// In en, this message translates to:
+  /// **'Show All products'**
+  String get showAllProducts;
+
+  /// No description provided for @showPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Plan'**
+  String get showPlan;
+
+  /// No description provided for @rowBought.
+  ///
+  /// In en, this message translates to:
+  /// **'Bought'**
+  String get rowBought;
 }
 
 class _AppLocalizationsDelegate

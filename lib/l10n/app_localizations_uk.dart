@@ -704,4 +704,298 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get unitVolume => 'л/мл';
+
+  @override
+  String get allProducts => 'Усі продукти';
+
+  @override
+  String get newProduct => 'Новий продукт';
+
+  @override
+  String get alreadyInPlan => 'Вже в плані';
+
+  @override
+  String get planEmpty => 'Нічого купувати';
+
+  @override
+  String get allProductsEmpty => 'Продуктів ще немає';
+
+  @override
+  String get moveToPlan => 'Перенести в план';
+
+  @override
+  String get moveToAllProducts => 'Перенести в усі продукти';
+
+  @override
+  String groupAsksToBuy(int n, String names) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$names просять купити',
+      one: '$names просить купити',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String groupOwnText(String name, String text) {
+    return '$name: $text';
+  }
+
+  @override
+  String groupWillBuy(String name) {
+    return '$name купить';
+  }
+
+  @override
+  String get groupYouWillBuy => 'Ви купите';
+
+  @override
+  String get groupStillToBuy => 'Ще купити';
+
+  @override
+  String stripShopping(String name) {
+    return '$name в магазині, вже взято';
+  }
+
+  @override
+  String stripBought(String name) {
+    return '$name: куплено';
+  }
+
+  @override
+  String get hide => 'Сховати';
+
+  @override
+  String alreadyTookIt(String name) {
+    return '$name: вже взято';
+  }
+
+  @override
+  String get buyToo => 'Купити теж';
+
+  @override
+  String get tellTheGroup => 'Сказати групі';
+
+  @override
+  String tellProducts(int n, String names) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n продукту',
+      many: '$n продуктів',
+      few: '$n продукти',
+      one: '$n продукт',
+    );
+    return '$_temp0: $names';
+  }
+
+  @override
+  String get sayPleaseBuy => 'Купіть, будь ласка';
+
+  @override
+  String get sayIWillBuy => 'Я куплю';
+
+  @override
+  String get enterMyOwn => 'Ввести своє';
+
+  @override
+  String get message => 'Повідомлення';
+
+  @override
+  String get enterMessage => 'Введіть повідомлення';
+
+  @override
+  String get tellSend => 'Надіслати';
+
+  @override
+  String toldCount(int n) {
+    return 'Повідомлено: $n';
+  }
+
+  @override
+  String tripSentCount(int n) {
+    return 'Надіслано: $n';
+  }
+
+  @override
+  String get dialogDone => 'Готово';
+
+  @override
+  String get howMany => 'Скільки';
+
+  @override
+  String get weight => 'Вага';
+
+  @override
+  String get volume => 'Об’єм';
+
+  @override
+  String get ofOneItem => 'однієї штуки';
+
+  @override
+  String get notSet => 'Не вказано';
+
+  @override
+  String piecesShort(int n) {
+    return '$n шт';
+  }
+
+  @override
+  String get photoAdded => 'Фото додано';
+
+  @override
+  String get photoReplaced => 'Фото замінено';
+
+  @override
+  String get camera => 'Камера';
+
+  @override
+  String get microphone => 'Мікрофон';
+
+  @override
+  String get finishRecording => 'Завершити запис';
+
+  @override
+  String get cancelRecording => 'Скасувати запис';
+
+  @override
+  String get microphoneDenied => 'Немає доступу до мікрофона';
+
+  @override
+  String get nothingHeard => 'Нічого не почуто';
+
+  @override
+  String get recognize => 'Розпізнати';
+
+  @override
+  String get recognizing => 'Розпізнаю…';
+
+  @override
+  String get couldntRecognizePhoto => 'Не вдалося розпізнати фото';
+
+  @override
+  String get couldntRecognizeVoice => 'Не вдалося розпізнати запис';
+
+  @override
+  String limitTryIn(String time) {
+    return 'Ліміт вичерпано. Спробуйте через $time.';
+  }
+
+  @override
+  String get limitTryLater => 'Ліміт вичерпано. Спробуйте пізніше.';
+
+  @override
+  String get apiKeyNeeded => 'Додайте ключ API';
+
+  @override
+  String foundCount(int n) {
+    return 'Знайдено $n';
+  }
+
+  @override
+  String get chooseName => 'Виберіть назву';
+
+  @override
+  String get newMark => 'Новий';
+
+  @override
+  String get skip => 'Пропустити';
+
+  @override
+  String get selectProduct => 'Вибрати';
+
+  @override
+  String get selectAll => 'Вибрати всі';
+
+  @override
+  String selectedCount(int n) {
+    return 'Вибрано · $n';
+  }
+
+  @override
+  String skippedCount(int n) {
+    return 'Пропущено · $n';
+  }
+
+  @override
+  String get swipeLeftToSkip => 'Проведіть ліворуч, щоб пропустити';
+
+  @override
+  String get swipeRightToSelect => 'Проведіть праворуч, щоб вибрати';
+
+  @override
+  String get addToPlan => 'Додати в план';
+
+  @override
+  String addCountToPlan(int n) {
+    return 'Додати в план: $n';
+  }
+
+  @override
+  String get markBought => 'Відмітити купленим';
+
+  @override
+  String markCountBought(int n) {
+    return 'Відмітити купленими: $n';
+  }
+
+  @override
+  String get answerNo => 'Ні';
+
+  @override
+  String boughtBy(String name) {
+    return 'Куплено: $name';
+  }
+
+  @override
+  String get inTheList => 'У списку';
+
+  @override
+  String get groupsTitle => 'Групи';
+
+  @override
+  String get notifications => 'Сповіщення';
+
+  @override
+  String get backToMenu => 'Назад до меню';
+
+  @override
+  String get addTemplate => 'Додати шаблон';
+
+  @override
+  String get templatesTitle => 'Шаблони';
+
+  @override
+  String get currentPlan => 'Поточний план';
+
+  @override
+  String get recentPurchases => 'Останні покупки';
+
+  @override
+  String get inTemplates => 'У шаблонах';
+
+  @override
+  String get updateAvailable => 'Є оновлення';
+
+  @override
+  String get unread => 'Непрочитане';
+
+  @override
+  String get moveRowUp => 'Перемістити вгору';
+
+  @override
+  String get moveRowDown => 'Перемістити вниз';
+
+  @override
+  String get rowActions => 'Дії';
+
+  @override
+  String get showAllProducts => 'Показати всі товари';
+
+  @override
+  String get showPlan => 'Показати план';
+
+  @override
+  String get rowBought => 'Куплено';
 }

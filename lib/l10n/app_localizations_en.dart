@@ -700,4 +700,296 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get unitVolume => 'l/ml';
+
+  @override
+  String get allProducts => 'All products';
+
+  @override
+  String get newProduct => 'New product';
+
+  @override
+  String get alreadyInPlan => 'Already in Plan';
+
+  @override
+  String get planEmpty => 'Nothing to buy';
+
+  @override
+  String get allProductsEmpty => 'No products yet';
+
+  @override
+  String get moveToPlan => 'Move to Plan';
+
+  @override
+  String get moveToAllProducts => 'Move to All products';
+
+  @override
+  String groupAsksToBuy(int n, String names) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$names ask to buy',
+      one: '$names asks to buy',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String groupOwnText(String name, String text) {
+    return '$name: $text';
+  }
+
+  @override
+  String groupWillBuy(String name) {
+    return '$name will buy';
+  }
+
+  @override
+  String get groupYouWillBuy => 'You will buy';
+
+  @override
+  String get groupStillToBuy => 'Still to buy';
+
+  @override
+  String stripShopping(String name) {
+    return '$name is shopping, already took';
+  }
+
+  @override
+  String stripBought(String name) {
+    return '$name bought';
+  }
+
+  @override
+  String get hide => 'Hide';
+
+  @override
+  String alreadyTookIt(String name) {
+    return '$name already took it';
+  }
+
+  @override
+  String get buyToo => 'Buy too';
+
+  @override
+  String get tellTheGroup => 'Tell the group';
+
+  @override
+  String tellProducts(int n, String names) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n products',
+      one: '$n product',
+    );
+    return '$_temp0: $names';
+  }
+
+  @override
+  String get sayPleaseBuy => 'Please buy';
+
+  @override
+  String get sayIWillBuy => 'I\'ll buy it';
+
+  @override
+  String get enterMyOwn => 'Enter my own';
+
+  @override
+  String get message => 'Message';
+
+  @override
+  String get enterMessage => 'Enter a message';
+
+  @override
+  String get tellSend => 'Send';
+
+  @override
+  String toldCount(int n) {
+    return 'Notified: $n';
+  }
+
+  @override
+  String tripSentCount(int n) {
+    return 'Sent: $n';
+  }
+
+  @override
+  String get dialogDone => 'Done';
+
+  @override
+  String get howMany => 'How many';
+
+  @override
+  String get weight => 'Weight';
+
+  @override
+  String get volume => 'Volume';
+
+  @override
+  String get ofOneItem => 'of one item';
+
+  @override
+  String get notSet => 'Not set';
+
+  @override
+  String piecesShort(int n) {
+    return '$n pcs';
+  }
+
+  @override
+  String get photoAdded => 'Photo added';
+
+  @override
+  String get photoReplaced => 'Photo replaced';
+
+  @override
+  String get camera => 'Camera';
+
+  @override
+  String get microphone => 'Microphone';
+
+  @override
+  String get finishRecording => 'Finish recording';
+
+  @override
+  String get cancelRecording => 'Cancel recording';
+
+  @override
+  String get microphoneDenied => 'No access to the microphone';
+
+  @override
+  String get nothingHeard => 'Nothing heard';
+
+  @override
+  String get recognize => 'Recognize';
+
+  @override
+  String get recognizing => 'Recognizing…';
+
+  @override
+  String get couldntRecognizePhoto => 'Couldn\'t recognize the photo';
+
+  @override
+  String get couldntRecognizeVoice => 'Couldn\'t recognize the recording';
+
+  @override
+  String limitTryIn(String time) {
+    return 'Limit reached. Try again in $time.';
+  }
+
+  @override
+  String get limitTryLater => 'Limit reached. Try again later.';
+
+  @override
+  String get apiKeyNeeded => 'Add an API key';
+
+  @override
+  String foundCount(int n) {
+    return 'Found $n';
+  }
+
+  @override
+  String get chooseName => 'Choose name';
+
+  @override
+  String get newMark => 'New';
+
+  @override
+  String get skip => 'Skip';
+
+  @override
+  String get selectProduct => 'Select';
+
+  @override
+  String get selectAll => 'Select all';
+
+  @override
+  String selectedCount(int n) {
+    return 'Selected · $n';
+  }
+
+  @override
+  String skippedCount(int n) {
+    return 'Skipped · $n';
+  }
+
+  @override
+  String get swipeLeftToSkip => 'Swipe left to skip';
+
+  @override
+  String get swipeRightToSelect => 'Swipe right to select';
+
+  @override
+  String get addToPlan => 'Add to plan';
+
+  @override
+  String addCountToPlan(int n) {
+    return 'Add $n to plan';
+  }
+
+  @override
+  String get markBought => 'Mark as bought';
+
+  @override
+  String markCountBought(int n) {
+    return 'Mark $n as bought';
+  }
+
+  @override
+  String get answerNo => 'No';
+
+  @override
+  String boughtBy(String name) {
+    return 'Bought by $name';
+  }
+
+  @override
+  String get inTheList => 'In the list';
+
+  @override
+  String get groupsTitle => 'Groups';
+
+  @override
+  String get notifications => 'Notifications';
+
+  @override
+  String get backToMenu => 'Back to menu';
+
+  @override
+  String get addTemplate => 'Add template';
+
+  @override
+  String get templatesTitle => 'Templates';
+
+  @override
+  String get currentPlan => 'Current plan';
+
+  @override
+  String get recentPurchases => 'Recent purchases';
+
+  @override
+  String get inTemplates => 'In templates';
+
+  @override
+  String get updateAvailable => 'Update available';
+
+  @override
+  String get unread => 'Unread';
+
+  @override
+  String get moveRowUp => 'Move up';
+
+  @override
+  String get moveRowDown => 'Move down';
+
+  @override
+  String get rowActions => 'Actions';
+
+  @override
+  String get showAllProducts => 'Show All products';
+
+  @override
+  String get showPlan => 'Show Plan';
+
+  @override
+  String get rowBought => 'Bought';
 }

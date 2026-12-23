@@ -476,20 +476,25 @@ class ListRepository {
   Future<Result<List<Notice>>> getNotices(String userId) =>
       _service.getNotices(groupId).map(_unseenFor(userId));
 
-  /// Marks the user's notices as seen; with [sentBefore] only the ones sent before it.
-  Future<Result<void>> markNoticesSeen(String userId, {DateTime? sentBefore}) =>
-      _service.getNotices(groupId).andThen((all) async {
-        for (final n in all.where(
-          (n) =>
-              n.toUserId == userId &&
-              !n.seen &&
-              (sentBefore == null || n.sentAt.isBefore(sentBefore)),
-        )) {
-          final saved = await _service.markNoticeSeen(n);
-          if (saved case Failure(:final error)) return Failure(error);
-        }
-        return const Ok<void>(null);
-      });
+  /// Marks the user's notices as seen; with [sentBefore] only the ones sent before it,
+  /// with [kind] only those of that kind.
+  Future<Result<void>> markNoticesSeen(
+    String userId, {
+    DateTime? sentBefore,
+    NoticeKind? kind,
+  }) => _service.getNotices(groupId).andThen((all) async {
+    for (final n in all.where(
+      (n) =>
+          n.toUserId == userId &&
+          !n.seen &&
+          (kind == null || n.kind == kind) &&
+          (sentBefore == null || n.sentAt.isBefore(sentBefore)),
+    )) {
+      final saved = await _service.markNoticeSeen(n);
+      if (saved case Failure(:final error)) return Failure(error);
+    }
+    return const Ok<void>(null);
+  });
 
   /// When [userId] last asked for products in this group; null if never.
   Future<Result<DateTime?>> getAskedAt(String userId) =>

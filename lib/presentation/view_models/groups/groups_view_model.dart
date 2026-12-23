@@ -188,15 +188,25 @@ final pushRegistrationProvider = Provider<void>((ref) {
   }
 });
 
+/// Counts the taps on a push: the main screen turns to the plan on each one.
+class PushTaps extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void add() => state++;
+}
+
+final pushTapsProvider = NotifierProvider<PushTaps, int>(PushTaps.new);
+
 /// A tap on a push shows its group (watched by the app root). An id the user does not
 /// belong to is ignored by [activeGroupIdProvider].
 final pushOpenProvider = Provider<void>((ref) {
   final push = ref.watch(realPushServiceProvider);
   if (push == null) return;
-  final subscription = push.openedGroupIds.listen(
-    (id) => ref.read(selectedGroupIdProvider.notifier).select(id),
-    onError: (Object _) {},
-  );
+  final subscription = push.openedGroupIds.listen((id) {
+    ref.read(selectedGroupIdProvider.notifier).select(id);
+    ref.read(pushTapsProvider.notifier).add();
+  }, onError: (Object _) {});
   ref.onDispose(subscription.cancel);
 });
 

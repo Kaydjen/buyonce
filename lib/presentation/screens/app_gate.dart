@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../home/home_screen.dart';
 import '../view_models/account/account_view_model.dart';
 import '../view_models/groups/groups_view_model.dart';
 import '../view_models/update/update_view_model.dart';
@@ -8,6 +9,10 @@ import '../widgets/load_failed.dart';
 import 'list_screen.dart';
 import 'login_screen.dart';
 import 'name_screen.dart';
+
+/// The tests of the list screen open it in place of the main screen.
+@visibleForTesting
+bool listScreenAsHome = false;
 
 /// Login screen until the user signs in or continues without an account, the name screen
 /// once after the first sign-in, then the lists of the shown group; every user has at
@@ -44,6 +49,8 @@ class AppGate extends ConsumerWidget {
     }
     return ref.watch(activeGroupIdProvider) == null
         ? const Scaffold(body: Center(child: CircularProgressIndicator()))
-        : const ListScreen();
+        : listScreenAsHome
+        ? const ListScreen()
+        : const HomeScreen();
   }
 }

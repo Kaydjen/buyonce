@@ -1,0 +1,159 @@
+import 'package:buyonce/domain/models/notice.dart';
+import 'package:buyonce/domain/models/product.dart';
+import 'package:buyonce/domain/models/product_say.dart';
+import 'package:buyonce/domain/models/trip.dart';
+import 'package:buyonce/domain/models/trip_mark.dart';
+import 'package:buyonce/presentation/home/home_layout.dart';
+import 'package:buyonce/presentation/view_models/list/list_state.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+final _at = DateTime.utc(2026, 11, 1, 10);
+
+Product _product(String name, {String? by, SayKind? say, String? text}) =>
+    Product(
+      id: name,
+      groupId: 'g',
+      name: name,
+      position: 1,
+      planned: by != null,
+      plannedBy: by,
+      plannedAt: by == null ? null : _at,
+      say: say == null
+          ? null
+          : ProductSay(by: by ?? 'me', kind: say, text: text, at: _at),
+    );
+
+Trip _trip(String user, List<String> ids) => Trip(
+  id: 'trip-$user',
+  groupId: 'g',
+  userId: user,
+  startedAt: _at,
+  marks: [
+    for (final id in ids) TripMark(productId: id, userId: user, markedAt: _at),
+  ],
+);
+
+Notice _notice(
+  String id,
+  String from,
+  List<String> ids, {
+  NoticeKind kind = NoticeKind.bought,
+}) => Notice(
+  id: id,
+  groupId: 'g',
+  toUserId: 'me',
+  fromUserId: from,
+  productIds: ids,
+  sentAt: _at.add(const Duration(minutes: 1)),
+  kind: kind,
+);
+
+List<String> _groups(HomeLayout layout) => [
+  for (final g in layout.groups)
+    '${g.kind.name} ${g.userIds.join('+')}: '
+        '${g.rows.map((r) => r.product.id).join(', ')}',
+];
+
+void main() {
+  test('alone the plan has no headings', () {
+    final layout = homeLayout(
+      ListState(
+        products: [
+          _product('Milk', by: 'me'),
+          _product('Bread'),
+        ],
+      ),
+    );
+    expect(layout.grouped, isFalse);
+    expect(_groups(layout), ['stillToBuy : Milk']);
+    expect([for (final r in layout.all) r.product.id], ['Bread']);
+  });
+
+  test('the plan groups what was said, own requests of several in one', () {
+    final layout = homeLayout(
+      ListState(
+        products: [
+          _product('Milk', by: 'anna', say: SayKind.ask),
+          _product('Eggs', by: 'oleh', say: SayKind.ask),
+          _product('Salt', by: 'anna', say: SayKind.text, text: 'for soup'),
+          _product('Tea', by: 'anna', say: SayKind.buy),
+          _product('Jam', by: 'me', say: SayKind.buy),
+          _product('Rice', by: 'me', say: SayKind.ask),
+          _product('Soap', by: 'anna', say: SayKind.told),
+        ],
+      ),
+    );
+    expect(_groups(layout), [
+      'asks anna+oleh: Milk, Eggs',
+      'own anna: Salt',
+      'willBuy anna: Tea',
+      'youWillBuy : Jam',
+      'stillToBuy : Rice, Soap',
+    ]);
+    expect(layout.groups[1].text, 'for soup');
+  });
+
+  test('a request of an older app is known by its notice', () {
+    final layout = homeLayout(
+      ListState(
+        products: [_product('Milk', by: 'anna')],
+        notices: [
+          _notice('n', 'anna', ['Milk'], kind: NoticeKind.needed),
+        ],
+      ),
+    );
+    expect(_groups(layout), ['asks anna: Milk']);
+  });
+
+  test('what only others marked is locked in All and listed on top', () {
+    final layout = homeLayout(
+      ListState(
+        products: [
+          _product('Milk', by: 'me'),
+          _product('Bread', by: 'me'),
+        ],
+        trips: [
+          _trip('anna', ['Milk', 'Bread']),
+          _trip('me', ['Bread']),
+        ],
+        notices: [
+          _notice('n', 'oleh', ['Milk']),
+        ],
+      ),
+    );
+    expect(layout.rowOf('Milk')!.lockedBy, 'anna');
+    expect([for (final r in layout.all) r.product.id], ['Milk']);
+    // Marked by both: my own row, not locked.
+    expect(_groups(layout), ['stillToBuy : Bread']);
+    expect(layout.groups.single.rows.single.bought, isTrue);
+    expect(
+      [for (final s in layout.strips) '${s.kind.name} ${s.userId} ${s.names}'],
+      ['bought oleh [Milk]', 'shopping anna [Milk, Bread]'],
+    );
+  });
+
+  test('news is what was not seen, one kind at a time', () {
+    final state = ListState(
+      products: [
+        _product('Milk', by: 'anna', say: SayKind.ask),
+        _product('Eggs', by: 'oleh', say: SayKind.ask),
+        _product('Jam', by: 'me', say: SayKind.ask),
+      ],
+    );
+    final events = newsEvents(state);
+    final news = homeNews(state, {})!;
+    expect(news.kind, NewsKind.asks);
+    expect(news.userIds, ['anna', 'oleh']);
+    expect(news.names, ['Milk', 'Eggs']);
+    expect(homeNews(state, {for (final e in events) e.key}), isNull);
+    expect(homeNews(state, {events.first.key})!.names, ['Eggs']);
+
+    final later = ListState(
+      products: state.products,
+      notices: [
+        _notice('n', 'anna', ['Milk']),
+      ],
+    );
+    expect(homeNews(later, {})!.kind, NewsKind.bought);
+  });
+}

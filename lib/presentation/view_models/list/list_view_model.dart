@@ -392,6 +392,20 @@ class ListViewModel extends AsyncNotifier<ListState> {
     }
   }
 
+  /// The main screen's tap: marks [product] as bought, or takes my mark back. Only
+  /// its author removes a mark, so a product somebody else took is left alone.
+  Future<void> toggleBought(Product product) async {
+    final userId = ref.read(currentUserIdProvider);
+    final current = state.requireValue;
+    final marked = current.myMarkIds.contains(product.id);
+    if (current.markOf(product.id) == RowMark.partner) return;
+    await _apply((repo) => repo.toggleMark(product.id, userId));
+    _restartIdleTimer(
+      userId,
+      hasMarks: !marked || current.myMarkIds.length > 1,
+    );
+  }
+
   /// Shop: takes the needed products of one card that nobody has taken yet; the
   /// partner's marks stay.
   /// Returns the ids it marked, so the action can be undone.
@@ -771,9 +785,10 @@ class ListViewModel extends AsyncNotifier<ListState> {
     return future.then((_) {});
   }
 
-  Future<void> dismissNotices() {
+  /// Marks the notices as seen; with [kind] only those of that kind.
+  Future<void> dismissNotices({NoticeKind? kind}) {
     final userId = ref.read(currentUserIdProvider);
-    return _apply((repo) => repo.markNoticesSeen(userId));
+    return _apply((repo) => repo.markNoticesSeen(userId, kind: kind));
   }
 
   /// Marks the notices that came more than [age] ago as seen; newer ones stay.
