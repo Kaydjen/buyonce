@@ -113,25 +113,60 @@ void main() {
         products: [
           _product('Milk', by: 'me'),
           _product('Bread', by: 'me'),
+          _product('Eggs'),
         ],
         trips: [
           _trip('anna', ['Milk', 'Bread']),
           _trip('me', ['Bread']),
         ],
         notices: [
-          _notice('n', 'oleh', ['Milk']),
+          _notice('n', 'oleh', ['Eggs']),
         ],
       ),
     );
     expect(layout.rowOf('Milk')!.lockedBy, 'anna');
-    expect([for (final r in layout.all) r.product.id], ['Milk']);
+    expect([for (final r in layout.all) r.product.id], ['Milk', 'Eggs']);
     // Marked by both: my own row, not locked.
     expect(_groups(layout), ['stillToBuy : Bread']);
     expect(layout.groups.single.rows.single.bought, isTrue);
     expect(
       [for (final s in layout.strips) '${s.kind.name} ${s.userId} ${s.names}'],
-      ['bought oleh [Milk]', 'shopping anna [Milk, Bread]'],
+      ['bought oleh [Eggs]', 'shopping anna [Milk, Bread]'],
     );
+  });
+
+  test('a bought product that is needed again is not listed as bought', () {
+    ListState state({required bool milkAgain}) => ListState(
+      products: [
+        _product('Milk', by: milkAgain ? 'anna' : null),
+        _product('Bread'),
+      ],
+      notices: [
+        _notice('n', 'anna', ['Milk']),
+        _notice('m', 'anna', ['Bread']),
+      ],
+    );
+    final before = state(milkAgain: false), after = state(milkAgain: true);
+    expect(homeLayout(before).strips.single.names, ['Milk', 'Bread']);
+    expect(homeLayout(after).strips.single.names, ['Bread']);
+    expect(homeNews(after, {})!.names, ['Bread']);
+    // Nothing else was bought: neither the strip nor the note is left.
+    expect(homeNews(after, {'notice:m'}), isNull);
+    final only = ListState(
+      products: after.products,
+      notices: [after.notices.first],
+    );
+    expect(homeLayout(only).strips, isEmpty);
+  });
+
+  test('a wish its author has already taken is not news', () {
+    final state = ListState(
+      products: [_product('Milk', by: 'anna', say: SayKind.buy)],
+      trips: [
+        _trip('anna', ['Milk']),
+      ],
+    );
+    expect(homeNews(state, {}), isNull);
   });
 
   test('news is what was not seen, one kind at a time', () {
@@ -151,9 +186,9 @@ void main() {
     expect(homeNews(state, {events.first.key})!.names, ['Eggs']);
 
     final later = ListState(
-      products: state.products,
+      products: [...state.products, _product('Bread')],
       notices: [
-        _notice('n', 'anna', ['Milk']),
+        _notice('n', 'anna', ['Bread']),
       ],
     );
     expect(homeNews(later, {})!.kind, NewsKind.bought);

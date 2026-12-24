@@ -114,6 +114,13 @@ bool _askedByNotice(Notice n, Product p) =>
     n.productIds.contains(p.id) &&
     (p.plannedAt == null || !p.plannedAt!.isAfter(n.sentAt.add(_clockSlack)));
 
+/// Products in the plan. A send takes what was bought out of it, so a bought product
+/// that is here is needed again and is no news as a purchase.
+Set<String> _wanted(ListState s) => {
+  for (final p in s.products)
+    if (p.planned) p.id,
+};
+
 /// The rows of `All products` and the strips and groups of `Plan`.
 HomeLayout homeLayout(ListState s) {
   final me = s.userId;
@@ -176,9 +183,12 @@ HomeLayout homeLayout(ListState s) {
   }
 
   final bought = <String, Set<String>>{};
+  final wanted = _wanted(s);
   for (final n in s.notices) {
     if (n.kind == NoticeKind.bought) {
-      (bought[n.fromUserId] ??= {}).addAll(n.productIds);
+      (bought[n.fromUserId] ??= {}).addAll(
+        n.productIds.where((id) => !wanted.contains(id)),
+      );
     }
   }
   final shopping = <String, Set<String>>{};
@@ -335,9 +345,15 @@ class HomeNews {
 
 /// [seen] holds the keys of the events this phone has shown in `Plan`.
 HomeNews? homeNews(ListState s, Set<String> seen) {
+  // Bought products that are needed again and wishes somebody else has already taken
+  // stand under no such words in the plan.
+  final wanted = _wanted(s);
+  final taken = s.partnerMarkIds.difference(s.myMarkIds);
+  bool current(NewsEvent e, String id) =>
+      !(e.kind == NewsKind.bought ? wanted : taken).contains(id);
   final unseen = [
     for (final e in newsEvents(s))
-      if (!seen.contains(e.key)) e,
+      if (!seen.contains(e.key) && e.productIds.any((id) => current(e, id))) e,
   ];
   if (unseen.isEmpty) return null;
   var latest = unseen.first;
@@ -348,7 +364,9 @@ HomeNews? homeNews(ListState s, Set<String> seen) {
     for (final e in unseen)
       if (e.sort == latest.sort) e,
   ];
-  final ids = {for (final e in same) ...e.productIds};
+  final ids = {
+    for (final e in same) ...e.productIds.where((id) => current(e, id)),
+  };
   final names = [
     for (final p in s.products)
       if (ids.contains(p.id)) p.name,
