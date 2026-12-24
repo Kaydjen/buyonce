@@ -374,12 +374,6 @@ abstract class AppLocalizations {
   /// **'Couldn\'t save, try again'**
   String get couldntSave;
 
-  /// No description provided for @send.
-  ///
-  /// In en, this message translates to:
-  /// **'Send'**
-  String get send;
-
   /// No description provided for @done.
   ///
   /// In en, this message translates to:
@@ -956,23 +950,29 @@ abstract class AppLocalizations {
   /// **'You will buy'**
   String get groupYouWillBuy;
 
+  /// No description provided for @groupDidNotBuy.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} didn\'t buy'**
+  String groupDidNotBuy(String name);
+
   /// No description provided for @groupStillToBuy.
   ///
   /// In en, this message translates to:
   /// **'Still to buy'**
   String get groupStillToBuy;
 
-  /// No description provided for @stripShopping.
+  /// No description provided for @stripMarked.
   ///
   /// In en, this message translates to:
-  /// **'{name} is shopping, already took'**
-  String stripShopping(String name);
+  /// **'{name} marked'**
+  String stripMarked(String name);
 
-  /// No description provided for @stripYouTook.
+  /// No description provided for @stripYouMarked.
   ///
   /// In en, this message translates to:
-  /// **'You already took'**
-  String get stripYouTook;
+  /// **'You marked'**
+  String get stripYouMarked;
 
   /// No description provided for @stripBought.
   ///
@@ -986,17 +986,17 @@ abstract class AppLocalizations {
   /// **'Hide'**
   String get hide;
 
-  /// No description provided for @alreadyTookIt.
+  /// No description provided for @markedIt.
   ///
   /// In en, this message translates to:
-  /// **'{name} already took it'**
-  String alreadyTookIt(String name);
+  /// **'{name} marked it'**
+  String markedIt(String name);
 
-  /// No description provided for @buyToo.
+  /// No description provided for @markToo.
   ///
   /// In en, this message translates to:
-  /// **'Buy too'**
-  String get buyToo;
+  /// **'Mark too'**
+  String get markToo;
 
   /// No description provided for @tellTheGroup.
   ///
@@ -1009,6 +1009,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{n, plural, one{{n} product} other{{n} products}}: {names}'**
   String tellProducts(int n, String names);
+
+  /// No description provided for @sayBought.
+  ///
+  /// In en, this message translates to:
+  /// **'Bought'**
+  String get sayBought;
+
+  /// No description provided for @sayNotBought.
+  ///
+  /// In en, this message translates to:
+  /// **'Not bought'**
+  String get sayNotBought;
 
   /// No description provided for @sayPleaseBuy.
   ///
@@ -1274,17 +1286,17 @@ abstract class AppLocalizations {
   /// **'Add {n} to plan'**
   String addCountToPlan(int n);
 
-  /// No description provided for @markBought.
+  /// No description provided for @mark.
   ///
   /// In en, this message translates to:
-  /// **'Mark as bought'**
-  String get markBought;
+  /// **'Mark'**
+  String get mark;
 
-  /// No description provided for @markCountBought.
+  /// No description provided for @markCount.
   ///
   /// In en, this message translates to:
-  /// **'Mark {n} as bought'**
-  String markCountBought(int n);
+  /// **'Mark {n}'**
+  String markCount(int n);
 
   /// No description provided for @answerNo.
   ///
@@ -1292,11 +1304,11 @@ abstract class AppLocalizations {
   /// **'No'**
   String get answerNo;
 
-  /// No description provided for @boughtBy.
+  /// No description provided for @markedBy.
   ///
   /// In en, this message translates to:
-  /// **'Bought by {name}'**
-  String boughtBy(String name);
+  /// **'Marked by {name}'**
+  String markedBy(String name);
 
   /// No description provided for @inTheList.
   ///
@@ -1388,11 +1400,11 @@ abstract class AppLocalizations {
   /// **'Show Plan'**
   String get showPlan;
 
-  /// No description provided for @rowBought.
+  /// No description provided for @rowMarked.
   ///
   /// In en, this message translates to:
-  /// **'Bought'**
-  String get rowBought;
+  /// **'Marked'**
+  String get rowMarked;
 
   /// No description provided for @noTemplates.
   ///

@@ -2,18 +2,13 @@ import 'package:flutter/material.dart';
 
 /// One stroke or fill of an icon, in a 24 unit box (16 for the small chevrons).
 class _Shape {
-  const _Shape(this.d, {this.fill = false, this.cut = false, this.width});
+  const _Shape(this.d, {this.fill = false});
 
   /// SVG path data.
   final String d;
 
   /// Filled as well as stroked.
   final bool fill;
-
-  /// Drawn in the colour behind the icon: a slot cut into a filled shape.
-  final bool cut;
-
-  final double? width;
 }
 
 /// The line icons of the kit; where Material's outlined one looks the same, use that.
@@ -38,10 +33,6 @@ enum KitIcons {
       fill: true,
     ),
     _Shape('M10.3 20a2 2 0 0 0 3.4 0M12 4.2V6'),
-  ]),
-  send(1.5, [
-    _Shape('M4.5 5.5 19.5 12 4.5 18.5 7.2 12 4.5 5.5Z', fill: true),
-    _Shape('M7.2 12h6.3', cut: true, width: 1.9),
   ]),
   offline(1.8, [
     _Shape('M8.2 6.3A6.5 6.5 0 0 1 18 10.5h.5a4 4 0 0 1 2.4 7.2'),
@@ -128,7 +119,6 @@ class KitIcon extends StatelessWidget {
     this.size = 24,
     this.color,
     this.stroke,
-    this.behind,
     this.outline = false,
     this.semanticLabel,
   });
@@ -140,11 +130,7 @@ class KitIcon extends StatelessWidget {
   /// Overrides the icon's own line width, in units of its box.
   final double? stroke;
 
-  /// Colour of the slot cut into a filled icon (the surface it lies on).
-  final Color? behind;
-
-  /// A filled icon drawn as a line one: the send arrow while there is nothing to
-  /// send.
+  /// A filled icon drawn as a line one: the bell with nothing to tell.
   final bool outline;
 
   final String? semanticLabel;
@@ -160,7 +146,6 @@ class KitIcon extends StatelessWidget {
       painter: _KitIconPainter(
         icon,
         color,
-        behind ?? Theme.of(context).colorScheme.surface,
         stroke ?? (outline ? 2 : icon.stroke),
         outline,
       ),
@@ -172,19 +157,12 @@ class KitIcon extends StatelessWidget {
 }
 
 class _KitIconPainter extends CustomPainter {
-  const _KitIconPainter(
-    this.icon,
-    this.color,
-    this.behind,
-    this.stroke,
-    this.outline,
-  );
+  const _KitIconPainter(this.icon, this.color, this.stroke, this.outline);
 
   static final _paths = <String, Path>{};
 
   final KitIcons icon;
   final Color color;
-  final Color behind;
   final double stroke;
   final bool outline;
 
@@ -195,10 +173,10 @@ class _KitIconPainter extends CustomPainter {
       final path = _paths[shape.d] ??= parseSvgPath(shape.d);
       final line = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = outline ? stroke : shape.width ?? stroke
+        ..strokeWidth = stroke
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
-        ..color = shape.cut && !outline ? behind : color;
+        ..color = color;
       if (shape.fill && !outline) canvas.drawPath(path, Paint()..color = color);
       canvas.drawPath(path, line);
     }
@@ -208,7 +186,6 @@ class _KitIconPainter extends CustomPainter {
   bool shouldRepaint(_KitIconPainter old) =>
       old.icon != icon ||
       old.color != color ||
-      old.behind != behind ||
       old.stroke != stroke ||
       old.outline != outline;
 }

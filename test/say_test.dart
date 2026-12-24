@@ -2,6 +2,7 @@ import 'package:buyonce/core/utils/result.dart';
 import 'package:buyonce/data/repositories/list_repository.dart';
 import 'package:buyonce/data/services/firebase_list_service.dart';
 import 'package:buyonce/data/services/list_snapshot.dart';
+import 'package:buyonce/domain/models/amount.dart';
 import 'package:buyonce/domain/models/notice.dart';
 import 'package:buyonce/domain/models/plan.dart';
 import 'package:buyonce/domain/models/product.dart';
@@ -10,7 +11,7 @@ import 'package:buyonce/presentation/view_models/list/list_state.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'amount_test.dart' show newRepo, product;
+import 'amount_test.dart' show newRepo, openTrip, product;
 
 /// Bread, needed by me, with what I told about it.
 Future<Product> told(ListRepository repo, SayKind kind, {String? text}) async {
@@ -94,6 +95,115 @@ void main() {
     });
   });
 
+  group('Telling about marks', () {
+    Future<int> tell(
+      ListRepository repo,
+      List<String> ids,
+      SayKind kind, {
+      String me = 'me',
+      String? text,
+    }) async => ((await repo.tell(me, ids, kind, text: text)) as Ok<int>).value;
+
+    test('"please buy" plans a marked product and takes my mark off', () async {
+      final repo = newRepo();
+      final bread = await product(repo, 'Bread');
+      final eggs = await product(repo, 'Eggs');
+      await repo.setAmount(bread, 'me', const Amount(count: 2));
+      await repo.toggleMark(bread.id, 'me');
+      await repo.toggleMark(eggs.id, 'me');
+      // The amount set on the mark, not the one of the product.
+      await repo.setAmount(
+        await product(repo, 'Bread'),
+        'me',
+        const Amount(count: 3),
+      );
+
+      expect(await tell(repo, [bread.id], SayKind.ask), 1);
+      final after = await product(repo, 'Bread');
+      expect([after.planned, after.plannedBy], [true, 'me']);
+      expect(after.shownSay!.kind, SayKind.ask);
+      expect(after.need, const Amount(count: 3));
+      final marks = (await openTrip(repo, 'me'))!.marks;
+      expect([for (final m in marks) m.productId], [eggs.id]);
+    });
+
+    test('my words on a partner\'s product are a reply', () async {
+      final repo = newRepo();
+      await repo.setPlanned(await product(repo, 'Bread'), true, 'partner');
+      final bread = await product(repo, 'Bread');
+      await repo.tell('partner', [bread.id], SayKind.sale);
+      await repo.toggleMark(bread.id, 'me');
+
+      expect(await tell(repo, [bread.id], SayKind.missed), 1);
+      final after = await product(repo, 'Bread');
+      expect(after.plannedBy, 'partner');
+      expect(after.shownSay!.kind, SayKind.sale);
+      expect(after.shownReply!.kind, SayKind.missed);
+      expect(after.shownReply!.by, 'me');
+    });
+
+    test('each reads the newest words of the other', () async {
+      final repo = newRepo();
+      await repo.setPlanned(await product(repo, 'Bread'), true, 'partner');
+      final bread = await product(repo, 'Bread');
+      await repo.tell('partner', [bread.id], SayKind.sale);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await repo.toggleMark(bread.id, 'me');
+      await tell(repo, [bread.id], SayKind.buy);
+      final after = await product(repo, 'Bread');
+      expect(after.wordsFor('partner')!.kind, SayKind.buy);
+      expect(after.wordsFor('me')!.kind, SayKind.sale);
+    });
+
+    test('the same words said twice are written again', () async {
+      final repo = newRepo();
+      final first = await told(repo, SayKind.ask);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(await tell(repo, [first.id], SayKind.ask), 1);
+      final again = await product(repo, 'Bread');
+      expect(again.say!.at.isAfter(first.say!.at), isTrue);
+    });
+
+    test('words about marks do not silence the other wishes', () async {
+      final repo = newRepo();
+      await repo.setPlanned(await product(repo, 'Bread'), true, 'me');
+      final bread = await product(repo, 'Bread');
+      final eggs = await product(repo, 'Eggs');
+      await repo.toggleMark(eggs.id, 'me');
+      await tell(repo, [eggs.id], SayKind.missed);
+      final state = ListState(
+        products: ((await repo.getProducts()) as Ok<List<Product>>).value,
+      );
+      expect([for (final p in state.untold) p.id], contains(bread.id));
+    });
+
+    test('a reply from before the product was planned is not shown', () {
+      final old = ProductSay(by: 'partner', kind: SayKind.buy, at: at);
+      final bread = Product(
+        id: 'p',
+        groupId: 'g',
+        name: 'Bread',
+        position: 1,
+        planned: true,
+        plannedBy: 'me',
+        plannedAt: at.add(const Duration(hours: 1)),
+        reply: old,
+      );
+      expect(bread.shownReply, isNull);
+      expect(bread.wordsFor('me'), isNull);
+    });
+
+    test('leaving the plan clears the reply', () async {
+      final repo = newRepo();
+      await repo.setPlanned(await product(repo, 'Bread'), true, 'partner');
+      final bread = await product(repo, 'Bread');
+      await repo.toggleMark(bread.id, 'me');
+      await tell(repo, [bread.id], SayKind.buy);
+      await repo.setPlanned(await product(repo, 'Bread'), false, 'me');
+      expect((await product(repo, 'Bread')).reply, isNull);
+    });
+  });
+
   group('Say', () {
     test('tell stores the phrase on the product and in the notice', () async {
       final repo = newRepo();
@@ -102,8 +212,6 @@ void main() {
       final notices = await repo.getNotices('partner');
       final notice = (notices as Ok<List<Notice>>).value.last;
       expect([notice.say, notice.text], [SayKind.text, 'on the way']);
-      final asked = await repo.getAskedAt('me');
-      expect((asked as Ok<DateTime?>).value, isNotNull);
     });
 
     test('only products I made needed are told about', () async {
@@ -115,25 +223,13 @@ void main() {
       expect((await product(repo, 'Bread')).say, isNull);
     });
 
-    test('my "will buy" becomes told when I un-plan it', () async {
-      final repo = newRepo();
-      await repo.setPlanned(await told(repo, SayKind.buy), false, 'me');
-      final bread = await product(repo, 'Bread');
-      expect(bread.say!.kind, SayKind.told);
-      expect(bread.shownSay, isNull);
-    });
-
-    test('another member un-planning removes a "will buy"', () async {
-      final repo = newRepo();
-      await repo.setPlanned(await told(repo, SayKind.buy), false, 'partner');
-      expect((await product(repo, 'Bread')).say, isNull);
-    });
-
-    test('a request stays with the product out of the plan', () async {
-      final repo = newRepo();
-      await repo.setPlanned(await told(repo, SayKind.ask), false, 'partner');
-      expect((await product(repo, 'Bread')).say!.kind, SayKind.ask);
-    });
+    for (final by in ['me', 'partner']) {
+      test('words leave with the product when "$by" un-plans it', () async {
+        final repo = newRepo();
+        await repo.setPlanned(await told(repo, SayKind.buy), false, by);
+        expect((await product(repo, 'Bread')).say, isNull);
+      });
+    }
 
     for (final kind in [SayKind.ask, SayKind.sale, SayKind.text, SayKind.buy]) {
       test(
@@ -146,16 +242,10 @@ void main() {
             false,
             'me',
           );
-          // The bell compares two clock readings; they must differ.
-          await Future<void>.delayed(const Duration(milliseconds: 20));
           await repo.setPlanned(await product(repo, 'Bread'), true, 'me');
           final bread = await product(repo, 'Bread');
           expect(bread.say, isNull);
-          final state = ListState(
-            products: [bread],
-            askedAt: ((await repo.getAskedAt('me')) as Ok<DateTime?>).value,
-          );
-          expect(state.untold, [bread]);
+          expect(ListState(products: [bread]).untold, [bread]);
         },
       );
     }

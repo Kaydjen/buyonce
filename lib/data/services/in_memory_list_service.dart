@@ -202,9 +202,6 @@ class InMemoryListService implements ListService {
   final Map<String, Trip> _trips = {};
   final Map<String, Notice> _notices = {};
 
-  /// When each user last asked for products in each group, by `group/user`.
-  final Map<String, DateTime> _askedAt = {};
-
   /// Change signals, `group/kind` (kind: products, trips, plans, notices) or `*`.
   final _changed = StreamController<String>.broadcast(sync: true);
   final _errors = StreamController<ListWriteError>.broadcast(sync: true);
@@ -333,10 +330,6 @@ class InMemoryListService implements ListService {
     }
     return const Ok<void>(null);
   }
-
-  @override
-  Future<Result<DateTime?>> getAskedAt(String groupId, String userId) async =>
-      Ok(_askedAt['$groupId/$userId']);
 
   @override
   Future<Result<List<Product>>> getProducts(String groupId) async =>
@@ -482,8 +475,8 @@ class InMemoryListService implements ListService {
   Future<Result<void>> updateTripMarks(Trip trip) async =>
       _write(trip.groupId, 'trips', () => _trips[trip.id] = trip);
 
-  /// Plays the server's part too: sent planned products leave the plan, need and say of
-  /// every sent product are cleared, it counts one more trip, and every recipient gets
+  /// Plays the server's part too: sent planned products leave the plan, need, say and
+  /// reply of every sent product are cleared, it counts one more trip, and every recipient gets
   /// a notice.
   @override
   Future<Result<void>> closeTrip(
@@ -502,6 +495,7 @@ class InMemoryListService implements ListService {
           planned: false,
           need: Amount.none,
           clearSay: true,
+          clearReply: true,
           usage: quiet ? p.usage : p.usage + 1,
         );
       }
@@ -524,16 +518,18 @@ class InMemoryListService implements ListService {
   Future<Result<void>> tell(
     String groupId,
     String userId,
-    List<String> productIds,
+    List<Product> products,
     ProductSay say, {
+    Trip? changedTrip,
     required List<String> notify,
   }) async {
     final now = DateTime.now();
     final before = failWrites ? _Copy(this) : null;
-    for (final id in productIds) {
-      final p = _products[id];
-      if (p != null) _products[id] = p.copyWith(say: say);
+    for (final p in products) {
+      _products[p.id] = p;
     }
+    if (changedTrip != null) _trips[changedTrip.id] = changedTrip;
+    final productIds = [for (final p in products) p.id];
     for (final other in notify) {
       final notice = Notice(
         id: newId(),
@@ -548,8 +544,7 @@ class InMemoryListService implements ListService {
       );
       _notices[notice.id] = notice;
     }
-    _askedAt['$groupId/$userId'] = now;
-    return _finishWrite(groupId, before, ['products', 'notices']);
+    return _finishWrite(groupId, before, ['products', 'trips', 'notices']);
   }
 
   @override
@@ -563,7 +558,6 @@ class InMemoryListService implements ListService {
     _plans.removeWhere((_, p) => p.groupId == groupId);
     _trips.removeWhere((_, t) => t.groupId == groupId);
     _notices.removeWhere((_, n) => n.groupId == groupId);
-    _askedAt.removeWhere((key, _) => key.startsWith('$groupId/'));
     _changed.add('*');
     return const Ok<void>(null);
   }
@@ -576,7 +570,6 @@ class InMemoryListService implements ListService {
     _notices.removeWhere(
       (_, n) => n.groupId == groupId && n.toUserId == userId,
     );
-    _askedAt.remove('$groupId/$userId');
     _changed.add('*');
     return const Ok<void>(null);
   }
@@ -588,14 +581,12 @@ class _Copy {
     : products = Map.of(s._products),
       plans = Map.of(s._plans),
       trips = Map.of(s._trips),
-      notices = Map.of(s._notices),
-      askedAt = Map.of(s._askedAt);
+      notices = Map.of(s._notices);
 
   final Map<String, Product> products;
   final Map<String, Plan> plans;
   final Map<String, Trip> trips;
   final Map<String, Notice> notices;
-  final Map<String, DateTime> askedAt;
 
   void restore(InMemoryListService s) {
     s._products
@@ -610,8 +601,5 @@ class _Copy {
     s._notices
       ..clear()
       ..addAll(notices);
-    s._askedAt
-      ..clear()
-      ..addAll(askedAt);
   }
 }

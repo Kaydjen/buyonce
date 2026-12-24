@@ -12,25 +12,25 @@ class HomeRow {
   const HomeRow({
     required this.product,
     required this.amount,
-    this.bought = false,
+    this.marked = false,
     this.lockedBy,
   });
 
   final Product product;
   final Amount amount;
 
-  /// I have marked it; it waits for the send.
-  final bool bought;
+  /// I have marked it.
+  final bool marked;
 
-  /// Who took it, when somebody else did and I did not: the row is locked.
+  /// Who marked it, when somebody else did and I did not: the row is locked.
   final String? lockedBy;
 
   bool get locked => lockedBy != null;
 }
 
-enum StripKind { bought, shopping, mine }
+enum StripKind { bought, marked, mine }
 
-/// What somebody has taken, said in words on top of the plan.
+/// What somebody has bought or marked, said in words on top of the plan.
 @immutable
 class PlanStrip {
   const PlanStrip(this.kind, this.userId, this.names);
@@ -38,12 +38,20 @@ class PlanStrip {
   final StripKind kind;
   final String userId;
 
-  /// Names of the products, in the order they were taken.
+  /// Names of the products, in the order they were marked.
   final List<String> names;
 }
 
 /// In the order the groups stand in the plan.
-enum PlanGroupKind { asks, asksOnSale, own, willBuy, youWillBuy, stillToBuy }
+enum PlanGroupKind {
+  asks,
+  asksOnSale,
+  own,
+  missed,
+  willBuy,
+  youWillBuy,
+  stillToBuy,
+}
 
 @immutable
 class PlanGroup {
@@ -57,7 +65,8 @@ class PlanGroup {
   final PlanGroupKind kind;
   final List<HomeRow> rows;
 
-  /// Who said it: several for `asks` and `asksOnSale`, one for `own` and `willBuy`.
+  /// Who said it: several for `asks` and `asksOnSale`, one for `own`, `missed` and
+  /// `willBuy`.
   final List<String> userIds;
 
   /// The own phrase of `own`.
@@ -66,6 +75,7 @@ class PlanGroup {
   /// Stable across rebuilds; also tells which rows may trade places.
   String get key => switch (kind) {
     PlanGroupKind.own => '${kind.name}:${userIds.join()}:$text',
+    PlanGroupKind.missed ||
     PlanGroupKind.willBuy => '${kind.name}:${userIds.join()}',
     _ => kind.name,
   };
@@ -135,7 +145,7 @@ HomeLayout homeLayout(ListState s) {
   HomeRow row(Product p) => HomeRow(
     product: p,
     amount: s.amountOf(p),
-    bought: mine.contains(p.id),
+    marked: mine.contains(p.id),
     lockedBy: takenBy[p.id],
   );
 
@@ -145,6 +155,7 @@ HomeLayout homeLayout(ListState s) {
   final saleAskers = <String>{};
   final onSale = <HomeRow>[];
   final own = <(String, String), List<HomeRow>>{};
+  final missed = <String, List<HomeRow>>{};
   final willBuy = <String, List<HomeRow>>{};
   final youWillBuy = <HomeRow>[];
   final rest = <HomeRow>[];
@@ -154,8 +165,11 @@ HomeLayout homeLayout(ListState s) {
       all.add(row(p));
       continue;
     }
-    final say = p.shownSay;
+    final say = p.wordsFor(me);
     final by = say?.by;
+    // Words that say nothing to me ("told" by another) are still words: no notice
+    // of an old app stands in for them.
+    final silent = p.shownSay == null && p.shownReply == null;
     switch (say?.kind) {
       case SayKind.ask when by != me:
         askers.add(by!);
@@ -165,11 +179,13 @@ HomeLayout homeLayout(ListState s) {
         onSale.add(row(p));
       case SayKind.text when by != me && (say!.text?.isNotEmpty ?? false):
         (own[(by!, say.text!)] ??= []).add(row(p));
+      case SayKind.missed when by != me:
+        (missed[by!] ??= []).add(row(p));
       case SayKind.buy when by != me:
         (willBuy[by!] ??= []).add(row(p));
       case SayKind.buy:
         youWillBuy.add(row(p));
-      case null when p.plannedBy != me:
+      case null when silent && p.plannedBy != me:
         final told = s.notices.where((n) => _askedByNotice(n, p));
         if (told.isEmpty) {
           rest.add(row(p));
@@ -191,16 +207,16 @@ HomeLayout homeLayout(ListState s) {
       );
     }
   }
-  final shopping = <String, Set<String>>{};
+  final theirs = <String, Set<String>>{};
   for (final trip in s.trips) {
     if (trip.userId == me) continue;
     for (final mark in trip.marks) {
-      (shopping[trip.userId] ??= {}).add(mark.productId);
+      (theirs[trip.userId] ??= {}).add(mark.productId);
     }
   }
   // My marks in the plan are rows with a check; those outside it would leave the plan
-  // silent while the others read that I took them.
-  final myTaken = {...mine.where((id) => !wanted.contains(id))};
+  // silent while the others read that I marked them.
+  final myOutside = {...mine.where((id) => !wanted.contains(id))};
   final names = {for (final p in s.products) p.id: p.name};
   List<PlanStrip> strips(StripKind kind, Map<String, Set<String>> byUser) => [
     for (final e in byUser.entries)
@@ -213,8 +229,8 @@ HomeLayout homeLayout(ListState s) {
     all: all,
     strips: [
       ...strips(StripKind.bought, bought),
-      ...strips(StripKind.shopping, shopping),
-      ...strips(StripKind.mine, {me: myTaken}),
+      ...strips(StripKind.marked, theirs),
+      ...strips(StripKind.mine, {me: myOutside}),
     ],
     groups: [
       if (asks.isNotEmpty)
@@ -232,6 +248,8 @@ HomeLayout homeLayout(ListState s) {
           userIds: [e.key.$1],
           text: e.key.$2,
         ),
+      for (final e in missed.entries)
+        PlanGroup(PlanGroupKind.missed, rows: e.value, userIds: [e.key]),
       for (final e in willBuy.entries)
         PlanGroup(PlanGroupKind.willBuy, rows: e.value, userIds: [e.key]),
       if (youWillBuy.isNotEmpty)
@@ -241,7 +259,7 @@ HomeLayout homeLayout(ListState s) {
   );
 }
 
-enum NewsKind { asks, asksOnSale, own, willBuy, bought }
+enum NewsKind { asks, asksOnSale, own, missed, willBuy, bought }
 
 /// One thing another member told or did that the plan shows.
 @immutable
@@ -264,7 +282,7 @@ class NewsEvent {
   final List<String> productIds;
 
   /// Events of one sort add up in the note. Requests of several people are one
-  /// sort; a promise, a phrase or a purchase belongs to its author.
+  /// sort; a promise, a "didn't buy", a phrase or a purchase belongs to its author.
   Object get sort => switch (kind) {
     NewsKind.asks || NewsKind.asksOnSale => kind,
     NewsKind.own => (kind, userId, text),
@@ -277,8 +295,9 @@ List<NewsEvent> newsEvents(ListState s) {
   final events = <NewsEvent>[];
   for (final p in s.products) {
     if (!p.planned) continue;
-    final say = p.shownSay;
+    final say = p.wordsFor(s.userId);
     if (say == null) {
+      if (p.shownSay != null || p.shownReply != null) continue;
       for (final n in s.notices) {
         if (_askedByNotice(n, p)) {
           events.add(
@@ -299,6 +318,7 @@ List<NewsEvent> newsEvents(ListState s) {
       SayKind.ask => NewsKind.asks,
       SayKind.sale => NewsKind.asksOnSale,
       SayKind.buy => NewsKind.willBuy,
+      SayKind.missed => NewsKind.missed,
       SayKind.text => NewsKind.own,
       SayKind.told => null,
     };
@@ -349,7 +369,7 @@ class HomeNews {
 
 /// [seen] holds the keys of the events this phone has shown in `Plan`.
 HomeNews? homeNews(ListState s, Set<String> seen) {
-  // Bought products that are needed again and wishes somebody else has already taken
+  // Bought products that are needed again and wishes somebody else has already marked
   // stand under no such words in the plan.
   final wanted = _wanted(s);
   final taken = s.partnerMarkIds.difference(s.myMarkIds);

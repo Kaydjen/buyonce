@@ -166,6 +166,8 @@ class ListRepository {
         planned: planned,
         plannedBy: planned ? userId : null,
         plannedAt: planned ? DateTime.now() : null,
+        clearSay: true,
+        clearReply: true,
       );
       return (await _service.updateProduct(restored)).map((_) => restored);
     }
@@ -260,21 +262,12 @@ class ListRepository {
         plannedBy: userId,
         plannedAt: now,
         clearSay: true,
+        clearReply: true,
       );
 
-  /// [product] as it leaves the plan by the hand of [userId]. Need stays. A "will buy"
-  /// does not survive: the author's own becomes "told" (the group knows), another
-  /// member's is removed.
-  static Product _unplanned(Product product, String userId) {
-    final next = product.copyWith(planned: false);
-    final say = product.say;
-    if (!product.planned || say?.kind != SayKind.buy) return next;
-    return say!.by == userId
-        ? next.copyWith(
-            say: ProductSay(by: userId, kind: SayKind.told, at: DateTime.now()),
-          )
-        : next.copyWith(clearSay: true);
-  }
+  /// [product] as it leaves the plan: what was told about it is over. Need stays.
+  static Product _unplanned(Product product) =>
+      product.copyWith(planned: false, clearSay: true, clearReply: true);
 
   /// A new name for [product] (cleaned by [ProductNames]; the caller has checked it).
   Future<Result<void>> renameProduct(Product product, String name) => _change(
@@ -289,10 +282,9 @@ class ListRepository {
     if (unmarked case Failure(:final error)) return Failure(error);
     return _change(
       product,
-      (current, _) => _unplanned(
-        current,
-        userId,
-      ).copyWith(deleted: true, deletedAt: DateTime.now()),
+      (current, _) =>
+          _unplanned(current)
+              .copyWith(deleted: true, deletedAt: DateTime.now()),
     );
   }
 
@@ -308,6 +300,7 @@ class ListRepository {
           plannedAt: original.planned ? DateTime.now() : null,
           say: say,
           clearSay: say == null,
+          clearReply: true,
         );
       });
 
@@ -324,9 +317,8 @@ class ListRepository {
   );
 
   /// Planning records [userId] and the time (a product already planned keeps both);
-  /// un-planning clears them, keeps the need and applies the say rule (see
-  /// [_unplanned]). With [onTop] the product also moves above all others, in the same
-  /// write.
+  /// un-planning clears them with the words about the product and keeps the need. With
+  /// [onTop] the product also moves above all others, in the same write.
   Future<Result<void>> setPlanned(
     Product product,
     bool planned,
@@ -334,7 +326,7 @@ class ListRepository {
     bool onTop = false,
   }) => _change(product, (current, all) {
     final next = !planned
-        ? _unplanned(current, userId)
+        ? _unplanned(current)
         : current.planned
         ? current
         : _planned(current, userId, DateTime.now());
@@ -520,13 +512,12 @@ class ListRepository {
     return const Ok<void>(null);
   });
 
-  /// When [userId] last asked for products in this group; null if never.
-  Future<Result<DateTime?>> getAskedAt(String userId) =>
-      _service.getAskedAt(groupId, userId);
-
   /// The bell: says [kind] (with [text] for an own phrase) about [productIds] and
-  /// tells every other member. Only products [userId] made needed take part, since
-  /// nobody else's words are shown. Returns how many were announced; with nobody to
+  /// tells every other member, in one write. Only products [userId] has marked or made
+  /// needed take part. One that is not in the plan is planned by [userId]; the words go
+  /// to [Product.say] on their own product and to [Product.reply] on another member's.
+  /// Their mark of it is over then: its amount stays as the need, and a trip left
+  /// without marks drops its receipts. Returns how many were announced; with nobody to
   /// tell, nothing is written.
   Future<Result<int>> tell(
     String userId,
@@ -547,26 +538,55 @@ class ListRepository {
     };
     final others = members.where((u) => u != userId).toList();
     if (others.isEmpty) return const Ok(0);
-    final products = await _service.getProducts(groupId);
-    if (products case Failure(:final error)) return Failure(error);
-    final mine = {
-      for (final p in (products as Ok<List<Product>>).value)
-        if (!p.deleted && p.planned && p.plannedBy == userId) p.id,
-    };
-    final ids = [
-      for (final id in productIds.toSet())
-        if (mine.contains(id)) id,
-    ];
-    if (ids.isEmpty) return const Ok(0);
+    final loaded = await _service.getProducts(groupId);
+    if (loaded case Failure(:final error)) return Failure(error);
+    final trips = await _service.getOpenTrips(groupId);
+    if (trips case Failure(:final error)) return Failure(error);
+    final byId = {for (final p in (loaded as Ok<List<Product>>).value) p.id: p};
+    final open = (trips as Ok<List<Trip>>).value
+        .where((t) => t.userId == userId)
+        .firstOrNull;
+    final marks = {for (final m in open?.marks ?? <TripMark>[]) m.productId: m};
+
+    final now = DateTime.now();
+    final say = ProductSay(by: userId, kind: kind, text: phrase, at: now);
+    final told = <Product>[];
+    for (final id in productIds.toSet()) {
+      final p = byId[id];
+      if (p == null || p.deleted) continue;
+      final mark = marks[id];
+      if (mark == null && !(p.planned && p.plannedBy == userId)) continue;
+      final planned = p.planned ? p : _planned(p, userId, now);
+      final said = planned.plannedBy == userId
+          ? planned.copyWith(say: say)
+          : planned.copyWith(reply: say);
+      told.add(
+        said.copyWith(
+          need: mark == null || mark.amount.isNone ? null : mark.amount,
+        ),
+      );
+    }
+    if (told.isEmpty) return const Ok(0);
+
+    final ids = {for (final p in told) p.id};
+    Trip? changedTrip;
+    if (open != null && marks.keys.any(ids.contains)) {
+      final kept = open.marks.where((m) => !ids.contains(m.productId)).toList();
+      changedTrip = open.copyWith(
+        marks: kept,
+        receipts: kept.isEmpty ? const [] : null,
+      );
+    }
     final saved = await _service.tell(
       groupId,
       userId,
-      ids,
-      ProductSay(by: userId, kind: kind, text: phrase, at: DateTime.now()),
+      told,
+      say,
+      changedTrip: changedTrip,
       notify: others,
     );
     if (saved case Failure(:final error)) return Failure(error);
-    return Ok(ids.length);
+    return Ok(told.length);
   }
 
   /// The bell answered with "don't tell": [productIds] count as told, so it stops
@@ -916,7 +936,7 @@ class ListRepository {
           after.planned &&
           current.planned &&
           current.plannedBy == userId) {
-        next = _unplanned(next, userId);
+        next = _unplanned(next);
       }
       if (current.need == after.need) next = next.copyWith(need: before.need);
       if (current.position == after.position) {

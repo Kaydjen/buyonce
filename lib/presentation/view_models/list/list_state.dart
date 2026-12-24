@@ -14,7 +14,6 @@ class ListState {
     this.userId = 'me',
     this.notices = const [],
     this.plans = const [],
-    this.askedAt,
   });
 
   final List<Product> products;
@@ -27,22 +26,27 @@ class ListState {
   final List<Notice> notices;
   final List<Plan> plans;
 
-  /// When I last asked the group for products; null if never.
-  final DateTime? askedAt;
-
-  /// What the bell is about: products I made needed after I last told the group, that
-  /// nobody has taken and about which I have said nothing, in catalog order.
+  /// What the bell asks to tell: products I made needed about which nothing has been
+  /// said, by me or in answer, and that nobody has marked, in catalog order.
   List<Product> get untold {
-    final taken = {...myMarkIds, ...partnerMarkIds};
+    final marked = {...myMarkIds, ...partnerMarkIds};
     return [
       for (final p in products)
         if (p.planned &&
             p.plannedBy == userId &&
             p.say?.by != userId &&
-            p.plannedAt != null &&
-            (askedAt == null || p.plannedAt!.isAfter(askedAt!)) &&
-            !taken.contains(p.id))
+            p.shownReply == null &&
+            !marked.contains(p.id))
           p,
+    ];
+  }
+
+  /// The products I have marked, in catalog order.
+  List<Product> get myMarked {
+    final marked = myMarkIds;
+    return [
+      for (final p in products)
+        if (marked.contains(p.id)) p,
     ];
   }
 
@@ -90,7 +94,7 @@ class ListState {
       .map((t) => t.userId)
       .firstOrNull;
 
-  /// Unsent marks of mine: the Notify button shows while there are any.
+  /// Marks of mine that are not sent yet.
   bool get hasUnsent => myMarkIds.isNotEmpty;
 
   /// New live data of the group.
@@ -105,16 +109,5 @@ class ListState {
     userId: userId,
     notices: notices,
     plans: plans,
-    askedAt: askedAt,
-  );
-
-  /// The visit fact read again (see `ListViewModel.refresh`).
-  ListState withSession({DateTime? askedAt}) => ListState(
-    products: products,
-    trips: trips,
-    userId: userId,
-    notices: notices,
-    plans: plans,
-    askedAt: askedAt,
   );
 }

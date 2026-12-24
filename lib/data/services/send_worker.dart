@@ -5,6 +5,6 @@ abstract interface class SendWorker {
   Future<void> finishSend(String groupId, String tripId);
 
   /// "Notify N": after the phone has stamped its ask, the Worker tells the others which of
-  /// [productIds] (its own planned products) are needed.
+  /// [productIds] (planned ones they have said something about) are needed.
   Future<void> finishAsk(String groupId, List<String> productIds);
 }

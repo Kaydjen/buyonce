@@ -49,7 +49,7 @@ void main() {
         await tester.pump(_step * 3);
         await tester.pumpAndSettle();
         expect(find.bySemanticsLabel('Menu, update available'), findsOneWidget);
-        expect(find.bySemanticsLabel('Send'), findsOneWidget);
+        expect(find.bySemanticsLabel('Tell the group'), findsOneWidget);
         handle.dispose();
       });
 

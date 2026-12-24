@@ -2,12 +2,12 @@ import 'package:buyonce/domain/models/amount.dart';
 import 'package:buyonce/data/services/firebase_list_service.dart';
 import 'package:buyonce/domain/models/notice.dart';
 import 'package:buyonce/domain/models/product.dart';
+import 'package:buyonce/domain/models/product_say.dart';
 import 'package:buyonce/domain/models/trip_mark.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  askedAtTests();
   final t0 = DateTime.utc(2026, 11, 1, 10);
 
   test(
@@ -176,6 +176,42 @@ void main() {
     );
   });
 
+  test('a reply and "not bought" are read and written', () {
+    final p = productFromData('g', 'p', {
+      'name': 'Milk',
+      'position': 1,
+      'planned': true,
+      'plannedBy': 'alice',
+      'plannedAt': Timestamp.fromDate(t0),
+      'reply': {'by': 'bob', 'kind': 'missed', 'at': Timestamp.fromDate(t0)},
+    });
+    expect([p.reply!.by, p.reply!.kind], ['bob', SayKind.missed]);
+    expect(p.say, isNull);
+    expect(sayToData(p.reply!)['kind'], 'missed');
+
+    final written = productChange(p, wasPlanned: true, me: 'bob');
+    expect((written['reply']! as Map)['kind'], 'missed');
+    expect(written.keys, isNot(contains('say')));
+    // Unchanged, or in another member's name: not written. Cleared: deleted.
+    expect(
+      productChange(p, wasPlanned: true, wasReply: p.reply, me: 'bob').keys,
+      isNot(contains('reply')),
+    );
+    expect(
+      productChange(p, wasPlanned: true, me: 'alice').keys,
+      isNot(contains('reply')),
+    );
+    expect(
+      productChange(
+        p.copyWith(clearReply: true),
+        wasPlanned: true,
+        wasReply: p.reply,
+        me: 'alice',
+      )['reply'],
+      isA<FieldValue>(),
+    );
+  });
+
   test(
     'an update writes planning fields only when the planned state changes',
     () {
@@ -210,19 +246,4 @@ void main() {
       expect(untouched.containsKey('usage'), isFalse);
     },
   );
-}
-
-void askedAtTests() {
-  test('a pending server stamp of the ask means just now, not never', () {
-    final before = DateTime.now();
-    final pending = askedAtFromData(null, hasPendingWrites: true);
-    expect(pending, isNotNull);
-    expect(pending!.isBefore(before), isFalse);
-    expect(askedAtFromData(null, hasPendingWrites: false), isNull);
-    final stamp = Timestamp.fromDate(DateTime(2026, 11, 3, 12));
-    expect(
-      askedAtFromData(stamp, hasPendingWrites: true),
-      DateTime(2026, 11, 3, 12),
-    );
-  });
 }

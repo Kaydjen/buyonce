@@ -16,6 +16,7 @@ class Product {
     this.need = Amount.none,
     this.hasPhoto = false,
     this.say,
+    this.reply,
   });
 
   final String id;
@@ -50,8 +51,12 @@ class Product {
   /// a trip with the product is sent. [Amount.none] shows nothing.
   final Amount need;
 
-  /// What a member told the group about the product; see [shownSay].
+  /// What the planner told the group about the product; see [shownSay].
   final ProductSay? say;
+
+  /// What another member told about a product somebody else planned; see [shownReply].
+  /// It never takes the place of [say].
+  final ProductSay? reply;
 
   /// A large photo of the product is stored (the bytes live apart, see `ListService`);
   /// the flag lets a row show the photo icon without reading the photo.
@@ -61,8 +66,33 @@ class Product {
   /// member who made it needed.
   ProductSay? get shownSay => planned && say?.by == plannedBy ? say : null;
 
+  /// [reply] while it answers the present wish: the product is planned and the words
+  /// are not older than the planning. While a write is on its way the two times are
+  /// two readings of "now", so they may differ a little.
+  ProductSay? get shownReply {
+    final words = reply;
+    final since = plannedAt?.subtract(_sameMoment);
+    return planned && words != null && !(since?.isAfter(words.at) ?? false)
+        ? words
+        : null;
+  }
+
+  static const _sameMoment = Duration(seconds: 1);
+
+  /// What [userId] reads about the product: the newest words of the others, "told"
+  /// left out; only when they said nothing, [userId]'s own.
+  ProductSay? wordsFor(String userId) {
+    final words = [?shownSay, ?shownReply]
+      ..sort((a, b) => b.at.compareTo(a.at));
+    return words
+            .where((w) => w.by != userId && w.kind != SayKind.told)
+            .firstOrNull ??
+        words.where((w) => w.by == userId).firstOrNull;
+  }
+
   /// Planning sets [plannedBy] and [plannedAt] (when given), un-planning clears them.
-  /// What leaving the plan does to [say] is the repository's rule, not this copy's.
+  /// What leaving the plan does to [say] and [reply] is the repository's rule, not this
+  /// copy's.
   Product copyWith({
     String? name,
     double? position,
@@ -76,6 +106,8 @@ class Product {
     bool? hasPhoto,
     ProductSay? say,
     bool clearSay = false,
+    ProductSay? reply,
+    bool clearReply = false,
   }) {
     final isPlanned = planned ?? this.planned;
     final isDeleted = deleted ?? this.deleted;
@@ -93,6 +125,7 @@ class Product {
       need: need ?? this.need,
       hasPhoto: hasPhoto ?? this.hasPhoto,
       say: clearSay ? null : say ?? this.say,
+      reply: clearReply ? null : reply ?? this.reply,
     );
   }
 }

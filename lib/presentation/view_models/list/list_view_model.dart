@@ -106,12 +106,10 @@ class ListViewModel extends AsyncNotifier<ListState> {
     ]);
     await loaded.future;
     if (stale()) return Completer<ListState>().future;
-    final askedAt = _unwrap(await repo.getAskedAt(userId));
-    if (stale()) return Completer<ListState>().future;
     unawaited(_closeStaleElsewhere(userId));
     // No await from here to the return: a change arriving later updates the state.
     built = true;
-    return ListState(userId: userId, askedAt: askedAt).withData(
+    return ListState(userId: userId).withData(
       products: products!,
       trips: trips!,
       plans: plans!,
@@ -158,9 +156,9 @@ class ListViewModel extends AsyncNotifier<ListState> {
     }
   }
 
-  /// The main screen's tap: marks [product] as bought, or takes my mark back. Only
-  /// its author removes a mark, so a product somebody else took is left alone.
-  Future<void> toggleBought(Product product) async {
+  /// The main screen's tap: marks [product], or takes my mark back. Only its author
+  /// removes a mark, so a product somebody else marked is left alone.
+  Future<void> toggleMark(Product product) async {
     final userId = ref.read(currentUserIdProvider);
     final current = state.requireValue;
     if (current.markOf(product.id) == RowMark.partner) return;
@@ -297,17 +295,7 @@ class ListViewModel extends AsyncNotifier<ListState> {
     final ids = productIds ?? [for (final p in state.requireValue.untold) p.id];
     await _apply((repo) async {
       final result = await repo.tell(userId, ids, kind, text: text);
-      if (result case Ok(:final value)) {
-        count = value;
-        // The time of this telling decides which products the next one announces. It
-        // is "now" here: the server stamps the stored value later, and a read right
-        // after the write may not see it yet.
-        if (count > 0 && state.hasValue) {
-          state = AsyncData(
-            state.requireValue.withSession(askedAt: DateTime.now()),
-          );
-        }
-      }
+      if (result case Ok(:final value)) count = value;
       return result;
     });
     return count;
@@ -338,8 +326,8 @@ class ListViewModel extends AsyncNotifier<ListState> {
     );
   }
 
-  /// "Buy too": marks as mine a product the partner has marked.
-  Future<void> buyToo(Product product) async {
+  /// "Mark too": marks as mine a product the partner has marked.
+  Future<void> markToo(Product product) async {
     final userId = ref.read(currentUserIdProvider);
     await _apply((repo) => repo.markToo(product.id, userId));
   }
@@ -388,7 +376,7 @@ class ListViewModel extends AsyncNotifier<ListState> {
   static const noticeLifetime = Duration(hours: 24);
 
   /// The lists are live and need no reload. This does the checks of a visit: closes
-  /// the trips left from a past day, and reads the last "Notify" again.
+  /// the trips left from a past day and retires old notices.
   Future<void> refresh() async {
     await future;
     final repo = ref.read(listRepositoryProvider);
@@ -403,11 +391,6 @@ class ListViewModel extends AsyncNotifier<ListState> {
       ref.read(currentUserIdProvider),
       sentBefore: DateTime.now().subtract(noticeLifetime),
     );
-    final askedAt = _unwrap(
-      await repo.getAskedAt(ref.read(currentUserIdProvider)),
-    );
-    if (!ref.mounted || !state.hasValue) return;
-    state = AsyncData(state.requireValue.withSession(askedAt: askedAt));
   }
 
   /// Notify: sends my trip and closes it. Returns how many products were sent.

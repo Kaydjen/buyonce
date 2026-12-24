@@ -164,9 +164,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String get couldntSave => 'Не вдалося зберегти, спробуйте ще раз';
 
   @override
-  String get send => 'Повідомити про покупки';
-
-  @override
   String get done => 'Покупки зроблено';
 
   @override
@@ -489,15 +486,20 @@ class AppLocalizationsUk extends AppLocalizations {
   String get groupYouWillBuy => 'Ви купите';
 
   @override
-  String get groupStillToBuy => 'Ще купити';
-
-  @override
-  String stripShopping(String name) {
-    return '$name в магазині, вже взято';
+  String groupDidNotBuy(String name) {
+    return '$name: не куплено';
   }
 
   @override
-  String get stripYouTook => 'Ви вже взяли';
+  String get groupStillToBuy => 'Ще купити';
+
+  @override
+  String stripMarked(String name) {
+    return '$name: відмічено';
+  }
+
+  @override
+  String get stripYouMarked => 'Ви відмітили';
 
   @override
   String stripBought(String name) {
@@ -508,12 +510,12 @@ class AppLocalizationsUk extends AppLocalizations {
   String get hide => 'Сховати';
 
   @override
-  String alreadyTookIt(String name) {
-    return '$name: вже взято';
+  String markedIt(String name) {
+    return '$name: відмічено';
   }
 
   @override
-  String get buyToo => 'Купити теж';
+  String get markToo => 'Відмітити теж';
 
   @override
   String get tellTheGroup => 'Повідомити групу';
@@ -530,6 +532,12 @@ class AppLocalizationsUk extends AppLocalizations {
     );
     return '$_temp0: $names';
   }
+
+  @override
+  String get sayBought => 'Куплено';
+
+  @override
+  String get sayNotBought => 'Не куплено';
 
   @override
   String get sayPleaseBuy => 'Купіть, будь ласка';
@@ -680,19 +688,19 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get markBought => 'Куплено';
+  String get mark => 'Відмітити';
 
   @override
-  String markCountBought(int n) {
-    return 'Куплено: $n';
+  String markCount(int n) {
+    return 'Відмітити: $n';
   }
 
   @override
   String get answerNo => 'Ні';
 
   @override
-  String boughtBy(String name) {
-    return '$name: куплено';
+  String markedBy(String name) {
+    return '$name: відмічено';
   }
 
   @override
@@ -741,7 +749,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get showPlan => 'Показати план';
 
   @override
-  String get rowBought => 'Куплено';
+  String get rowMarked => 'Відмічено';
 
   @override
   String get noTemplates => 'Ще немає шаблонів';

@@ -20,19 +20,20 @@ import 'send_worker.dart';
 
 typedef Doc = Map<String, dynamic>;
 
+/// What a write of a product compares with.
+typedef _ProductState = ({
+  bool planned,
+  bool deleted,
+  Amount need,
+  ProductSay? say,
+  ProductSay? reply,
+});
+
 /// A server time that has not come back yet reads as null: the document is brand new.
 DateTime _time(Object? value) =>
     value is Timestamp ? value.toDate() : DateTime.now();
 
-/// The time of my last ask. The server stamps it, so right after the write it is still
-/// null in the local data: with the write pending that is "just now", not "never"
-/// (otherwise the products just announced would count as new again).
-DateTime? askedAtFromData(Object? value, {required bool hasPendingWrites}) {
-  if (value is Timestamp) return value.toDate();
-  return hasPendingWrites ? DateTime.now() : null;
-}
-
-/// `say` = `{by, kind, text, at}`; null when absent or unreadable. A kind this version
+/// `say` and `reply` = `{by, kind, text, at}`; null when absent or unreadable. A kind this version
 /// does not know reads as "told", which shows nothing.
 ProductSay? sayFromData(Object? value) {
   if (value is! Map || value['by'] is! String) return null;
@@ -70,6 +71,7 @@ Product productFromData(String groupId, String id, Doc data) => Product(
   need: amountFromData(data['need']),
   hasPhoto: data['photo'] == true,
   say: sayFromData(data['say']),
+  reply: sayFromData(data['reply']),
 );
 
 Trip tripFromData(String groupId, String id, Doc data) {
@@ -182,14 +184,16 @@ Map<String, Object?> needChange(Amount need) => need.isNone
 
 /// What an update of a product writes (never `usage`). Planning stamps the planner and
 /// the server time, un-planning removes both; a product that stays planned keeps them,
-/// because the rules refuse a change of either. `say` is removed or replaced by the
-/// writer's own words; the words of another member are never written back.
+/// because the rules refuse a change of either. `say` and `reply` are removed or
+/// replaced by the writer's own words; the words of another member are never written
+/// back.
 Map<String, Object?> productChange(
   Product p, {
   required bool wasPlanned,
   bool wasDeleted = false,
   Amount wasNeed = Amount.none,
   ProductSay? wasSay,
+  ProductSay? wasReply,
   required String me,
 }) => {
   'name': p.name,
@@ -217,6 +221,11 @@ Map<String, Object?> productChange(
     'say': FieldValue.delete()
   else if (p.say case final say? when say.by == me && !say.sameAs(wasSay))
     'say': sayToData(say),
+  if (p.reply == null && wasReply != null)
+    'reply': FieldValue.delete()
+  else if (p.reply case final reply?
+      when reply.by == me && !reply.sameAs(wasReply))
+    'reply': sayToData(reply),
 };
 
 /// Products, trips, plans and notices of the groups on Firestore, for the real
@@ -396,16 +405,6 @@ class FirebaseListService implements ListService {
   );
 
   @override
-  Future<Result<DateTime?>> getAskedAt(String groupId, String userId) =>
-      _guard(() async {
-        final doc = await _docLocal(_member(groupId, userId));
-        return askedAtFromData(
-          doc.data()?['askedAt'],
-          hasPendingWrites: doc.metadata.hasPendingWrites,
-        );
-      });
-
-  @override
   Future<Result<List<Product>>> getProducts(String groupId) => _guard(
     () async => [
       for (final d in (await _local(
@@ -440,10 +439,7 @@ class FirebaseListService implements ListService {
   }
 
   /// What the products are now, by id, from the local data.
-  Future<
-    Map<String, ({bool planned, bool deleted, Amount need, ProductSay? say})>
-  >
-  _stateNow(String groupId) async => {
+  Future<Map<String, _ProductState>> _stateNow(String groupId) async => {
     for (final d in (await _local(
       _col(groupId, 'products'),
       '$groupId/products',
@@ -453,6 +449,7 @@ class FirebaseListService implements ListService {
         deleted: d.data()['deleted'] == true,
         need: amountFromData(d.data()['need']),
         say: sayFromData(d.data()['say']),
+        reply: sayFromData(d.data()['reply']),
       ),
   };
 
@@ -476,15 +473,13 @@ class FirebaseListService implements ListService {
         _report(batch.commit());
       });
 
-  Map<String, Object?> _change(
-    Product p,
-    ({bool planned, bool deleted, Amount need, ProductSay? say})? was,
-  ) => productChange(
+  Map<String, Object?> _change(Product p, _ProductState? was) => productChange(
     p,
     wasPlanned: was?.planned ?? false,
     wasDeleted: was?.deleted ?? false,
     wasNeed: was?.need ?? Amount.none,
     wasSay: was?.say,
+    wasReply: was?.reply,
     me: _uid(),
   );
 
@@ -698,7 +693,7 @@ class FirebaseListService implements ListService {
   static const sendLease = Duration(minutes: 2);
 
   /// One batch: the trip closes (server time), the planned flags of its products clear
-  /// and so do their need and say, so this phone shows the result at once. The lease `autoSendAt` makes the
+  /// and so do their need, say and reply, so this phone shows the result at once. The lease `autoSendAt` makes the
   /// server finish the send if the call below does not get through. The count in
   /// `usage`, the notices and the push are the Worker's. A quiet close leaves no lease and
   /// calls nobody, so the Worker never sees the trip.
@@ -720,7 +715,12 @@ class FirebaseListService implements ListService {
     for (final m in trip.marks) {
       final was = now[m.productId];
       if (was == null) continue;
-      if (!was.planned && was.need.isNone && was.say == null) continue;
+      if (!was.planned &&
+          was.need.isNone &&
+          was.say == null &&
+          was.reply == null) {
+        continue;
+      }
       batch.update(_col(trip.groupId, 'products').doc(m.productId), {
         if (was.planned) ...{
           'planned': false,
@@ -729,6 +729,7 @@ class FirebaseListService implements ListService {
         },
         'need': FieldValue.delete(),
         'say': FieldValue.delete(),
+        'reply': FieldValue.delete(),
       });
     }
     final committed = batch.commit();
@@ -744,22 +745,38 @@ class FirebaseListService implements ListService {
     }
   });
 
-  /// The say and the time of it (server time) go in one batch; once the server has it,
-  /// the Worker is called and answers only if the stamp is fresh. Notices and push are
-  /// its.
+  /// The products, the words and the time of them (server time) and the trip go in one
+  /// batch; once the server has it, the Worker is called and answers only if the stamp
+  /// is fresh. Notices and push are its.
   @override
   Future<Result<void>> tell(
     String groupId,
     String userId,
-    List<String> productIds,
+    List<Product> products,
     ProductSay say, {
+    Trip? changedTrip,
     required List<String> notify,
   }) => _guard(() async {
     final now = await _stateNow(groupId);
     final batch = _db.batch();
-    for (final id in productIds) {
-      if (!now.containsKey(id)) continue;
-      batch.update(_col(groupId, 'products').doc(id), {'say': sayToData(say)});
+    final productIds = <String>[];
+    for (final p in products) {
+      final was = now[p.id];
+      if (was == null) continue;
+      productIds.add(p.id);
+      // The words are written even when they repeat the old ones: the server knows a
+      // message by its time.
+      final field = p.plannedBy == userId ? 'say' : 'reply';
+      batch.update(_col(groupId, 'products').doc(p.id), {
+        ..._change(p, was),
+        field: sayToData(say),
+      });
+    }
+    if (changedTrip != null) {
+      batch.update(
+        _col(groupId, 'trips').doc(changedTrip.id),
+        _tripChange(changedTrip),
+      );
     }
     batch.update(_member(groupId, userId), {
       'askedAt': FieldValue.serverTimestamp(),

@@ -128,7 +128,7 @@ void main() {
       ListState state() => container.read(listViewModelProvider).requireValue;
 
       final milk = state().products.firstWhere((p) => p.name == 'Milk');
-      await container.read(listViewModelProvider.notifier).toggleBought(milk);
+      await container.read(listViewModelProvider.notifier).toggleMark(milk);
       await tester.pump();
       expect(state().myMarkIds, contains(milk.id), reason: 'shown at once');
       expect(find.text("Couldn't save, try again"), findsNothing);
@@ -157,7 +157,7 @@ void main() {
           .requireValue
           .products
           .firstWhere((p) => p.name == 'Milk');
-      await vm.toggleBought(milk);
+      await vm.toggleMark(milk);
       await tester.pump();
       expect(
         container.read(listViewModelProvider).requireValue.myMarkIds,

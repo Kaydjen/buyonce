@@ -60,7 +60,7 @@ class _SheetRowTileState extends State<SheetRowTile> {
     final amount = amountLabel(l10n, line.amount);
     final printed = line.source.printed;
     final note = _locked
-        ? l10n.boughtBy(widget.partner ?? '')
+        ? l10n.markedBy(widget.partner ?? '')
         : widget.toCatalog && view.inList && !view.selected
         ? l10n.inTheList
         : null;

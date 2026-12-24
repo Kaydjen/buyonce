@@ -1,10 +1,10 @@
 /// What a member told the group about a product: asks to buy it, asks to buy it only
-/// at a discount ([sale]), will buy it, wrote an own phrase, or [told]: the group knows
-/// already and no heading is shown for it.
-enum SayKind { ask, sale, buy, text, told }
+/// at a discount ([sale]), will buy it, did not buy it ([missed]), wrote an own phrase,
+/// or [told]: the group knows already and no heading is shown for it.
+enum SayKind { ask, sale, buy, missed, text, told }
 
-/// The words of one member about a needed product. They stay on the product when it
-/// leaves the plan and are cleared when a trip that holds the product is sent.
+/// The words of one member about a needed product. They are cleared when the product
+/// leaves the plan, is planned anew or goes with a sent trip.
 class ProductSay {
   const ProductSay({
     required this.by,

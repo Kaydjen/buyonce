@@ -61,13 +61,8 @@ class ListSnapshot {
     if (p.deleted) ...{'deleted': true, 'deletedAt': _time(p.deletedAt)},
     if (!p.need.isNone) 'need': amountToData(p.need),
     if (p.hasPhoto) 'photo': true,
-    if (p.say case final say?)
-      'say': {
-        'by': say.by,
-        'kind': say.kind.name,
-        if (say.text != null) 'text': say.text,
-        'at': _time(say.at),
-      },
+    if (p.say case final say?) 'say': _say(say),
+    if (p.reply case final reply?) 'reply': _say(reply),
   };
 
   static Product _parseProduct(Map m) => Product(
@@ -84,7 +79,15 @@ class ListSnapshot {
     need: amountFromData(m['need']),
     hasPhoto: m['photo'] == true,
     say: _parseSay(m['say']),
+    reply: _parseSay(m['reply']),
   );
+
+  static Map<String, Object?> _say(ProductSay say) => {
+    'by': say.by,
+    'kind': say.kind.name,
+    if (say.text != null) 'text': say.text,
+    'at': _time(say.at),
+  };
 
   static ProductSay? _parseSay(Object? m) => m is! Map
       ? null

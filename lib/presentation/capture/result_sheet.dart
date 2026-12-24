@@ -196,7 +196,7 @@ class _ResultSheetState extends ConsumerState<_ResultSheet> {
     final l10n = context.l10n;
     final view = rows.single;
     final note = view.lockedBy != null
-        ? l10n.boughtBy(_partner(view) ?? '')
+        ? l10n.markedBy(_partner(view) ?? '')
         : _shown!.toCatalog && view.inList
         ? l10n.inTheList
         : null;
@@ -390,7 +390,7 @@ class _ResultSheetState extends ConsumerState<_ResultSheet> {
       SheetTarget.plan,
     );
     final mark = button(
-      single || count == 0 ? l10n.markBought : l10n.markCountBought(count),
+      single || count == 0 ? l10n.mark : l10n.markCount(count),
       KitIcons.check,
       SheetTarget.planAndMark,
     );

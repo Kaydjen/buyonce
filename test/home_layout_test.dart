@@ -23,6 +23,12 @@ Product _product(String name, {String? by, SayKind? say, String? text}) =>
           : ProductSay(by: by ?? 'me', kind: say, text: text, at: _at),
     );
 
+/// Needed by [by], answered by [from].
+Product _replied(String name, String by, String from, SayKind kind) =>
+    _product(name, by: by).copyWith(
+      reply: ProductSay(by: from, kind: kind, at: _at),
+    );
+
 Trip _trip(String user, List<String> ids) => Trip(
   id: 'trip-$user',
   groupId: 'g',
@@ -128,10 +134,38 @@ void main() {
     expect([for (final r in layout.all) r.product.id], ['Milk', 'Eggs']);
     // Marked by both: my own row, not locked.
     expect(_groups(layout), ['stillToBuy : Bread']);
-    expect(layout.groups.single.rows.single.bought, isTrue);
+    expect(layout.groups.single.rows.single.marked, isTrue);
     expect(
       [for (final s in layout.strips) '${s.kind.name} ${s.userId} ${s.names}'],
-      ['bought oleh [Eggs]', 'shopping anna [Milk, Bread]'],
+      ['bought oleh [Eggs]', 'marked anna [Milk, Bread]'],
+    );
+  });
+
+  test('replies are grouped, "not bought" before "will buy"', () {
+    final layout = homeLayout(
+      ListState(
+        products: [
+          _replied('Milk', 'me', 'anna', SayKind.buy),
+          _replied('Eggs', 'me', 'anna', SayKind.missed),
+          _replied('Fish', 'anna', 'oleh', SayKind.missed),
+        ],
+      ),
+    );
+    expect(_groups(layout), [
+      'missed anna: Eggs',
+      'missed oleh: Fish',
+      'willBuy anna: Milk',
+    ]);
+    final news = homeNews(
+      ListState(products: [_replied('Eggs', 'me', 'anna', SayKind.missed)]),
+      {},
+    )!;
+    expect(
+      [news.kind, news.userIds],
+      [
+        NewsKind.missed,
+        ['anna'],
+      ],
     );
   });
 

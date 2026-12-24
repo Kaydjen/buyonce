@@ -17,7 +17,7 @@ import '../widgets/haptics.dart';
 import 'bell_card.dart';
 import 'home_notice.dart';
 
-/// Menu, camera and microphone, and on the right what can be sent.
+/// Menu, camera and microphone, and on the right the bell.
 class HomeBottomRow extends StatelessWidget {
   const HomeBottomRow({super.key, this.onDebugMenu});
 
@@ -34,7 +34,7 @@ class HomeBottomRow extends StatelessWidget {
       children: [
         _Quiet(child: _debugMenuHold(const _MenuTile())),
         const Expanded(child: Center(child: CaptureButtons())),
-        const _Quiet(child: SendTile()),
+        const _Quiet(child: BellTile()),
       ],
     ),
   );
@@ -82,24 +82,32 @@ class _MenuTile extends ConsumerWidget {
   }
 }
 
-enum _SendState { idle, send, bell }
+enum _TileState {
+  doneIdle,
+  done,
+  bellIdle,
+  bell;
 
-/// The arrow sends what is bought; with nothing bought, the bell tells the group
-/// about what was added to the plan; else the arrow waits, greyed.
-class SendTile extends ConsumerStatefulWidget {
-  const SendTile({super.key});
-
-  @override
-  ConsumerState<SendTile> createState() => _SendTileState();
+  bool get live => this == done || this == bell;
 }
 
-class _SendTileState extends ConsumerState<SendTile>
+/// With somebody to tell it is a bell, lit while there are marks of mine or products
+/// the group has not been told about. In a personal list, or alone in a group, it is a
+/// check that closes my marks, lit while there are any.
+class BellTile extends ConsumerStatefulWidget {
+  const BellTile({super.key});
+
+  @override
+  ConsumerState<BellTile> createState() => _BellTileState();
+}
+
+class _BellTileState extends ConsumerState<BellTile>
     with SingleTickerProviderStateMixin {
   late final _pop = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 340),
     // A phone with reduced animations would skip it, and with it the only hint
-    // that there is something to send.
+    // that there is something to tell.
     animationBehavior: AnimationBehavior.preserve,
     value: 1,
   );
@@ -121,7 +129,7 @@ class _SendTileState extends ConsumerState<SendTile>
       weight: 25,
     ),
   ]).animate(_pop);
-  _SendState? _shown;
+  _TileState? _shown;
 
   @override
   void dispose() {
@@ -129,18 +137,19 @@ class _SendTileState extends ConsumerState<SendTile>
     super.dispose();
   }
 
-  bool _personal = false;
+  /// Somebody else is in the group.
+  bool _partners = false;
 
   Future<void> _send() async {
     final l10n = context.l10n;
     final notices = ref.read(homeNoticeProvider.notifier);
-    final personal = _personal;
+    final partners = _partners;
     Haptics.send(context);
     final count = await ref.read(listViewModelProvider.notifier).notify();
     if (count > 0) {
       notices.show(
         HomeNotice(
-          personal ? l10n.doneCount(count) : l10n.tripSentCount(count),
+          partners ? l10n.tripSentCount(count) : l10n.doneCount(count),
         ),
       );
     }
@@ -150,32 +159,35 @@ class _SendTileState extends ConsumerState<SendTile>
     final l10n = context.l10n;
     final vm = ref.read(listViewModelProvider.notifier);
     final notices = ref.read(homeNoticeProvider.notifier);
-    // What the card names is what gets told, whatever changes while it is open.
-    final untold = ref.read(listViewModelProvider).requireValue.untold;
+    // What the card names is what gets told, whatever changes while it is open. With
+    // marks it speaks about them, else about what the group has not been told.
+    final state = ref.read(listViewModelProvider).requireValue;
+    final marked = state.myMarked;
+    final about = marked.isNotEmpty ? marked : state.untold;
     final choice = await showBellCard(
       context,
-      names: [for (final p in untold) p.name],
+      names: [for (final p in about) p.name],
+      marked: marked.isNotEmpty,
     );
     if (choice == null || !mounted) return;
-    final ids = [for (final p in untold) p.id];
-    if (choice.kind == SayKind.told) {
-      await vm.keepQuiet(ids);
-      notices.show(
-        HomeNotice(
-          l10n.notTold,
-          actionLabel: l10n.undo,
-          onAction: () => vm.undoQuiet(ids),
-          duration: HomeNotice.offerDuration,
-        ),
-      );
-      return;
+    final ids = [for (final p in about) p.id];
+    switch (choice.kind) {
+      case null:
+        await _send();
+      case SayKind.told:
+        await vm.keepQuiet(ids);
+        notices.show(
+          HomeNotice(
+            l10n.notTold,
+            actionLabel: l10n.undo,
+            onAction: () => vm.undoQuiet(ids),
+            duration: HomeNotice.offerDuration,
+          ),
+        );
+      case final kind:
+        final count = await vm.tell(kind, text: choice.text, productIds: ids);
+        if (count > 0) notices.show(HomeNotice(l10n.toldCount(count)));
     }
-    final count = await vm.tell(
-      choice.kind,
-      text: choice.text,
-      productIds: ids,
-    );
-    if (count > 0) notices.show(HomeNotice(l10n.toldCount(count)));
   }
 
   @override
@@ -186,9 +198,10 @@ class _SendTileState extends ConsumerState<SendTile>
         .value
         ?.where((g) => g.id == activeId)
         .firstOrNull;
-    _personal = group?.personal ?? false;
-    final partners = !_personal && (group?.memberIds.length ?? 0) > 1;
-    final (bought, untold) = ref.watch(
+    final partners =
+        !(group?.personal ?? false) && (group?.memberIds.length ?? 0) > 1;
+    _partners = partners;
+    final (marked, untold) = ref.watch(
       listViewModelProvider.select(
         (a) => (
           !a.isLoading && (a.value?.hasUnsent ?? false),
@@ -196,33 +209,27 @@ class _SendTileState extends ConsumerState<SendTile>
         ),
       ),
     );
-    final state = bought
-        ? _SendState.send
-        : untold && partners
-        ? _SendState.bell
-        : _SendState.idle;
+    final state = partners
+        ? (marked || untold ? _TileState.bell : _TileState.bellIdle)
+        : (marked ? _TileState.done : _TileState.doneIdle);
     // One pop whenever there is something new to do, not on the first frame.
-    if (_shown != null && _shown != state && state != _SendState.idle) {
+    if (_shown != null && _shown != state && state.live) {
       _pop.forward(from: 0);
     }
     _shown = state;
 
     final kit = context.kit;
-    final live = state != _SendState.idle;
-    final label = switch (state) {
-      _SendState.bell => context.l10n.tellTheGroup,
-      _ => _personal ? context.l10n.done : context.l10n.send,
-    };
+    final live = state.live;
     return ScaleTransition(
       scale: _scale,
       child: KitPressable(
-        key: const Key('sendTile'),
-        label: label,
+        key: const Key('bellTile'),
+        label: partners ? context.l10n.tellTheGroup : context.l10n.done,
         scale: 0.93,
         onTap: switch (state) {
-          _SendState.idle => null,
-          _SendState.send => _send,
-          _SendState.bell => _tell,
+          _TileState.bell => _tell,
+          _TileState.done => _send,
+          _TileState.bellIdle || _TileState.doneIdle => null,
         },
         builder: (context, pressed) => AnimatedContainer(
           duration: const Duration(milliseconds: 240),
@@ -235,28 +242,18 @@ class _SendTileState extends ConsumerState<SendTile>
             border: Border.all(color: live ? kit.cardBorder : kit.borderSoft),
             boxShadow: live ? kit.fabShadow : const [],
           ),
-          child: switch (state) {
-            _SendState.bell => KitIcon(
-              KitIcons.bell,
-              key: const Key('bellIcon'),
-              size: 20,
-              color: kit.accent,
-            ),
-            _SendState.send => KitIcon(
-              KitIcons.send,
-              key: const Key('sendIcon'),
-              size: 20,
-              color: kit.accent,
-              behind: kit.raised,
-            ),
-            _SendState.idle => KitIcon(
-              KitIcons.send,
-              key: const Key('sendIdleIcon'),
-              size: 20,
-              color: kit.sendIdle,
-              outline: true,
-            ),
-          },
+          child: KitIcon(
+            partners ? KitIcons.bell : KitIcons.check,
+            key: Key(switch (state) {
+              _TileState.bell => 'bellIcon',
+              _TileState.bellIdle => 'bellIdleIcon',
+              _TileState.done => 'checkIcon',
+              _TileState.doneIdle => 'checkIdleIcon',
+            }),
+            size: partners ? 24 : 20,
+            color: live ? kit.accent : kit.sendIdle,
+            outline: !live && partners,
+          ),
         ),
       ),
     );

@@ -1,7 +1,10 @@
 import 'package:buyonce/core/utils/result.dart';
+import 'package:buyonce/domain/models/group.dart';
 import 'package:buyonce/data/repositories/list_repository.dart';
+import 'package:buyonce/domain/models/notice.dart';
 import 'package:buyonce/domain/models/product.dart';
 import 'package:buyonce/domain/models/product_say.dart';
+import 'package:buyonce/domain/models/trip.dart';
 import 'package:buyonce/main.dart';
 import 'package:buyonce/presentation/home/home_screen.dart';
 import 'package:buyonce/presentation/kit/deck/card_deck.dart';
@@ -60,17 +63,98 @@ void main() {
     expect((await productOf(tester, 'Bread')).planned, isTrue);
   });
 
-  testWidgets('a tap marks, and the arrow sends what is bought', (
+  testWidgets('a tap marks, and the bell card sends what is bought', (
     tester,
   ) async {
     await pumpApp(tester);
-    expect(find.byKey(const Key('sendIdleIcon')), findsOneWidget);
+    expect(find.byKey(const Key('bellIdleIcon')), findsOneWidget);
 
     await tapAndSettle(tester, find.text('Milk'));
-    expect(find.byKey(const Key('sendIcon')), findsOneWidget);
+    expect(find.byKey(const Key('bellIcon')), findsOneWidget);
 
-    await tapAndSettle(tester, find.byKey(const Key('sendTile')));
-    expect(find.byKey(const Key('sendIdleIcon')), findsOneWidget);
+    await tapAndSettle(tester, find.byKey(const Key('bellTile')));
+    expect(find.text('Bought'), findsOneWidget);
+    expect(find.byKey(const Key('bellQuiet')), findsNothing);
+    await tapAndSettle(tester, find.text('Send'));
+    expect(find.byKey(const Key('bellIdleIcon')), findsOneWidget);
+    expect((await productOf(tester, 'Milk')).planned, isFalse);
+    final notices = await repoOf(tester).getNotices('partner');
+    expect((notices as Ok<List<Notice>>).value.last.kind, NoticeKind.bought);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('another choice of the bell card takes the marks off', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tapAndSettle(tester, find.text('Milk'));
+    await tapAndSettle(tester, find.byKey(const Key('bellTile')));
+    await tapAndSettle(tester, find.text('Not bought'));
+    await tapAndSettle(tester, find.text('Send'));
+
+    final milk = await productOf(tester, 'Milk');
+    expect(milk.planned, isTrue);
+    expect(milk.wordsFor('partner')!.kind, SayKind.missed);
+    final trips = await repoOf(tester).getOpenTrips();
+    expect([
+      for (final t in (trips as Ok<List<Trip>>).value) ...t.marks,
+    ], isEmpty);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('cancel leaves the bell card with nothing sent', (tester) async {
+    await pumpApp(tester);
+    await tapAndSettle(tester, find.text('Milk'));
+    await tapAndSettle(tester, find.byKey(const Key('bellTile')));
+    await tapAndSettle(tester, find.text('Cancel'));
+    expect(find.text('Tell the group'), findsNothing);
+    expect(find.byKey(const Key('bellIcon')), findsOneWidget);
+    expect((await productOf(tester, 'Milk')).planned, isTrue);
+  });
+
+  testWidgets('a personal list closes what is marked at one tap', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(HomeScreen)),
+    );
+    final created = await container
+        .read(groupsViewModelProvider.notifier)
+        .create('Cabin');
+    await tester.pumpAndSettle();
+    expect(created, isA<Ok<Group>>());
+    expect(find.byKey(const Key('checkIdleIcon')), findsOneWidget);
+
+    final repo = repoOf(tester);
+    await repo.addProduct('Salt', planned: true);
+    final salt = await productOf(tester, 'Salt');
+    await repo.toggleMark(salt.id, 'me');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('checkIcon')), findsOneWidget);
+
+    await tapAndSettle(tester, find.byKey(const Key('bellTile')));
+    expect(find.text('Tell the group'), findsNothing);
+    expect(find.byKey(const Key('checkIdleIcon')), findsOneWidget);
+    expect((await productOf(tester, 'Salt')).planned, isFalse);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('the bell card fits a small screen with large text', (
+    tester,
+  ) async {
+    tester.platformDispatcher.localesTestValue = [const Locale('uk')];
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await pumpApp(tester, size: const Size(360, 640));
+    await repoOf(tester).toggleMark((await productOf(tester, 'Milk')).id, 'me');
+    await tester.pumpAndSettle();
+    await tapAndSettle(tester, find.byKey(const Key('bellTile')));
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.text('Надіслати'));
+    await tester.pumpAndSettle();
+    expect(find.text('Надіслати').hitTestable(), findsOneWidget);
+    await tapAndSettle(tester, find.text('Надіслати'));
     expect((await productOf(tester, 'Milk')).planned, isFalse);
     await tester.pump(const Duration(seconds: 5));
   });
@@ -82,7 +166,7 @@ void main() {
     await tapAndSettle(tester, find.text('Milk'));
     await tester.pump(const Duration(hours: 3));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('sendIcon')), findsOneWidget);
+    expect(find.byKey(const Key('bellIcon')), findsOneWidget);
     expect((await productOf(tester, 'Milk')).planned, isTrue);
     final notices = await repoOf(tester).getNotices('partner');
     expect((notices as Ok).value, isEmpty);
@@ -107,7 +191,7 @@ void main() {
     );
   });
 
-  testWidgets('what the partner took is locked until Buy too', (tester) async {
+  testWidgets('what the partner took is locked until Mark too', (tester) async {
     await pumpApp(tester);
     final milk = await productOf(tester, 'Milk');
     await repoOf(tester).toggleMark(milk.id, 'partner');
@@ -118,23 +202,17 @@ void main() {
     await tester.drag(row, const Offset(150, 0));
     await tester.pumpAndSettle();
     await tapAndSettle(tester, row);
-    expect(find.text('Buy too'), findsOneWidget);
-    expect(find.byKey(const Key('sendIdleIcon')), findsOneWidget);
+    expect(find.text('Mark too'), findsOneWidget);
+    expect(find.byKey(const Key('bellIdleIcon')), findsOneWidget);
 
-    await tapAndSettle(tester, find.text('Buy too'));
-    expect(find.byKey(const Key('sendIcon')), findsOneWidget);
+    await tapAndSettle(tester, find.text('Mark too'));
+    expect(find.byKey(const Key('bellIcon')), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('the send button pops when the bell turns into the arrow', (
-    tester,
-  ) async {
+  testWidgets('the bell button pops when the bell lights up', (tester) async {
     await pumpApp(tester);
-    await turn(tester, DeckSide.left);
-    await tester.drag(find.text('Bread'), const Offset(150, 0));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('bellIcon')), findsOneWidget);
-    await turn(tester, DeckSide.right);
+    expect(find.byKey(const Key('bellIdleIcon')), findsOneWidget);
 
     await tester.tap(find.text('Milk'));
     var largest = 0.0;
@@ -145,7 +223,7 @@ void main() {
           .widget<ScaleTransition>(
             find
                 .ancestor(
-                  of: find.byKey(const Key('sendTile')),
+                  of: find.byKey(const Key('bellTile')),
                   matching: find.byType(ScaleTransition),
                 )
                 .first,
@@ -155,7 +233,7 @@ void main() {
       if (scale > largest) largest = scale;
       if (scale > 1.05) grownFrames++;
     }
-    expect(find.byKey(const Key('sendIcon')), findsOneWidget);
+    expect(find.byKey(const Key('bellIcon')), findsOneWidget);
     expect(largest, greaterThan(1.1));
     // Long enough to be seen.
     expect(grownFrames, greaterThan(6));
@@ -186,7 +264,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('bellIcon')), findsOneWidget);
-    await tapAndSettle(tester, find.byKey(const Key('sendTile')));
+    await tapAndSettle(tester, find.byKey(const Key('bellTile')));
     expect(find.text('Tell the group'), findsOneWidget);
     await tapAndSettle(tester, find.text('Send'));
 
@@ -204,12 +282,12 @@ void main() {
     await tester.pumpAndSettle();
     final bell = find.byKey(const Key('bellIcon'));
 
-    await tapAndSettle(tester, find.byKey(const Key('sendTile')));
+    await tapAndSettle(tester, find.byKey(const Key('bellTile')));
     await tester.tapAt(const Offset(5, 5)); // beside the card: nothing changes
     await tester.pumpAndSettle();
     expect(bell, findsOneWidget);
 
-    await tapAndSettle(tester, find.byKey(const Key('sendTile')));
+    await tapAndSettle(tester, find.byKey(const Key('bellTile')));
     await tapAndSettle(tester, find.byKey(const Key('bellQuiet')));
     expect(bell, findsNothing);
     await tapAndSettle(tester, find.text('Undo'));
@@ -247,7 +325,7 @@ void main() {
       await tester.drag(find.text('Bread'), const Offset(150, 0));
       await tester.pumpAndSettle();
       await turn(tester, DeckSide.right);
-      await tapAndSettle(tester, find.byKey(const Key('sendTile')));
+      await tapAndSettle(tester, find.byKey(const Key('bellTile')));
       expect(find.byKey(const Key('bellIcon')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

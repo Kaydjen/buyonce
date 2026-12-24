@@ -45,8 +45,6 @@ abstract class ListService {
   /// False while the service cannot reach the server; true at the start.
   Stream<bool> get online;
 
-  Future<Result<DateTime?>> getAskedAt(String groupId, String userId);
-
   Future<Result<List<Product>>> getProducts(String groupId);
 
   /// A new product; `usage` starts at 0 whatever the model says.
@@ -125,14 +123,17 @@ abstract class ListService {
     bool quiet = false,
   });
 
-  /// The bell: writes [say] on the products and remembers when [userId] told the
-  /// group, in one write, then tells [notify] (the notices are the server's, see
-  /// [closeTrip]).
+  /// The bell, in one write: saves [products] as they are now, each with [say] on it
+  /// (in `say` on a product [userId] plans, else in `reply`; written even when the words
+  /// repeat), saves [changedTrip], the user's trip without the marks told about, and
+  /// remembers when [userId] told the group. Then tells [notify] (the notices are the
+  /// server's, see [closeTrip]).
   Future<Result<void>> tell(
     String groupId,
     String userId,
-    List<String> productIds,
+    List<Product> products,
     ProductSay say, {
+    Trip? changedTrip,
     required List<String> notify,
   });
 

@@ -11,27 +11,34 @@ import '../kit/kit_switches.dart';
 /// The longest own phrase the group can be told.
 const maxOwnPhrase = 120;
 
-typedef BellChoice = ({SayKind kind, String? text});
+/// A null kind is "bought".
+typedef BellChoice = ({SayKind? kind, String? text});
 
-/// The card of the bell: one choice for all of [names]; [SayKind.told] is "don't tell".
-/// Null when left (a tap beside the card or the system back): the bell stays.
+/// The card of the bell: one choice for all of [names]. With [marked] they are my
+/// marks, so "bought" and "not bought" are offered too, "bought" chosen at the start;
+/// else [SayKind.told] is "don't tell". Null when left (`Cancel`, a tap beside the
+/// card or the system back): the bell stays.
 Future<BellChoice?> showBellCard(
   BuildContext context, {
   required List<String> names,
-}) =>
-    showKitDialog<BellChoice>(context, builder: (_) => _BellCard(names: names));
+  required bool marked,
+}) => showKitDialog<BellChoice>(
+  context,
+  builder: (_) => _BellCard(names: names, marked: marked),
+);
 
 class _BellCard extends StatefulWidget {
-  const _BellCard({required this.names});
+  const _BellCard({required this.names, required this.marked});
 
   final List<String> names;
+  final bool marked;
 
   @override
   State<_BellCard> createState() => _BellCardState();
 }
 
 class _BellCardState extends State<_BellCard> {
-  var _kind = SayKind.ask;
+  late SayKind? _kind = widget.marked ? null : SayKind.ask;
   String? _own;
 
   Future<void> _enterOwn() async {
@@ -68,11 +75,17 @@ class _BellCardState extends State<_BellCard> {
               widget.names.join(', '),
             ),
           ),
-          KitTrackSwitch<SayKind>(
+          KitTrackSwitch<SayKind?>(
             axis: Axis.vertical,
             segments: [
+              if (widget.marked) ...[
+                KitSegment(value: null, label: l10n.sayBought),
+                KitSegment(value: SayKind.missed, label: l10n.sayNotBought),
+                KitSegment(value: SayKind.buy, label: l10n.sayIWillBuy),
+              ],
               KitSegment(value: SayKind.ask, label: l10n.sayPleaseBuy),
-              KitSegment(value: SayKind.buy, label: l10n.sayIWillBuy),
+              if (!widget.marked)
+                KitSegment(value: SayKind.buy, label: l10n.sayIWillBuy),
               KitSegment(value: SayKind.sale, label: l10n.sayBuyOnSale),
               if (_own case final own?)
                 KitSegment(value: SayKind.text, label: own),
@@ -82,14 +95,21 @@ class _BellCardState extends State<_BellCard> {
             quietLabel: l10n.enterMyOwn,
             onQuiet: _enterOwn,
           ),
+          if (!widget.marked) ...[
+            const SizedBox(height: 6),
+            KitButton(
+              key: const Key('bellQuiet'),
+              label: l10n.dontTell,
+              onTap: () =>
+                  Navigator.of(context)
+                      .pop<BellChoice>((kind: SayKind.told, text: null)),
+            ),
+          ],
         ],
       ),
       sideAction: KitButton(
-        key: const Key('bellQuiet'),
-        label: l10n.dontTell,
-        onTap: () =>
-            Navigator.of(context)
-                .pop<BellChoice>((kind: SayKind.told, text: null)),
+        label: l10n.cancel,
+        onTap: () => Navigator.of(context).pop(),
       ),
       actions: [
         KitButton(

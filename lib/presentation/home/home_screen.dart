@@ -108,16 +108,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       final l10n = context.l10n;
       _notices.show(
         HomeNotice(
-          l10n.alreadyTookIt(_nameOf(other)),
-          actionLabel: l10n.buyToo,
-          onAction: () => vm.buyToo(row.product),
+          l10n.markedIt(_nameOf(other)),
+          actionLabel: l10n.markToo,
+          onAction: () => vm.markToo(row.product),
           duration: HomeNotice.offerDuration,
         ),
       );
       return;
     }
     Haptics.tick(context);
-    _vm.toggleBought(row.product);
+    _vm.toggleMark(row.product);
   }
 
   void _swiped(DeckSide side, String id) {

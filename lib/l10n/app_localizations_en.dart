@@ -164,9 +164,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get couldntSave => 'Couldn\'t save, try again';
 
   @override
-  String get send => 'Send';
-
-  @override
   String get done => 'Done';
 
   @override
@@ -490,15 +487,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get groupYouWillBuy => 'You will buy';
 
   @override
-  String get groupStillToBuy => 'Still to buy';
-
-  @override
-  String stripShopping(String name) {
-    return '$name is shopping, already took';
+  String groupDidNotBuy(String name) {
+    return '$name didn\'t buy';
   }
 
   @override
-  String get stripYouTook => 'You already took';
+  String get groupStillToBuy => 'Still to buy';
+
+  @override
+  String stripMarked(String name) {
+    return '$name marked';
+  }
+
+  @override
+  String get stripYouMarked => 'You marked';
 
   @override
   String stripBought(String name) {
@@ -509,12 +511,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hide => 'Hide';
 
   @override
-  String alreadyTookIt(String name) {
-    return '$name already took it';
+  String markedIt(String name) {
+    return '$name marked it';
   }
 
   @override
-  String get buyToo => 'Buy too';
+  String get markToo => 'Mark too';
 
   @override
   String get tellTheGroup => 'Tell the group';
@@ -529,6 +531,12 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0: $names';
   }
+
+  @override
+  String get sayBought => 'Bought';
+
+  @override
+  String get sayNotBought => 'Not bought';
 
   @override
   String get sayPleaseBuy => 'Please buy';
@@ -679,19 +687,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get markBought => 'Mark as bought';
+  String get mark => 'Mark';
 
   @override
-  String markCountBought(int n) {
-    return 'Mark $n as bought';
+  String markCount(int n) {
+    return 'Mark $n';
   }
 
   @override
   String get answerNo => 'No';
 
   @override
-  String boughtBy(String name) {
-    return 'Bought by $name';
+  String markedBy(String name) {
+    return 'Marked by $name';
   }
 
   @override
@@ -740,7 +748,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get showPlan => 'Show Plan';
 
   @override
-  String get rowBought => 'Bought';
+  String get rowMarked => 'Marked';
 
   @override
   String get noTemplates => 'No templates yet';

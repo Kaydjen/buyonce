@@ -144,7 +144,7 @@ void main() {
 
       await _tap(tester, find.text('Yes'));
       expect(find.text('Selected · 3'), findsOneWidget);
-      await _tap(tester, find.text('Mark 3 as bought'));
+      await _tap(tester, find.text('Mark 3'));
       expect((await rig.product('Bread'))!.planned, isTrue);
       expect(await rig.product('Loaf'), isNull);
       // The confirmed pair is remembered for the group.
@@ -169,7 +169,7 @@ void main() {
     await tester.pumpAndSettle();
     await rig.say(tester);
 
-    expect(find.textContaining('Bought by'), findsOneWidget);
+    expect(find.textContaining('Marked by'), findsOneWidget);
     expect(find.text('Add 1 to plan'), findsOneWidget);
     await tester.drag(find.textContaining('Milk'), const Offset(200, 0));
     await tester.pumpAndSettle();
