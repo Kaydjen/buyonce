@@ -221,13 +221,11 @@ class ListRepository {
             ) -
             1;
         saved = await _service.updateProduct(
-          existing.copyWith(
-            deleted: false,
-            position: top,
-            planned: true,
-            plannedBy: userId,
-            plannedAt: DateTime.now(),
-          ),
+          _planned(
+            existing,
+            userId,
+            DateTime.now(),
+          ).copyWith(deleted: false, position: top),
         );
       } else if (existing.planned) {
         continue;
@@ -253,6 +251,21 @@ class ListRepository {
   /// The position above every product, the archived ones included.
   static double _top(List<Product> products) =>
       products.fold(0.0, (m, p) => p.position < m ? p.position : m);
+
+  /// [product] as [userId] puts it into the plan. What they told the group before
+  /// belongs to the earlier planning: it becomes "told", so old words do not come back
+  /// as a new message and the bell stays quiet about it.
+  static Product _planned(Product product, String userId, DateTime now) {
+    final say = product.say;
+    return product.copyWith(
+      planned: true,
+      plannedBy: userId,
+      plannedAt: now,
+      say: say != null && say.by == userId && say.kind != SayKind.told
+          ? ProductSay(by: userId, kind: SayKind.told, at: now)
+          : null,
+    );
+  }
 
   /// [product] as it leaves the plan by the hand of [userId]. Need stays. A "will buy"
   /// does not survive: the author's own becomes "told" (the group knows), another
@@ -329,11 +342,7 @@ class ListRepository {
         ? _unplanned(current, userId)
         : current.planned
         ? current
-        : current.copyWith(
-            planned: true,
-            plannedBy: userId,
-            plannedAt: DateTime.now(),
-          );
+        : _planned(current, userId, DateTime.now());
     return onTop ? next.copyWith(position: _top(all) - 1) : next;
   });
 
@@ -349,7 +358,7 @@ class ListRepository {
         return _service.updateProducts([
           for (final id in plan.productIds)
             if (byId[id] case final p? when !p.planned && !p.deleted)
-              p.copyWith(planned: true, plannedBy: userId, plannedAt: now),
+              _planned(p, userId, now),
         ]);
       });
 
@@ -763,12 +772,10 @@ class ListRepository {
         added++;
       } else {
         final plans = planning && !before.planned;
-        after = before.copyWith(
+        after = (plans ? _planned(before, userId, now) : before).copyWith(
           deleted: false,
           position: position,
           planned: planning || (!before.deleted && before.planned),
-          plannedBy: plans ? userId : null,
-          plannedAt: plans ? now : null,
           need: line.amount.isNone ? null : line.amount,
         );
         productChanged =

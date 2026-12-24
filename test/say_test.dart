@@ -3,6 +3,7 @@ import 'package:buyonce/data/repositories/list_repository.dart';
 import 'package:buyonce/data/services/firebase_list_service.dart';
 import 'package:buyonce/data/services/list_snapshot.dart';
 import 'package:buyonce/domain/models/notice.dart';
+import 'package:buyonce/domain/models/plan.dart';
 import 'package:buyonce/domain/models/product.dart';
 import 'package:buyonce/domain/models/product_say.dart';
 import 'package:buyonce/presentation/view_models/list/list_state.dart';
@@ -132,6 +133,39 @@ void main() {
       final repo = newRepo();
       await repo.setPlanned(await told(repo, SayKind.ask), false, 'partner');
       expect((await product(repo, 'Bread')).say!.kind, SayKind.ask);
+    });
+
+    for (final kind in [SayKind.ask, SayKind.sale, SayKind.text, SayKind.buy]) {
+      test(
+        'an old "${kind.name}" does not come back with the product',
+        () async {
+          final repo = newRepo();
+          final text = kind == SayKind.text ? 'on the way' : null;
+          await repo.setPlanned(
+            await told(repo, kind, text: text),
+            false,
+            'me',
+          );
+          await repo.setPlanned(await product(repo, 'Bread'), true, 'me');
+          final bread = await product(repo, 'Bread');
+          expect(bread.planned, isTrue);
+          expect(bread.shownSay!.kind, SayKind.told);
+        },
+      );
+    }
+
+    test('a plan put back does not bring old words back', () async {
+      final repo = newRepo();
+      final bread = await told(repo, SayKind.ask);
+      await repo.setPlanned(bread, false, 'partner');
+      final plan = Plan(
+        id: 'x',
+        groupId: bread.groupId,
+        productIds: [bread.id],
+        createdAt: at,
+      );
+      await repo.applyPlan(plan, 'me');
+      expect((await product(repo, 'Bread')).shownSay!.kind, SayKind.told);
     });
 
     test('it is shown only under the member who made it needed', () async {
