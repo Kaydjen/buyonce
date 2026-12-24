@@ -106,4 +106,13 @@ test('ask: one notice set per askedAt, the member document keeps the answer', as
   assert.equal(notices[0].say, 'text');
   assert.equal(notices[0].text, 'on the way home');
   assert.equal(notices[0].toUserId, 'wk-bob');
+
+  // Bought: the ask is found by the query, read, and its push replaced.
+  const [ask] = await api.listDocs(`${G2}/notices`);
+  assert.equal(pushes[0].tag, ask.id);
+  await put(`${G2}/trips/t1`, { userId: 'wk-alice', open: false, sentAt: new Date(), marks: { p1: new Date() } });
+  assert.equal((await processTrip(api, await read(`${G2}/trips/t1`))).status, 'sent');
+  assert.equal(pushes[1].tag, ask.id);
+  assert.equal((await read(ask.path)).fields.seen, true);
+  assert.deepEqual(await api.openAsks(G2), []);
 });

@@ -91,6 +91,11 @@ function world({ marks = ['p1', 'p2'], extra = {} } = {}) {
     async getDocs(paths) {
       return new Map(paths.filter((p) => docs.has(p)).map((p) => [p, docs.get(p)]));
     },
+    async openAsks(group) {
+      return [...docs.values()].filter(
+        (d) => d.path.startsWith(`${group}/notices/`) && d.fields.kind === 'needed' && !d.fields.seen,
+      );
+    },
     async commit(ops) {
       log.commits.push(ops);
     },
@@ -197,6 +202,46 @@ test('send clears the amount and the words of every product of the trip, planned
   assert.equal(p2.set, undefined);
 });
 
+test('a product planned again after the send keeps its new plan, amount and words', async () => {
+  const w = world();
+  const sentAt = w.trip().fields.sentAt;
+  Object.assign(w.docs.get(`${G}/products/p1`).fields, {
+    plannedAt: new Date(+sentAt + 1000), need: { count: 2 }, say: { by: 'bob', kind: 'ask', at: new Date() },
+  });
+  await processTrip(w.api, w.trip());
+  const p1 = w.log.commits[0].find((o) => o.path.endsWith('products/p1'));
+  assert.equal(p1.set, undefined);
+  assert.equal(p1.remove, undefined);
+  assert.deepEqual(p1.increment, { usage: 1 });
+});
+
+test('the push of a purchase takes the place of the asks it settles', async () => {
+  const w = world();
+  const ask = (id, fromUserId, toUserId, productIds) =>
+    w.docs.set(`${G}/notices/${id}`, {
+      path: `${G}/notices/${id}`, id, updateTime: 't0', fields: { kind: 'needed', seen: false, fromUserId, toUserId, productIds },
+    });
+  w.docs.set(`${G}/products/p3`, { path: `${G}/products/p3`, id: 'p3', fields: { name: 'Tea', planned: true, plannedBy: 'alice' } });
+  w.docs.set(`${G}/products/p4`, { path: `${G}/products/p4`, id: 'p4', fields: { name: 'Jam', planned: false } });
+  ask('a1', 'alice', 'bob', ['p1']);
+  ask('a2', 'alice', 'bob', ['p2', 'p4', 'gone']); // bought, out of the plan, deleted
+  ask('a3', 'alice', 'bob', ['p1', 'p3']); // the tea is still to buy
+  ask('a4', 'alice', 'carl', ['p1']);
+  await processTrip(w.api, w.trip());
+  assert.equal(w.log.pushes[0].tag, 'a1');
+  assert.equal(w.log.pushes[0].data.clears, 'a2');
+  const seen = w.log.commits.flat().filter((o) => o.set?.seen === true).map((o) => o.path.split('/').pop());
+  assert.deepEqual(seen, ['a1', 'a2', 'a4']);
+});
+
+test('a failed look at the asks does not stop the send', async () => {
+  const w = world();
+  w.api.openAsks = async () => { throw new Error('down'); };
+  assert.deepEqual(await processTrip(w.api, w.trip()), { status: 'sent', pushed: 1 });
+  assert.equal(w.log.pushes[0].tag, 't1');
+  assert.equal(w.log.pushes[0].data.clears, undefined);
+});
+
 // ---- /send authorisation ----
 
 const jwt = (sub) => `h.${btoa(JSON.stringify({ sub })).replace(/=+$/, '')}.s`;
@@ -246,6 +291,7 @@ test('ask: notices and a push for products the caller planned, not of others', a
   assert.equal(ops[1].set.say, 'ask'); // an older app writes no `say`
   assert.equal(ops[1].set.text, undefined);
   assert.equal(w.log.pushes[0].title, 'Alice asks to buy');
+  assert.equal(w.log.pushes[0].tag, ops[1].path.split('/').pop());
   assert.equal(w.log.pushes[0].body, 'Milk');
 });
 

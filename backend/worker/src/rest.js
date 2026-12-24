@@ -91,12 +91,30 @@ export function createApi(env, fetchFn = fetch) {
       return rows.filter((r) => r.document).map((r) => decodeDoc(r.document));
     },
 
-    async push({ token, title, body, data }) {
+    /// Equal filters only: the automatic single-field indexes are enough.
+    async openAsks(groupPath) {
+      const is = (fieldPath, value) => ({ fieldFilter: { field: { fieldPath }, op: 'EQUAL', value } });
+      const rows = await call('POST', `${url}/${groupPath}:runQuery`, {
+        structuredQuery: {
+          from: [{ collectionId: 'notices' }],
+          where: {
+            compositeFilter: {
+              op: 'AND',
+              filters: [is('kind', { stringValue: 'needed' }), is('seen', { booleanValue: false })],
+            },
+          },
+          limit: 50,
+        },
+      });
+      return rows.filter((r) => r.document).map((r) => decodeDoc(r.document));
+    },
+
+    async push({ token, title, body, data, tag }) {
       const res = await fetchFn(`https://fcm.googleapis.com/v1/projects/${project}/messages:send`, {
         method: 'POST',
         headers: await headers(),
         body: JSON.stringify({
-          message: { token, notification: { title, body }, data, android: { priority: 'HIGH' } },
+          message: { token, notification: { title, body }, data, android: { priority: 'HIGH', ...(tag ? { notification: { tag } } : {}) } },
         }),
       });
       if (res.ok) return 'ok';

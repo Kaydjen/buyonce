@@ -104,6 +104,26 @@ export function commonSay(products, userId) {
   return !first || first.n === second?.n ? ASK : first.say;
 }
 
+/// The product was put into the plan again after the trip was sent: a new wish, which the
+/// late part of the send must not touch.
+const plannedSince = (product, sentAt) =>
+  sentAt instanceof Date
+  && product.fields.planned === true
+  && product.fields.plannedAt instanceof Date
+  && product.fields.plannedAt > sentAt;
+
+/// Which of the unread asks (`kind` needed) have nothing left to buy: each product was
+/// bought in this trip or is not in its author's plan any more. `products`: Map id ->
+/// decoded product doc, only those that exist.
+export function settledAsks(asks, boughtIds, products) {
+  const bought = new Set(boughtIds);
+  const open = (ask, id) => {
+    const p = products.get(id);
+    return !bought.has(id) && p?.fields.planned === true && p.fields.plannedBy === ask.fields.fromUserId;
+  };
+  return asks.filter((ask) => !(ask.fields.productIds ?? []).some((id) => open(ask, id)));
+}
+
 /// What finalizing a closed (or due) trip writes, as ops for `opToWrite`.
 ///   trip: decoded trip doc ({path, updateTime, fields}); updateTime is the claimed one.
 ///   products: Map productId -> decoded product doc, only those that exist.
@@ -120,13 +140,16 @@ export function finalizeOps({ trip, groupPath, products, recipients, now, notice
   ];
   for (const id of productIds) {
     const p = products.get(id);
-    const planned = p.fields.planned === true;
+    const again = plannedSince(p, trip.fields.sentAt);
+    const planned = p.fields.planned === true && !again;
     // A bought product keeps no wish: its amount and what was said about it go, planned
     // or not.
-    const remove = [
-      ...(planned ? ['plannedBy', 'plannedAt'] : []),
-      ...['need', 'say'].filter((f) => p.fields[f] !== undefined),
-    ];
+    const remove = again
+      ? []
+      : [
+          ...(planned ? ['plannedBy', 'plannedAt'] : []),
+          ...['need', 'say'].filter((f) => p.fields[f] !== undefined),
+        ];
     ops.push({
       path: `${groupPath}/products/${id}`,
       ...(planned ? { set: { planned: false } } : {}),
