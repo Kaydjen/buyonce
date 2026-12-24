@@ -262,6 +262,8 @@
   "message": "Message",
   "enterMessage": "Enter a message",
   "tellSend": "Send",
+  "dontTell": "Don't tell",
+  "notTold": "Nobody is notified",
   "toldCount": "Notified: {n}",
   "@toldCount": {"placeholders": {"n": {"type": "int"}}},
   "tripSentCount": "Sent: {n}",

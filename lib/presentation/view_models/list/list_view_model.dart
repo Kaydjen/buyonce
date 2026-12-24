@@ -313,6 +313,17 @@ class ListViewModel extends AsyncNotifier<ListState> {
     return count;
   }
 
+  /// The bell answered with "don't tell" (see [ListRepository.keepQuiet]).
+  Future<void> keepQuiet(List<String> productIds) {
+    final userId = ref.read(currentUserIdProvider);
+    return _apply((repo) => repo.keepQuiet(userId, productIds));
+  }
+
+  Future<void> undoQuiet(List<String> productIds) {
+    final userId = ref.read(currentUserIdProvider);
+    return _apply((repo) => repo.undoQuiet(userId, productIds));
+  }
+
   /// Puts [product] into the plan (on top with [onTop]) or takes it out. A product only
   /// the partner has marked is locked.
   Future<void> setPlanned(

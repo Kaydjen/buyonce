@@ -13,7 +13,8 @@ const maxOwnPhrase = 120;
 
 typedef BellChoice = ({SayKind kind, String? text});
 
-/// The card of the bell: one choice for all of [names]. Null when left.
+/// The card of the bell: one choice for all of [names]; [SayKind.told] is "don't tell".
+/// Null when left (a tap beside the card or the system back): the bell stays.
 Future<BellChoice?> showBellCard(
   BuildContext context, {
   required List<String> names,
@@ -84,8 +85,11 @@ class _BellCardState extends State<_BellCard> {
         ],
       ),
       sideAction: KitButton(
-        label: l10n.cancel,
-        onTap: () => Navigator.of(context).pop(),
+        key: const Key('bellQuiet'),
+        label: l10n.dontTell,
+        onTap: () =>
+            Navigator.of(context)
+                .pop<BellChoice>((kind: SayKind.told, text: null)),
       ),
       actions: [
         KitButton(

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/kit_tokens.dart';
+import '../../domain/models/product_say.dart';
 import '../../l10n/l10n.dart';
 import '../capture/capture_buttons.dart';
 import '../kit/kit_buttons.dart';
@@ -156,10 +157,23 @@ class _SendTileState extends ConsumerState<SendTile>
       names: [for (final p in untold) p.name],
     );
     if (choice == null || !mounted) return;
+    final ids = [for (final p in untold) p.id];
+    if (choice.kind == SayKind.told) {
+      await vm.keepQuiet(ids);
+      notices.show(
+        HomeNotice(
+          l10n.notTold,
+          actionLabel: l10n.undo,
+          onAction: () => vm.undoQuiet(ids),
+          duration: HomeNotice.offerDuration,
+        ),
+      );
+      return;
+    }
     final count = await vm.tell(
       choice.kind,
       text: choice.text,
-      productIds: [for (final p in untold) p.id],
+      productIds: ids,
     );
     if (count > 0) notices.show(HomeNotice(l10n.toldCount(count)));
   }

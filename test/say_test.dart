@@ -5,6 +5,7 @@ import 'package:buyonce/data/services/list_snapshot.dart';
 import 'package:buyonce/domain/models/notice.dart';
 import 'package:buyonce/domain/models/product.dart';
 import 'package:buyonce/domain/models/product_say.dart';
+import 'package:buyonce/presentation/view_models/list/list_state.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -139,6 +140,41 @@ void main() {
       await repo.setPlanned(await product(repo, 'Bread'), true, 'partner');
       expect((await product(repo, 'Bread')).shownSay, isNull);
     });
+
+    test(
+      '"don\'t tell" quiets the bell, tells nobody, and can be undone',
+      () async {
+        final repo = newRepo();
+        await repo.setPlanned(await product(repo, 'Bread'), true, 'me');
+        final id = (await product(repo, 'Bread')).id;
+        Future<List<String>> untold() async => [
+          for (final p in ListState(
+            products: ((await repo.getProducts()) as Ok<List<Product>>).value,
+          ).untold)
+            p.id,
+        ];
+        Future<int> notices() async => ((await repo.getNotices(
+          'partner',
+        )) as Ok<List<Notice>>).value.length;
+        final before = await notices();
+        expect(await untold(), contains(id));
+
+        await repo.keepQuiet('me', [id]);
+        expect(await untold(), isNot(contains(id)));
+        expect((await product(repo, 'Bread')).say!.kind, SayKind.told);
+        expect(await notices(), before);
+
+        await repo.undoQuiet('me', [id]);
+        expect(await untold(), contains(id));
+
+        // Sent and needed again: a new wish, the bell asks again.
+        await repo.keepQuiet('me', [id]);
+        await repo.toggleMark(id, 'me');
+        await repo.sendTrip('me');
+        await repo.setPlanned(await product(repo, 'Bread'), true, 'me');
+        expect(await untold(), contains(id));
+      },
+    );
 
     test('a send clears it, planned or not', () async {
       final repo = newRepo();

@@ -1046,6 +1046,18 @@ abstract class AppLocalizations {
   /// **'Send'**
   String get tellSend;
 
+  /// No description provided for @dontTell.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t tell'**
+  String get dontTell;
+
+  /// No description provided for @notTold.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody is notified'**
+  String get notTold;
+
   /// No description provided for @toldCount.
   ///
   /// In en, this message translates to:

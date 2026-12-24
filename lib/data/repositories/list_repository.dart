@@ -565,6 +565,37 @@ class ListRepository {
     return Ok(ids.length);
   }
 
+  /// The bell answered with "don't tell": [productIds] count as told, so it stops
+  /// asking about them. Nobody is notified and no words are shown.
+  Future<Result<void>> keepQuiet(String userId, List<String> productIds) =>
+      _service.getProducts(groupId).andThen((products) {
+        final now = DateTime.now();
+        return _service.updateProducts([
+          for (final p in products)
+            if (productIds.contains(p.id) &&
+                p.planned &&
+                p.plannedBy == userId &&
+                p.say?.by != userId)
+              p.copyWith(
+                say: ProductSay(by: userId, kind: SayKind.told, at: now),
+              ),
+        ]);
+      });
+
+  /// Undo of [keepQuiet]: the bell asks about [productIds] again.
+  Future<Result<void>> undoQuiet(String userId, List<String> productIds) =>
+      _service
+          .getProducts(groupId)
+          .andThen(
+            (products) => _service.updateProducts([
+              for (final p in products)
+                if (productIds.contains(p.id) &&
+                    p.say?.by == userId &&
+                    p.say?.kind == SayKind.told)
+                  p.copyWith(clearSay: true),
+            ]),
+          );
+
   /// [tell] with [SayKind.ask].
   Future<Result<int>> ask(String userId, List<String> productIds) =>
       tell(userId, productIds, SayKind.ask);

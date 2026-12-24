@@ -195,6 +195,28 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('the bell can be sent away without telling, with Undo', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await turn(tester, DeckSide.left);
+    await tester.drag(find.text('Bread'), const Offset(150, 0));
+    await tester.pumpAndSettle();
+    final bell = find.byKey(const Key('bellIcon'));
+
+    await tapAndSettle(tester, find.byKey(const Key('sendTile')));
+    await tester.tapAt(const Offset(5, 5)); // beside the card: nothing changes
+    await tester.pumpAndSettle();
+    expect(bell, findsOneWidget);
+
+    await tapAndSettle(tester, find.byKey(const Key('sendTile')));
+    await tapAndSettle(tester, find.byKey(const Key('bellQuiet')));
+    expect(bell, findsNothing);
+    await tapAndSettle(tester, find.text('Undo'));
+    expect(bell, findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('news in the plan is noted over All until the plan is opened', (
     tester,
   ) async {

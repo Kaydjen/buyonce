@@ -549,6 +549,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tellSend => 'Send';
 
   @override
+  String get dontTell => 'Don\'t tell';
+
+  @override
+  String get notTold => 'Nobody is notified';
+
+  @override
   String toldCount(int n) {
     return 'Notified: $n';
   }

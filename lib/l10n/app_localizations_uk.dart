@@ -550,6 +550,12 @@ class AppLocalizationsUk extends AppLocalizations {
   String get tellSend => 'Надіслати';
 
   @override
+  String get dontTell => 'Не повідомляти';
+
+  @override
+  String get notTold => 'Нікого не повідомлено';
+
+  @override
   String toldCount(int n) {
     return 'Повідомлено: $n';
   }
