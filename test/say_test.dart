@@ -137,7 +137,7 @@ void main() {
 
     for (final kind in [SayKind.ask, SayKind.sale, SayKind.text, SayKind.buy]) {
       test(
-        'an old "${kind.name}" does not come back with the product',
+        'put back after "${kind.name}": no old words, the bell asks again',
         () async {
           final repo = newRepo();
           final text = kind == SayKind.text ? 'on the way' : null;
@@ -146,10 +146,16 @@ void main() {
             false,
             'me',
           );
+          // The bell compares two clock readings; they must differ.
+          await Future<void>.delayed(const Duration(milliseconds: 20));
           await repo.setPlanned(await product(repo, 'Bread'), true, 'me');
           final bread = await product(repo, 'Bread');
-          expect(bread.planned, isTrue);
-          expect(bread.shownSay!.kind, SayKind.told);
+          expect(bread.say, isNull);
+          final state = ListState(
+            products: [bread],
+            askedAt: ((await repo.getAskedAt('me')) as Ok<DateTime?>).value,
+          );
+          expect(state.untold, [bread]);
         },
       );
     }
@@ -165,7 +171,8 @@ void main() {
         createdAt: at,
       );
       await repo.applyPlan(plan, 'me');
-      expect((await product(repo, 'Bread')).shownSay!.kind, SayKind.told);
+      final back = await product(repo, 'Bread');
+      expect([back.planned, back.say], [true, null]);
     });
 
     test('it is shown only under the member who made it needed', () async {

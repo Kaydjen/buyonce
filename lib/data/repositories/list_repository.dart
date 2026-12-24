@@ -252,20 +252,15 @@ class ListRepository {
   static double _top(List<Product> products) =>
       products.fold(0.0, (m, p) => p.position < m ? p.position : m);
 
-  /// [product] as [userId] puts it into the plan. What they told the group before
-  /// belongs to the earlier planning: it becomes "told", so old words do not come back
-  /// as a new message and the bell stays quiet about it.
-  static Product _planned(Product product, String userId, DateTime now) {
-    final say = product.say;
-    return product.copyWith(
-      planned: true,
-      plannedBy: userId,
-      plannedAt: now,
-      say: say != null && say.by == userId && say.kind != SayKind.told
-          ? ProductSay(by: userId, kind: SayKind.told, at: now)
-          : null,
-    );
-  }
+  /// [product] as [userId] puts it into the plan: a new wish. What was told about it
+  /// before is over, so old words do not come back and the bell asks about it again.
+  static Product _planned(Product product, String userId, DateTime now) =>
+      product.copyWith(
+        planned: true,
+        plannedBy: userId,
+        plannedAt: now,
+        clearSay: true,
+      );
 
   /// [product] as it leaves the plan by the hand of [userId]. Need stays. A "will buy"
   /// does not survive: the author's own becomes "told" (the group knows), another
