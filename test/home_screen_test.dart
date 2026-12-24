@@ -1,4 +1,5 @@
 import 'package:buyonce/core/utils/result.dart';
+import 'package:buyonce/domain/models/amount.dart';
 import 'package:buyonce/domain/models/group.dart';
 import 'package:buyonce/data/repositories/list_repository.dart';
 import 'package:buyonce/domain/models/notice.dart';
@@ -110,6 +111,37 @@ void main() {
     expect(find.text('Tell the group'), findsNothing);
     expect(find.byKey(const Key('bellIcon')), findsOneWidget);
     expect((await productOf(tester, 'Milk')).planned, isTrue);
+  });
+
+  testWidgets('the plan header marks all and takes all off', (tester) async {
+    await pumpApp(tester);
+    final repo = repoOf(tester);
+    Future<Map<String, Amount>> mine() async => {
+      for (final t in ((await repo.getOpenTrips()) as Ok<List<Trip>>).value)
+        if (t.userId == 'me')
+          for (final m in t.marks) m.productId: m.amount,
+    };
+    final milk = await productOf(tester, 'Milk');
+    final bread = await productOf(tester, 'Bread');
+    expect(bread.planned, isFalse);
+    await repo.toggleMark(bread.id, 'me');
+    await repo.toggleMark(milk.id, 'me');
+    await repo.setAmount(milk, 'me', const Amount(count: 7));
+    await tester.pumpAndSettle();
+    final before = await mine();
+    expect(before.length, 2);
+
+    final all = find.byKey(const Key('markAll'));
+    await tapAndSettle(tester, all);
+    final full = await mine();
+    expect(full.length, greaterThan(2));
+    expect(full[milk.id], before[milk.id]);
+    // The same button takes it back, so no message offers to.
+    expect(find.text('Undo'), findsNothing);
+
+    await tapAndSettle(tester, all);
+    // A mark outside the plan is not the header's business.
+    expect((await mine()).keys, [bread.id]);
   });
 
   testWidgets('a personal list closes what is marked at one tap', (
@@ -244,7 +276,9 @@ void main() {
   ) async {
     await pumpApp(tester);
     expect(deckOf(tester).side, DeckSide.right);
-    final plus = find.byType(KitCardAction);
+    final plus = find.byWidgetPredicate(
+      (w) => w is KitCardAction && w.label == 'New product',
+    );
     expect(plus, findsOneWidget);
     expect(
       find.ancestor(of: plus, matching: find.byType(Visibility)),

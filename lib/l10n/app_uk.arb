@@ -158,6 +158,8 @@
   "hide": "Сховати",
   "markedIt": "{name}: відмічено",
   "markToo": "Відмітити теж",
+  "markAll": "Відмітити все",
+  "unmarkAll": "Зняти всі відмітки",
   "tellTheGroup": "Повідомити групу",
   "tellProducts": "{n, plural, one{{n} продукт} few{{n} продукти} many{{n} продуктів} other{{n} продукту}}: {names}",
   "sayBought": "Куплено",

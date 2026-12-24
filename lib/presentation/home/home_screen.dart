@@ -120,6 +120,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     _vm.toggleMark(row.product);
   }
 
+  void _markAll() {
+    Haptics.tick(context);
+    _vm.toggleAllPlanned();
+  }
+
   void _swiped(DeckSide side, String id) {
     final product = _product(id);
     if (product != null) _vm.setPlanned(product, side == DeckSide.left);
@@ -366,6 +371,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       right: DeckCardData(
         title: l10n.tabPlan,
         signs: const HomeSigns(),
+        action: state == null || state.planRows.isEmpty
+            ? null
+            : KitCardAction(
+                key: const Key('markAll'),
+                label: state.planAllMarked ? l10n.unmarkAll : l10n.markAll,
+                icon: KitIcons.checkAll,
+                selected: state.planAllMarked,
+                onTap: _markAll,
+              ),
         entries: planEntries(context, _layout, _nameOf, actions),
         empty: standIn(l10n.planEmpty),
         grouped: _layout.grouped,

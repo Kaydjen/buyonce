@@ -551,18 +551,20 @@ class _CardDeckState extends State<CardDeck>
   }
 }
 
-/// The button of a card header (the plus of a list).
+/// The button of a card header (the plus of a list); a [selected] one keeps a plate.
 class KitCardAction extends StatelessWidget {
   const KitCardAction({
     super.key,
     required this.label,
     required this.onTap,
     this.icon = KitIcons.plus,
+    this.selected,
   });
 
   final String label;
   final VoidCallback? onTap;
   final KitIcons icon;
+  final bool? selected;
 
   @override
   Widget build(BuildContext context) {
@@ -570,12 +572,17 @@ class KitCardAction extends StatelessWidget {
     return KitPressable(
       label: label,
       scale: 0.92,
+      selected: selected,
       onTap: onTap,
       builder: (context, pressed) => Container(
         width: KitSize.target,
         height: KitSize.target,
         decoration: BoxDecoration(
-          color: pressed ? kit.pressed : null,
+          color: pressed
+              ? kit.pressed
+              : (selected ?? false)
+              ? kit.track
+              : null,
           borderRadius: BorderRadius.circular(KitRadius.row),
         ),
         alignment: Alignment.center,

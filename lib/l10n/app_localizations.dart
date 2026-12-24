@@ -998,6 +998,18 @@ abstract class AppLocalizations {
   /// **'Mark too'**
   String get markToo;
 
+  /// No description provided for @markAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark all'**
+  String get markAll;
+
+  /// No description provided for @unmarkAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmark all'**
+  String get unmarkAll;
+
   /// No description provided for @tellTheGroup.
   ///
   /// In en, this message translates to:

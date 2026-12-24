@@ -165,6 +165,17 @@ class ListViewModel extends AsyncNotifier<ListState> {
     await _apply((repo) => repo.toggleMark(product.id, userId));
   }
 
+  /// Marks every row of the plan, or takes my marks off when all of them carry one;
+  /// my marks outside the plan stay.
+  Future<void> toggleAllPlanned() async {
+    final userId = ref.read(currentUserIdProvider);
+    final current = state.requireValue;
+    final ids = [for (final p in current.planRows) p.id];
+    if (ids.isEmpty) return;
+    final marked = !current.planAllMarked;
+    await _apply((repo) => repo.setMarks(ids, userId, marked: marked));
+  }
+
   /// Moves a product inside [group], the rows of one list as shown; other slots keep
   /// their place.
   Future<void> reorder({

@@ -85,6 +85,19 @@ class ListState {
   /// Every needed product, taken ones included until they are sent.
   List<Product> get toBuy => products.where((p) => p.planned).toList();
 
+  /// The rows of the plan: a product only the partner has marked is not among them.
+  List<Product> get planRows => [
+    for (final p in products)
+      if (p.planned && markOf(p.id) != RowMark.partner) p,
+  ];
+
+  /// Every row of the plan carries my mark.
+  bool get planAllMarked {
+    final rows = planRows;
+    final mine = myMarkIds;
+    return rows.isNotEmpty && rows.every((p) => mine.contains(p.id));
+  }
+
   /// Who took the product, when it is not me.
   String? partnerOf(String productId) => trips
       .where(

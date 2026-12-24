@@ -519,6 +519,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get markToo => 'Mark too';
 
   @override
+  String get markAll => 'Mark all';
+
+  @override
+  String get unmarkAll => 'Unmark all';
+
+  @override
   String get tellTheGroup => 'Tell the group';
 
   @override

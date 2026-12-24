@@ -254,6 +254,8 @@
   "markedIt": "{name} marked it",
   "@markedIt": {"placeholders": {"name": {"type": "String"}}},
   "markToo": "Mark too",
+  "markAll": "Mark all",
+  "unmarkAll": "Unmark all",
   "tellTheGroup": "Tell the group",
   "tellProducts": "{n, plural, one{{n} product} other{{n} products}}: {names}",
   "@tellProducts": {"placeholders": {"n": {"type": "int"}, "names": {"type": "String"}}},

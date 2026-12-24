@@ -518,6 +518,12 @@ class AppLocalizationsUk extends AppLocalizations {
   String get markToo => 'Відмітити теж';
 
   @override
+  String get markAll => 'Відмітити все';
+
+  @override
+  String get unmarkAll => 'Зняти всі відмітки';
+
+  @override
   String get tellTheGroup => 'Повідомити групу';
 
   @override
