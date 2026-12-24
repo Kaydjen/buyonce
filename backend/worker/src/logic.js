@@ -21,6 +21,7 @@ const WORDS = {
     ask: (who) => `${who} asks to buy`,
     sale: (who) => `${who} asks to buy if on sale`,
     buy: (who) => `${who} will buy`,
+    missed: (who) => `${who} didn't buy`,
     more: (n) => `and ${n} more`,
     someone: 'Someone',
     g: 'g', kg: 'kg', ml: 'ml', l: 'l',
@@ -30,6 +31,7 @@ const WORDS = {
     ask: (who) => `${who} просить купити`,
     sale: (who) => `${who}: купіть, якщо є знижка`,
     buy: (who) => `${who} купить`,
+    missed: (who) => `${who}: не куплено`,
     more: (n) => `і ще ${n}`,
     someone: 'Хтось',
     g: 'г', kg: 'кг', ml: 'мл', l: 'л',
@@ -80,18 +82,32 @@ export const SAY_TEXT_MAX = 120;
 
 const ASK = { kind: 'ask' };
 
+/// The words of a member about one product: the newer of `say` (on an own product) and
+/// `reply` (on somebody else's). Words older than the plan belong to an earlier wish (an
+/// older app leaves them behind) and do not count.
+function wordsOf(product, userId) {
+  const { say, reply, plannedAt } = product.fields;
+  let newest;
+  for (const words of [say, reply]) {
+    if (words === null || typeof words !== 'object' || words.by !== userId) continue;
+    if (plannedAt instanceof Date && words.at < plannedAt) continue;
+    if (!newest || words.at > newest.at) newest = words;
+  }
+  return newest;
+}
+
 /// What the caller said about one product. Only the caller's own words count; without them
 /// (an older app writes none) it is a plain request.
 function saidAbout(product, userId) {
-  const say = product.fields.say;
-  if (say === null || typeof say !== 'object' || say.by !== userId) return ASK;
-  if (say.kind === 'buy' || say.kind === 'sale') return { kind: say.kind };
+  const say = wordsOf(product, userId);
+  if (!say) return ASK;
+  if (say.kind === 'buy' || say.kind === 'sale' || say.kind === 'missed') return { kind: say.kind };
   if (say.kind !== 'text' || typeof say.text !== 'string') return ASK;
   const text = say.text.trim().slice(0, SAY_TEXT_MAX);
   return text ? { kind: 'text', text } : ASK;
 }
 
-/// One push speaks for all the products of a call. The app says the same about all of
+/// One push speaks for all the products of a message. The app says the same about all of
 /// them; if they differ, the most frequent kind and phrase wins, and a tie is a request.
 export function commonSay(products, userId) {
   const counts = new Map();
@@ -112,17 +128,26 @@ const plannedSince = (product, sentAt) =>
   && product.fields.plannedAt instanceof Date
   && product.fields.plannedAt > sentAt;
 
+/// A notice and a plan written a moment apart may come from two clocks.
+const CLOCK_SLACK_MS = 60 * 1000;
+
+/// The product of an ask is still to buy: it is in the plan, and was there when the ask
+/// was sent (a later plan is a new wish), whoever planned it.
+const stillOpen = (ask, product) =>
+  product?.fields.planned === true
+  && !(product.fields.plannedAt > +ask.fields.sentAt + CLOCK_SLACK_MS);
+
 /// Which of the unread asks (`kind` needed) have nothing left to buy: each product was
-/// bought in this trip or is not in its author's plan any more. `products`: Map id ->
-/// decoded product doc, only those that exist.
+/// bought in this trip or is not open any more. `products`: Map id -> decoded product doc,
+/// only those that exist.
 export function settledAsks(asks, boughtIds, products) {
   const bought = new Set(boughtIds);
-  const open = (ask, id) => {
-    const p = products.get(id);
-    return !bought.has(id) && p?.fields.planned === true && p.fields.plannedBy === ask.fields.fromUserId;
-  };
+  const open = (ask, id) => !bought.has(id) && stillOpen(ask, products.get(id));
   return asks.filter((ask) => !(ask.fields.productIds ?? []).some((id) => open(ask, id)));
 }
+
+/// The shade tag of the push of a notice: its id, unless it took the place of another.
+export const tagOf = (notice) => notice.fields.tag ?? notice.id;
 
 /// What finalizing a closed (or due) trip writes, as ops for `opToWrite`.
 ///   trip: decoded trip doc ({path, updateTime, fields}); updateTime is the claimed one.
@@ -148,7 +173,7 @@ export function finalizeOps({ trip, groupPath, products, recipients, now, notice
       ? []
       : [
           ...(planned ? ['plannedBy', 'plannedAt'] : []),
-          ...['need', 'say'].filter((f) => p.fields[f] !== undefined),
+          ...['need', 'say', 'reply'].filter((f) => p.fields[f] !== undefined),
         ];
     ops.push({
       path: `${groupPath}/products/${id}`,
@@ -184,31 +209,55 @@ export function saidText(senderName, items, lang = 'en', say = ASK) {
   return { title, body: namesLine(items, w) };
 }
 
-/// Ops of an ask: one notice per recipient, and the member document remembers which
-/// `askedAt` was answered (the precondition makes a repeated call a no-op).
-export function askOps({ member, groupPath, userId, productIds, say = ASK, recipients, now, noticeId }) {
-  const ops = [
-    {
-      path: member.path,
-      set: { askPushedFor: member.fields.askedAt },
-      must: { updateTime: member.updateTime },
-    },
-  ];
-  for (const to of recipients) {
-    ops.push({
-      path: `${groupPath}/notices/${noticeId()}`,
-      set: {
-        toUserId: to,
-        fromUserId: userId,
-        productIds,
-        sentAt: now,
-        kind: 'needed',
-        say: say.kind,
-        ...(say.kind === 'text' ? { text: say.text } : {}),
-        seen: false,
-      },
-      must: { exists: false },
-    });
+/// The products a call may tell about, each with the time of its message: the time of the
+/// caller's words, or `askedAt` for an own product without them.
+export function askItems(products, userId, askedAt) {
+  return products.flatMap((product) => {
+    if (product.fields.planned !== true) return [];
+    const at = wordsOf(product, userId)?.at;
+    if (at instanceof Date) return [{ product, time: +at }];
+    return product.fields.plannedBy === userId ? [{ product, time: +askedAt }] : [];
+  });
+}
+
+/// Ops of an ask: the member document remembers what was told (the precondition lets one
+/// of two concurrent calls through), and one notice per message and recipient.
+///   messages: [{productIds, say}], oldest first.
+///   earlier: the unread asks of the caller; `products`: Map id -> product doc of theirs.
+/// A message replaces an earlier ask to the same recipient only when it covers it: each of
+/// its products is in the message or is not open any more. Returns { ops, sends, replaced }.
+export function askOps({ member, groupPath, userId, told, messages, earlier, products, recipients, now, noticeId }) {
+  const ops = [{ path: member.path, set: { told }, must: { updateTime: member.updateTime } }];
+  const sends = [];
+  const replaced = new Set();
+  for (const { productIds, say } of messages) {
+    const covered = (ask) =>
+      (ask.fields.productIds ?? []).every(
+        (id) => productIds.includes(id) || !stillOpen(ask, products.get(id)),
+      );
+    for (const to of recipients) {
+      const old = earlier.filter((a) => a.fields.toUserId === to && !replaced.has(a) && covered(a));
+      for (const a of old) replaced.add(a);
+      const id = noticeId();
+      // The push takes the place of the first replaced one in the shade.
+      const [tag = id, ...clears] = [...new Set(old.map(tagOf))];
+      ops.push({
+        path: `${groupPath}/notices/${id}`,
+        set: {
+          toUserId: to,
+          fromUserId: userId,
+          productIds,
+          sentAt: now,
+          kind: 'needed',
+          say: say.kind,
+          ...(say.kind === 'text' ? { text: say.text } : {}),
+          ...(tag !== id ? { tag } : {}),
+          seen: false,
+        },
+        must: { exists: false },
+      });
+      sends.push({ to, productIds, say, tag, clears });
+    }
   }
-  return ops;
+  return { ops, sends, replaced: [...replaced] };
 }

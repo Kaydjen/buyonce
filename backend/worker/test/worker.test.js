@@ -279,12 +279,12 @@ function askWorld({ askedAgo = 1000, extra = {} } = {}) {
   return { ...w, member };
 }
 
-test('ask: notices and a push for products the caller planned, not of others', async () => {
+test('ask: notices and a push for products the caller planned, not of others without words', async () => {
   const w = askWorld();
   const r = await processAsk(w.api, w.member, ['p1', 'p2', 'gone']);
   assert.deepEqual(r, { status: 'sent', pushed: 1 });
   const ops = w.log.commits[0];
-  assert.deepEqual(ops[0].set, { askPushedFor: w.member.fields.askedAt });
+  assert.deepEqual(ops[0].set, { told: [`p1:${+w.member.fields.askedAt}`] });
   assert.equal(ops[1].set.kind, 'needed');
   assert.deepEqual(ops[1].set.productIds, ['p1']);
   assert.equal(ops[1].set.toUserId, 'bob');
@@ -326,7 +326,7 @@ test('ask: an old ask and an answered ask send nothing', async () => {
   const old = askWorld({ askedAgo: 5 * 60 * 1000 });
   assert.equal((await processAsk(old.api, old.member, ['p1'])).status, 'stale');
   const done = askWorld();
-  done.member.fields.askPushedFor = done.member.fields.askedAt;
+  done.member.fields.told = [`p1:${+done.member.fields.askedAt}`];
   assert.equal((await processAsk(done.api, done.member, ['p1'])).status, 'already');
   assert.equal(done.log.pushes.length, 0);
 });
@@ -398,4 +398,167 @@ test('ask: each recipient gets the text in their own language', async () => {
   assert.equal(r.pushed, 1);
   assert.equal(w.log.pushes[0].title, 'Alice просить купити');
   assert.equal(w.log.pushes[0].body, 'Milk');
+});
+
+// ---- ask: words about any product, told once ----
+
+const NOW = +new Date('2026-11-03T12:00:00Z');
+const ago = (ms) => new Date(NOW - ms);
+
+/// `askWorld` whose commits are applied, with the preconditions on `updateTime`.
+function liveWorld() {
+  const w = askWorld();
+  let version = 0;
+  w.api.commit = async (ops) => {
+    for (const op of ops) {
+      if (op.must?.updateTime && w.docs.get(op.path)?.updateTime !== op.must.updateTime) throw new Error('precondition');
+    }
+    w.log.commits.push(ops);
+    for (const op of ops) {
+      const old = w.docs.get(op.path);
+      const fields = { ...old?.fields, ...op.set };
+      for (const f of op.remove ?? []) delete fields[f];
+      w.docs.set(op.path, { path: op.path, id: op.path.split('/').pop(), updateTime: `u${(version += 1)}`, fields });
+    }
+  };
+  const fields = (id) => w.docs.get(`${G}/products/${id}`).fields;
+  /// What the app commits: the words on each product and the stamp of the member.
+  const tell = (ids, kind, msAgo, by = 'alice') => {
+    const at = ago(msAgo);
+    for (const id of ids) fields(id)[fields(id).plannedBy === by ? 'say' : 'reply'] = { by, kind, at };
+    const m = w.docs.get(`${G}/members/${by}`);
+    w.docs.set(m.path, { ...m, updateTime: `u${(version += 1)}`, fields: { ...m.fields, askedAt: at } });
+  };
+  const call = (ids, by = 'alice') => processAsk(w.api, { ...w.docs.get(`${G}/members/${by}`) }, ids);
+  const notices = () => [...w.docs.values()].filter((d) => d.path.includes('/notices/'));
+  return { ...w, fields, tell, call, notices };
+}
+
+test('ask: a word about a product somebody else planned, in en and uk', async () => {
+  for (const [lang, title] of [['en', "Alice didn't buy"], ['uk', 'Alice: не куплено']]) {
+    const w = liveWorld();
+    w.docs.get('users/bob').fields.lang = lang;
+    w.tell(['p2'], 'missed', 1000);
+    assert.deepEqual(await w.call(['p2']), { status: 'sent', pushed: 1 });
+    assert.equal(w.log.pushes[0].title, title);
+    assert.equal(w.log.pushes[0].body, 'Bread');
+    assert.equal(w.notices()[0].fields.say, 'missed');
+  }
+});
+
+test('ask: words older than the plan do not count, equal times do', async () => {
+  const w = liveWorld();
+  w.tell(['p2'], 'missed', 1000);
+  w.fields('p2').plannedAt = ago(500);
+  assert.deepEqual(await w.call(['p2']), { status: 'stale' });
+  w.fields('p2').plannedAt = ago(1000);
+  assert.equal((await w.call(['p2'])).status, 'sent');
+  const p = { fields: { plannedAt: ago(10), say: { by: 'alice', kind: 'sale', at: ago(20) }, reply: { by: 'alice', kind: 'buy', at: ago(5) } } };
+  assert.deepEqual(commonSay([p], 'alice'), { kind: 'buy' });
+});
+
+test('"will buy" survives an unrelated purchase, is replaced by "didn\'t buy", and a purchase finds the tag', async () => {
+  const w = liveWorld();
+  w.fields('p2').plannedAt = ago(60000);
+  w.docs.set(`${G}/products/p3`, { path: `${G}/products/p3`, id: 'p3', fields: { name: 'Tea', planned: false, usage: 0 } });
+  const buy = async (id, productId) => {
+    w.docs.set(`${G}/trips/${id}`, {
+      path: `${G}/trips/${id}`, id, updateTime: 't0',
+      fields: { userId: 'alice', open: false, sentAt: ago(0), marks: { [productId]: ago(0) } },
+    });
+    await processTrip(w.api, w.docs.get(`${G}/trips/${id}`));
+    return w.log.pushes.at(-1);
+  };
+
+  w.tell(['p2'], 'buy', 3000);
+  await w.call(['p2']);
+  const first = w.notices()[0];
+  assert.equal((await buy('t2', 'p3')).tag, 't2');
+  assert.equal(first.fields.seen ?? w.docs.get(first.path).fields.seen, false);
+
+  w.tell(['p2'], 'missed', 1000);
+  await w.call(['p2']);
+  assert.equal(w.log.pushes.at(-1).tag, first.id);
+  assert.equal(w.docs.get(first.path).fields.seen, true);
+  const second = w.notices().find((n) => n.fields.say === 'missed');
+  assert.equal(second.fields.tag, first.id);
+
+  assert.equal((await buy('t3', 'p2')).tag, first.id);
+  assert.equal(w.docs.get(second.path).fields.seen, true);
+});
+
+test('ask: an ask about two products stays until a new one covers it', async () => {
+  const w = liveWorld();
+  w.fields('p2').plannedBy = 'alice';
+  w.tell(['p1', 'p2'], 'ask', 5000);
+  await w.call(['p1', 'p2']);
+  const first = w.notices()[0];
+  w.tell(['p1'], 'sale', 3000);
+  await w.call(['p1']);
+  assert.equal(w.docs.get(first.path).fields.seen, false);
+  assert.equal(w.log.pushes.at(-1).tag, w.notices()[1].id);
+
+  w.fields('p2').planned = false;
+  w.tell(['p1'], 'buy', 1000);
+  await w.call(['p1']);
+  assert.equal(w.docs.get(first.path).fields.seen, true);
+  assert.equal(w.log.pushes.at(-1).tag, first.id);
+  assert.equal(w.log.pushes.at(-1).data.clears, w.notices()[1].id);
+});
+
+test('ask: two messages committed before the first call are two pushes, a repeat is none', async () => {
+  const w = liveWorld();
+  w.tell(['p1'], 'sale', 2000);
+  w.tell(['p2'], 'missed', 1000);
+  assert.deepEqual(await w.call(['p1', 'p2']), { status: 'sent', pushed: 2 });
+  assert.deepEqual(w.log.pushes.map((p) => p.body), ['Milk', 'Bread']);
+  assert.deepEqual(await w.call(['p1', 'p2']), { status: 'already' });
+  assert.deepEqual(await w.call(['p1']), { status: 'already' });
+  assert.equal(w.log.pushes.length, 2);
+});
+
+test('ask: overlapping calls lose nothing when the words were overwritten', async () => {
+  const w = liveWorld();
+  w.tell(['p1'], 'sale', 2000);
+  w.tell(['p1', 'p2'], 'buy', 1000);
+  await w.call(['p1']);
+  await w.call(['p1', 'p2']);
+  assert.deepEqual(w.log.pushes.map((p) => p.body), ['Milk', 'Bread']);
+});
+
+test('ask: an older app without words; old entries are dropped', async () => {
+  const w = liveWorld();
+  w.docs.get(`${G}/members/alice`).fields.told = [`p9:${NOW - 10 * 60 * 1000}`];
+  assert.deepEqual(await w.call(['p1']), { status: 'sent', pushed: 1 });
+  assert.equal(w.log.pushes[0].title, 'Alice asks to buy');
+  assert.deepEqual(w.docs.get(`${G}/members/alice`).fields.told, [`p1:${NOW - 1000}`]);
+});
+
+test('ask: a commit that fails once is retried, and pushes once', async () => {
+  const w = liveWorld();
+  const commit = w.api.commit;
+  let failures = 1;
+  w.api.commit = async (ops) => {
+    if (failures-- > 0) throw new Error('lost the race');
+    return commit(ops);
+  };
+  w.tell(['p1'], 'ask', 1000);
+  assert.deepEqual(await w.call(['p1']), { status: 'sent', pushed: 1 });
+  assert.equal(w.log.pushes.length, 1);
+
+  w.api.commit = async () => { throw new Error('down'); };
+  w.tell(['p1'], 'buy', 500);
+  await assert.rejects(w.call(['p1']));
+  assert.equal(w.log.pushes.length, 1);
+});
+
+test('send: the reply goes with the words', async () => {
+  const w = world();
+  const reply = { by: 'alice', kind: 'missed', at: new Date() };
+  w.docs.get(`${G}/products/p1`).fields.reply = reply;
+  w.docs.get(`${G}/products/p2`).fields.reply = reply;
+  await processTrip(w.api, w.trip());
+  const ops = w.log.commits[0];
+  assert.deepEqual(ops.find((o) => o.path.endsWith('products/p1')).remove, ['plannedBy', 'plannedAt', 'reply']);
+  assert.deepEqual(ops.find((o) => o.path.endsWith('products/p2')).remove, ['reply']);
 });

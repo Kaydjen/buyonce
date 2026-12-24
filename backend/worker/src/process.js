@@ -14,6 +14,7 @@
 import {
   LEASE_MS,
   amountLabel,
+  askItems,
   askOps,
   boughtText,
   commonSay,
@@ -23,6 +24,7 @@ import {
   saidText,
   settledAsks,
   someone,
+  tagOf,
 } from './logic.js';
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -103,7 +105,7 @@ export async function processTrip(api, tripDoc) {
       const token = user?.fields.fcmToken;
       if (!token) continue;
       // The push takes the place of a settled ask; the app removes the other ones.
-      const [replaced, ...rest] = settled.filter((a) => a.fields.toUserId === uid).map((a) => a.id);
+      const [replaced, ...rest] = [...new Set(settled.filter((a) => a.fields.toUserId === uid).map(tagOf))];
       // One bad token must not stop the others, nor make the trip run again.
       const result = await api
         .push({
@@ -130,62 +132,120 @@ export async function processTrip(api, tripDoc) {
 }
 
 export const ASK_FRESH_MS = 2 * 60 * 1000;
+const ASK_ATTEMPTS = 4;
 
-/// "Ask" of one member. `member` is the caller's member document (read with the caller's
-/// token, which proves membership). The client sends ids; each must be a product the
-/// caller planned. Exactly one notice set per `askedAt`. What is said about them is read
-/// from the products too, never from the request.
-export async function processAsk(api, member, productIds) {
+/// The unread asks of the caller that a new one may replace, and the products they name.
+/// A courtesy: a failure must not stop the message.
+async function earlierAsks(api, groupPath, userId, known) {
+  try {
+    const earlier = (await api.openAsks(groupPath)).filter((a) => a.fields.fromUserId === userId);
+    const more = [...new Set(earlier.flatMap((a) => a.fields.productIds ?? []))]
+      .filter((id) => ID.test(id) && !known.has(id));
+    const found = await api.getDocs(more.map((id) => `${groupPath}/products/${id}`));
+    return { earlier, products: new Map([...known, ...[...found.values()].map((p) => [p.id, p])]) };
+  } catch {
+    return { earlier: [], products: known };
+  }
+}
+
+/// Reads what a call has to tell now and plans the writes; `{status}` when nothing.
+async function planAsk(api, member, productIds, now) {
   const groupPath = member.path.split('/members/')[0];
   const userId = member.id;
   const askedAt = member.fields.askedAt;
-  const now = api.now();
+  // No time of words is later than `askedAt`: nothing to read for an old one.
   if (!(askedAt instanceof Date) || now - askedAt > ASK_FRESH_MS) return { status: 'stale' };
-  if (member.fields.askPushedFor instanceof Date && +member.fields.askPushedFor === +askedAt) {
-    return { status: 'already' };
-  }
 
-  const paths = productIds.map((id) => `${groupPath}/products/${id}`);
-  const found = await api.getDocs(paths);
-  const mine = productIds
-    .map((id) => found.get(`${groupPath}/products/${id}`))
-    .filter((p) => p && p.fields.planned === true && p.fields.plannedBy === userId);
-  const members = await api.listDocs(`${groupPath}/members`);
-  const recipients = recipientIds(members, userId);
+  const found = await api.getDocs(productIds.map((id) => `${groupPath}/products/${id}`));
+  const byId = new Map([...found.values()].map((p) => [p.id, p]));
+  const asked = productIds.filter((id) => byId.has(id)).map((id) => byId.get(id));
+  const fresh = askItems(asked, userId, askedAt).filter((i) => now - i.time <= ASK_FRESH_MS);
+  if (fresh.length === 0) return { status: 'stale' };
 
-  const say = commonSay(mine, userId);
-  const plan = askOps({
-    member, groupPath, userId, productIds: mine.map((p) => p.id), say, recipients, now, noticeId: api.newId,
+  // One entry `id:millis` per told product; old ones can never be fresh again.
+  const kept = (member.fields.told ?? []).filter((e) => now - Number(e.split(':')[1]) <= 2 * ASK_FRESH_MS);
+  const entry = (i) => `${i.product.id}:${i.time}`;
+  const news = fresh.filter((i) => !kept.includes(entry(i)));
+  if (news.length === 0) return { status: 'already' };
+
+  const times = [...new Set(news.map((i) => i.time))].sort((a, b) => a - b);
+  const messages = times.map((time) => {
+    const products = news.filter((i) => i.time === time).map((i) => i.product);
+    return { productIds: products.map((p) => p.id), say: commonSay(products, userId) };
   });
-  await api.commit(plan); // fails when another call answered this ask first
-  if (mine.length === 0 || recipients.length === 0) return { status: 'sent', pushed: 0 };
+  const recipients = recipientIds(await api.listDocs(`${groupPath}/members`), userId);
+  const asks = recipients.length > 0
+    ? await earlierAsks(api, groupPath, userId, byId)
+    : { earlier: [], products: byId };
+  const plan = askOps({
+    member, groupPath, userId, told: [...kept, ...news.map(entry)], messages, ...asks, recipients, now,
+    noticeId: api.newId,
+  });
+  return { ...plan, byId, recipients };
+}
+
+/// "Ask" of one member. `member` is the caller's member document (read with the caller's
+/// token, which proves membership). The client sends ids; each must be a product the
+/// caller planned or has words about. Each product is told once per time of those words
+/// (several times in one call are several messages). What is said is read from the products
+/// too, never from the request.
+export async function processAsk(api, member, productIds) {
+  const groupPath = member.path.split('/members/')[0];
+  const userId = member.id;
+  const now = api.now();
+
+  let current = member;
+  let plan;
+  for (let attempt = 1; ; attempt += 1) {
+    plan = await planAsk(api, current, productIds, now);
+    if (plan.status) return { status: plan.status };
+    try {
+      await api.commit(plan.ops);
+      break;
+    } catch (e) {
+      // Another call changed the member document first: look again, nothing may be lost.
+      if (attempt === ASK_ATTEMPTS) throw e;
+    }
+    current = (await api.getDocs([member.path])).get(member.path);
+    if (!current) return { status: 'stale' };
+  }
+  const { sends, replaced, byId, recipients } = plan;
+  if (replaced.length > 0) {
+    await api
+      .commit(replaced.map((a) => ({ path: a.path, set: { seen: true }, must: { exists: true } })))
+      .catch(() => {});
+  }
+  if (sends.length === 0) return { status: 'sent', pushed: 0 };
 
   const profile = (await api.getDocs([`profiles/${userId}`])).get(`profiles/${userId}`);
-  const texts = new Map();
-  const textFor = (lang) => {
-    if (!texts.has(lang)) {
-      const items = mine.map((p) => ({ name: p.fields.name ?? '', amount: amountLabel(p.fields.need, lang) }));
-      texts.set(lang, saidText(profile?.fields.displayName || someone(lang), items, lang, say));
-    }
-    return texts.get(lang);
+  const textFor = ({ productIds: ids, say }, lang) => {
+    const items = ids.map((id) => {
+      const p = byId.get(id);
+      return { name: p.fields.name ?? '', amount: amountLabel(p.fields.need, lang) };
+    });
+    return saidText(profile?.fields.displayName || someone(lang), items, lang, say);
   };
   const users = await api.getDocs(recipients.map((u) => `users/${u}`));
-  // A push is tagged with its notice, so that a later purchase can take its place.
-  const tags = new Map(plan.filter((op) => op.set.toUserId).map((op) => [op.set.toUserId, op.path.split('/').pop()]));
+  const gone = new Set();
   let pushed = 0;
-  for (const uid of recipients) {
-    const user = users.get(`users/${uid}`);
-    if (!user?.fields.fcmToken) continue;
+  for (const send of sends) {
+    const user = users.get(`users/${send.to}`);
+    if (!user?.fields.fcmToken || gone.has(send.to)) continue;
     const result = await api
       .push({
         token: user.fields.fcmToken,
-        ...textFor(pushLang(user.fields.lang)),
-        tag: tags.get(uid),
-        data: { kind: 'needed', groupId: groupPath.split('/')[1] },
+        ...textFor(send, pushLang(user.fields.lang)),
+        tag: send.tag,
+        data: {
+          kind: 'needed',
+          groupId: groupPath.split('/')[1],
+          ...(send.clears.length > 0 ? { clears: send.clears.join(',') } : {}),
+        },
       })
       .catch(() => 'failed');
     if (result === 'ok') pushed += 1;
     else if (result === 'unregistered') {
+      gone.add(send.to);
       await api.commit([{ path: user.path, remove: ['fcmToken'], must: { updateTime: user.updateTime } }]).catch(() => {});
     }
   }

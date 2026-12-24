@@ -418,6 +418,7 @@ describe('member settings', () => {
     await assertSucceeds(updateDoc(doc(as('bob'), 'groups/g1/members/bob'), { askedAt: serverTimestamp() }));
     await assertSucceeds(updateDoc(doc(as('bob'), 'groups/g1/members/bob'), { muted: true }));
     await assertFails(updateDoc(doc(as('bob'), 'groups/g1/members/bob'), { askPushedFor: Timestamp.fromMillis(2) }));
+    await assertFails(updateDoc(doc(as('bob'), 'groups/g1/members/bob'), { told: [] }));
   });
 
   it('members see each other', async () => {
@@ -550,6 +551,7 @@ describe('products', () => {
       await assertSucceeds(updateDoc(d, { say: mine({ kind: 'buy' }) }));
       await assertSucceeds(updateDoc(d, { say: mine({ kind: 'sale' }) }));
       await assertSucceeds(updateDoc(d, { say: mine({ kind: 'told' }) }));
+      await assertSucceeds(updateDoc(d, { say: mine({ kind: 'missed' }) }));
       await assertSucceeds(updateDoc(d, { say: mine({ kind: 'text', text: 'x'.repeat(120) }) }));
       await assertSucceeds(updateDoc(d, { say: deleteField() }));
     });
@@ -582,6 +584,25 @@ describe('products', () => {
       await assertFails(updateDoc(d, { 'say.kind': 'buy' }));
       await assertFails(updateDoc(d, { say: { by: 'alice', kind: 'buy', at: serverTimestamp() } }));
       await assertSucceeds(updateDoc(d, { say: deleteField() }));
+    });
+
+    it('a reply on a product of another member: own words, server time, removed by anyone', async () => {
+      await seedSay();
+      const d = milk('bob');
+      for (const reply of [
+        mine({ by: 'alice' }),
+        mine({ at: Timestamp.now() }),
+        mine({ kind: 'shout' }),
+      ]) {
+        await assertFails(updateDoc(d, { reply }));
+      }
+      await assertSucceeds(updateDoc(d, { reply: mine({ kind: 'missed' }) }));
+      await assertFails(updateDoc(milk('alice'), { 'reply.kind': 'buy' }));
+      await assertSucceeds(updateDoc(milk('alice'), { position: 5 }));
+      await assertSucceeds(updateDoc(milk('alice'), { reply: deleteField() }));
+      await assertFails(setDoc(doc(as('bob'), 'groups/g1/products/bread'), {
+        name: 'Bread', position: 2, planned: false, usage: 0, reply: mine(),
+      }));
     });
 
     it('the author un-planning turns "will buy" into told', async () => {

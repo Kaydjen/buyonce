@@ -1,6 +1,7 @@
 // BuyOnce Worker: finishes the send of a trip (notices, usage, push) for both paths.
 //   POST /send {groupId, tripId}  with the caller's Firebase ID token: manual Send.
-//   POST /ask {groupId, productIds}: tell the others about products the caller needs.
+//   POST /ask {groupId, productIds}: tell the others what the caller says about products
+//   (own needs, or a word about a product somebody else planned).
 //   cron (every minute): trips whose `autoSendAt` has passed: auto-send, or the retry of a
 //   send that died half way.
 // The client sends ids only; every name and text is read from the documents here.
@@ -47,7 +48,7 @@ export async function handleSend(request, env, api = createApi(env), read = read
 }
 
 /// POST /ask {groupId, productIds}: the caller's member document (read as the caller)
-/// proves membership and carries the server time of the ask.
+/// proves membership, carries the server time of the ask and remembers what was told.
 export async function handleAsk(request, env, api = createApi(env), read = readAsCaller) {
   const auth = request.headers.get('authorization') ?? '';
   const idToken = auth.startsWith('Bearer ') ? auth.slice(7) : '';

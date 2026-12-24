@@ -78,7 +78,7 @@ test('due trip is found by the collection-group query and sent once', async () =
   assert.equal((await api.dueTrips(new Date(), 50)).filter((t) => t.path.startsWith(G)).length, 0);
 });
 
-test('ask: one notice set per askedAt, the member document keeps the answer', async () => {
+test('ask: told once, the member document keeps what was told', async () => {
   const G2 = 'groups/wk2';
   await put(`${G2}/members/wk-alice`, { muted: false, askedAt: new Date() });
   await put(`${G2}/members/wk-bob`, { muted: false });
@@ -94,8 +94,8 @@ test('ask: one notice set per askedAt, the member document keeps the answer', as
   assert.equal(pushes[0].title, 'Alice: on the way home');
   assert.equal(pushes[0].body, 'Milk');
 
-  // The same stale copy again: the precondition refuses it, nothing is sent twice.
-  await assert.rejects(processAsk(api, member, ['p1']));
+  // The same stale copy again: the precondition refuses it, the retry finds it told.
+  assert.equal((await processAsk(api, member, ['p1'])).status, 'already');
   const again = await processAsk(api, await read(`${G2}/members/wk-alice`), ['p1']);
   assert.equal(again.status, 'already');
   assert.equal(pushes.length, 1);

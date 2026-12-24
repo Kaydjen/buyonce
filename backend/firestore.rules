@@ -61,16 +61,17 @@ service cloud.firestore {
         && say.keys().hasOnly(['by', 'kind', 'text', 'at'])
         && say.by == me()
         && say.at == request.time
-        && say.kind in ['ask', 'sale', 'buy', 'text', 'told']
+        && say.kind in ['ask', 'sale', 'buy', 'text', 'told', 'missed']
         && (say.kind == 'text' ? text(say.text, 120) : !('text' in say));
     }
 
-    // `say` of a product (what a member told the group about it): left as it is,
-    // removed by any member, or replaced by the writer's own words.
-    function sayOk() {
-      return !('say' in changed())
-        || unset(request.resource.data, 'say')
-        || newSayOk(request.resource.data.say);
+    // What a member told the group about a product, `say` (the planner's words) or
+    // `reply` (the words of a member about a product somebody else planned): left as it
+    // is, removed by any member, or replaced by the writer's own words.
+    function sayOk(field) {
+      return !(field in changed())
+        || unset(request.resource.data, field)
+        || newSayOk(request.resource.data[field]);
     }
 
     // `receipts` of a trip (scanned receipts): absent, or a list of at most 5.
@@ -205,9 +206,10 @@ service cloud.firestore {
 
         // `usage` is not in the list: only the Worker changes it.
         allow update: if isMember(gid)
-          && changed().hasOnly(['name', 'position', 'planned', 'plannedBy', 'plannedAt', 'deleted', 'deletedAt', 'need', 'say', 'photo'])
+          && changed().hasOnly(['name', 'position', 'planned', 'plannedBy', 'plannedAt', 'deleted', 'deletedAt', 'need', 'say', 'reply', 'photo'])
           && needOk(request.resource.data)
-          && sayOk()
+          && sayOk('say')
+          && sayOk('reply')
           // `photo` marks a stored photo: true, or absent.
           && request.resource.data.get('photo', true) == true
           && text(request.resource.data.name, 100)
