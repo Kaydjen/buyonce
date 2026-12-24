@@ -28,9 +28,9 @@ class HomeRow {
   bool get locked => lockedBy != null;
 }
 
-enum StripKind { bought, shopping }
+enum StripKind { bought, shopping, mine }
 
-/// What another member has taken, said in words on top of the plan.
+/// What somebody has taken, said in words on top of the plan.
 @immutable
 class PlanStrip {
   const PlanStrip(this.kind, this.userId, this.names);
@@ -198,6 +198,9 @@ HomeLayout homeLayout(ListState s) {
       (shopping[trip.userId] ??= {}).add(mark.productId);
     }
   }
+  // My marks in the plan are rows with a check; those outside it would leave the plan
+  // silent while the others read that I took them.
+  final myTaken = {...mine.where((id) => !wanted.contains(id))};
   final names = {for (final p in s.products) p.id: p.name};
   List<PlanStrip> strips(StripKind kind, Map<String, Set<String>> byUser) => [
     for (final e in byUser.entries)
@@ -211,6 +214,7 @@ HomeLayout homeLayout(ListState s) {
     strips: [
       ...strips(StripKind.bought, bought),
       ...strips(StripKind.shopping, shopping),
+      ...strips(StripKind.mine, {me: myTaken}),
     ],
     groups: [
       if (asks.isNotEmpty)

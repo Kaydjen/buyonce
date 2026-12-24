@@ -498,6 +498,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get stripYouTook => 'You already took';
+
+  @override
   String stripBought(String name) {
     return '$name bought';
   }

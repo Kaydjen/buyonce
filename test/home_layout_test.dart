@@ -135,6 +135,25 @@ void main() {
     );
   });
 
+  test('what I marked outside the plan is listed on top of my plan', () {
+    final layout = homeLayout(
+      ListState(
+        products: [
+          _product('Milk', by: 'me'),
+          _product('Bread'),
+        ],
+        trips: [
+          _trip('me', ['Milk', 'Bread']),
+        ],
+      ),
+    );
+    expect(
+      [for (final s in layout.strips) '${s.kind.name} ${s.names}'],
+      ['mine [Bread]'],
+    );
+    expect(_groups(layout), ['stillToBuy : Milk']);
+  });
+
   test('a bought product that is needed again is not listed as bought', () {
     ListState state({required bool milkAgain}) => ListState(
       products: [

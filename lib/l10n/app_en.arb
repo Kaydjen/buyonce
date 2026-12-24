@@ -246,6 +246,7 @@
   "groupStillToBuy": "Still to buy",
   "stripShopping": "{name} is shopping, already took",
   "@stripShopping": {"placeholders": {"name": {"type": "String"}}},
+  "stripYouTook": "You already took",
   "stripBought": "{name} bought",
   "@stripBought": {"placeholders": {"name": {"type": "String"}}},
   "hide": "Hide",

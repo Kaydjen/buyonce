@@ -968,6 +968,12 @@ abstract class AppLocalizations {
   /// **'{name} is shopping, already took'**
   String stripShopping(String name);
 
+  /// No description provided for @stripYouTook.
+  ///
+  /// In en, this message translates to:
+  /// **'You already took'**
+  String get stripYouTook;
+
   /// No description provided for @stripBought.
   ///
   /// In en, this message translates to:

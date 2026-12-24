@@ -97,12 +97,16 @@ List<DeckEntry> planEntries(
   }
 
   for (final strip in layout.strips) {
-    final name = nameOf(strip.userId);
     final bought = strip.kind == StripKind.bought;
+    final name = strip.kind == StripKind.mine ? '' : nameOf(strip.userId);
     entries.add(
       heading(
         'strip:${strip.kind.name}:${strip.userId}',
-        bought ? l10n.stripBought(name) : l10n.stripShopping(name),
+        switch (strip.kind) {
+          StripKind.bought => l10n.stripBought(name),
+          StripKind.shopping => l10n.stripShopping(name),
+          StripKind.mine => l10n.stripYouTook,
+        },
         name: name,
         body: strip.names.join(', '),
         action: bought ? l10n.hide : null,

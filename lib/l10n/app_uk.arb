@@ -152,6 +152,7 @@
   "groupWillBuy": "{name} купить",
   "groupYouWillBuy": "Ви купите",
   "groupStillToBuy": "Ще купити",
+  "stripYouTook": "Ви вже взяли",
   "stripShopping": "{name} в магазині, вже взято",
   "stripBought": "{name}: куплено",
   "hide": "Сховати",

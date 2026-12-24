@@ -497,6 +497,9 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String get stripYouTook => 'Ви вже взяли';
+
+  @override
   String stripBought(String name) {
     return '$name: куплено';
   }
