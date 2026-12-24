@@ -12,6 +12,12 @@ class MainActivity : FlutterActivity() {
         createPurchasesChannel()
     }
 
+    // The app shows the current state of the list: what the shade still says is old.
+    override fun onResume() {
+        super.onResume()
+        getSystemService(NotificationManager::class.java).cancelAll()
+    }
+
     // The channel of the push messages (AndroidManifest.xml names it as the default one);
     // it has to exist before a message arrives, and the user can change it in the system
     // settings. Creating it again is harmless.
