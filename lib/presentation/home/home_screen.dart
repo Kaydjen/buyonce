@@ -20,6 +20,7 @@ import '../kit/kit_buttons.dart';
 import '../kit/kit_dialog.dart';
 import '../kit/kit_icons.dart';
 import '../kit/kit_row_menu.dart';
+import '../kit/kit_still.dart';
 import '../screens/product_photo_screen.dart';
 import '../view_models/capture/voice_view_model.dart';
 import '../view_models/groups/groups_view_model.dart';
@@ -286,18 +287,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       backgroundColor: context.kit.ground,
       body: Stack(
         children: [
-          SafeArea(
-            child: Column(
-              children: [
-                if (kDebugMode &&
-                    ref.watch(userSlotProvider) != groupUserIds.first)
-                  Text(
-                    _nameOf(ref.watch(currentUserIdProvider)),
-                    style: context.kit.note,
-                  ),
-                Expanded(child: _cards(state, failed)),
-                const SizedBox(height: HomeBottomRow.height),
-              ],
+          KitStillUnderDialog(
+            child: SafeArea(
+              child: Column(
+                children: [
+                  if (kDebugMode &&
+                      ref.watch(userSlotProvider) != groupUserIds.first)
+                    Text(
+                      _nameOf(ref.watch(currentUserIdProvider)),
+                      style: context.kit.note,
+                    ),
+                  Expanded(child: _cards(state, failed)),
+                  const SizedBox(height: HomeBottomRow.height),
+                ],
+              ),
             ),
           ),
           const _VoiceVeil(),

@@ -83,6 +83,49 @@ void main() {
     expect(find.byType(TextField), findsNothing);
   });
 
+  testWidgets('the plate slides even with the system animations off', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    var selected = 0;
+    await _pump(
+      tester,
+      body: StatefulBuilder(
+        builder: (context, setState) => KitTrackSwitch(
+          axis: Axis.vertical,
+          segments: [
+            for (var i = 0; i < 5; i++) KitSegment(value: i, label: 'Line $i'),
+          ],
+          selected: selected,
+          onChanged: (value) => setState(() => selected = value),
+        ),
+      ),
+    );
+    final box = find.descendant(
+      of: find.descendant(
+        of: find.byType(KitTrackSwitch<int>),
+        matching: find.byType(SlideTransition),
+      ),
+      matching: find.byType(DecoratedBox),
+    );
+    double plate() => tester.getCenter(box).dy;
+    double line(int i) => tester.getCenter(find.text('Line $i')).dy;
+
+    await tester.tap(find.text('Line 4'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final midway = plate();
+    expect(midway, inExclusiveRange(line(0) + 1, line(4) - 1));
+    // Another choice in the middle of the move goes on from the same place.
+    await tester.tap(find.text('Line 1'));
+    await tester.pump();
+    expect(plate(), moreOrLessEquals(midway, epsilon: 0.5));
+    await tester.pumpAndSettle();
+    expect(plate(), moreOrLessEquals(line(1), epsilon: 0.5));
+  });
+
   for (final brightness in Brightness.values) {
     testWidgets('nothing overflows on a narrow phone with large text, '
         '${brightness.name}', (tester) async {

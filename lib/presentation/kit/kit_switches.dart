@@ -16,7 +16,7 @@ class KitSegment<T> {
 
 /// One choice out of a few on a grey track, a white plate sliding to it. A quiet
 /// last row with a pencil ([quietLabel]) may follow a vertical track.
-class KitTrackSwitch<T> extends StatelessWidget {
+class KitTrackSwitch<T> extends StatefulWidget {
   const KitTrackSwitch({
     super.key,
     required this.segments,
@@ -38,20 +38,80 @@ class KitTrackSwitch<T> extends StatelessWidget {
   final VoidCallback? onQuiet;
 
   @override
+  State<KitTrackSwitch<T>> createState() => _KitTrackSwitchState<T>();
+}
+
+class _KitTrackSwitchState<T> extends State<KitTrackSwitch<T>>
+    with SingleTickerProviderStateMixin {
+  late final _move = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 180),
+    // With the system animations off the plate would jump, which reads as a flicker.
+    animationBehavior: AnimationBehavior.preserve,
+    value: 1,
+  );
+  late final _eased = CurvedAnimation(
+    parent: _move,
+    curve: Curves.easeOutCubic,
+  );
+
+  /// Where the plate goes, in its own sizes from the first choice. A new choice in the
+  /// middle of a move goes on from where the plate is.
+  late Animation<Offset> _slide;
+
+  int get _index =>
+      widget.segments.indexWhere((s) => s.value == widget.selected);
+
+  void _slideFrom(Offset? from) {
+    final end = widget.axis == Axis.horizontal
+        ? Offset(_index.toDouble(), 0)
+        : Offset(0, _index.toDouble());
+    _slide = Tween(begin: from ?? end, end: end).animate(_eased);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _slideFrom(null);
+  }
+
+  @override
+  void didUpdateWidget(KitTrackSwitch<T> old) {
+    super.didUpdateWidget(old);
+    if (old.selected != widget.selected) {
+      final shown = old.segments.any((s) => s.value == old.selected);
+      _slideFrom(shown ? _slide.value : null);
+      _move.forward(from: 0);
+    } else if (old.segments.length != widget.segments.length ||
+        old.axis != widget.axis) {
+      // The same choice may stand in another place now.
+      _slideFrom(null);
+    }
+  }
+
+  @override
+  void dispose() {
+    _eased.dispose();
+    _move.dispose();
+    super.dispose();
+  }
+
+  /// Only the plate moves, as a picture: the labels switch at once, and nothing is
+  /// built, laid out or drawn again on the way. Otherwise a phone drops frames.
+  @override
   Widget build(BuildContext context) {
     final kit = context.kit;
+    final segments = widget.segments;
     final count = segments.length;
-    final index = segments.indexWhere((s) => s.value == selected);
-    final horizontal = axis == Axis.horizontal;
-    final at = count < 2 ? 0.0 : -1 + 2 * index / (count - 1);
+    final horizontal = widget.axis == Axis.horizontal;
 
     // Equal shares of the largest choice, so the plate fits every one of them.
     final choices = Flex(
-      direction: axis,
+      direction: widget.axis,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final segment in segments)
-          Expanded(child: _choice(context, segment, segment.value == selected)),
+          Expanded(child: _choice(context, segment)),
       ],
     );
 
@@ -68,36 +128,24 @@ class KitTrackSwitch<T> extends StatelessWidget {
         children: [
           Stack(
             children: [
-              if (index >= 0)
+              if (_index >= 0)
                 Positioned.fill(
-                  child: AnimatedAlign(
-                    duration: const Duration(milliseconds: 160),
-                    curve: Curves.easeOut,
-                    alignment: horizontal ? Alignment(at, 0) : Alignment(0, at),
+                  child: RepaintBoundary(
                     child: FractionallySizedBox(
+                      alignment: Alignment.topLeft,
                       widthFactor: horizontal ? 1 / count : 1,
                       heightFactor: horizontal ? 1 : 1 / count,
-                      child: Padding(
-                        padding: const EdgeInsets.all(2),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: kit.raised,
-                            borderRadius: BorderRadius.circular(
-                              KitRadius.plate,
-                            ),
-                            boxShadow: horizontal
-                                ? kit.segmentShadow
-                                : kit.plateShadow,
-                          ),
-                        ),
+                      child: SlideTransition(
+                        position: _slide,
+                        child: RepaintBoundary(child: _plate(kit, horizontal)),
                       ),
                     ),
                   ),
                 ),
-              IntrinsicHeight(child: choices),
+              RepaintBoundary(child: IntrinsicHeight(child: choices)),
             ],
           ),
-          if (quietLabel case final label?) ...[
+          if (widget.quietLabel case final label?) ...[
             const SizedBox(height: 4),
             _quiet(context, label),
           ],
@@ -106,19 +154,33 @@ class KitTrackSwitch<T> extends StatelessWidget {
     );
   }
 
-  Widget _choice(BuildContext context, KitSegment<T> segment, bool checked) {
+  Widget _plate(KitTokens kit, bool horizontal) => Padding(
+    padding: const EdgeInsets.all(2),
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: kit.raised,
+        borderRadius: BorderRadius.circular(KitRadius.plate),
+        boxShadow: horizontal ? kit.segmentShadow : kit.plateShadow,
+      ),
+      child: const SizedBox.expand(),
+    ),
+  );
+
+  Widget _choice(BuildContext context, KitSegment<T> segment) {
     final kit = context.kit;
-    final style = switch (axis) {
+    final onChanged = widget.onChanged;
+    final checked = segment.value == widget.selected;
+    final style = switch (widget.axis) {
       Axis.horizontal => checked ? kit.segmentChecked : kit.segment,
       Axis.vertical => checked ? kit.fieldValue : kit.choice,
     };
     return KitPressable(
-      onTap: onChanged == null ? null : () => onChanged!(segment.value),
+      onTap: onChanged == null ? null : () => onChanged(segment.value),
       selected: checked,
       scale: 1,
       builder: (context, pressed) => Container(
         constraints: BoxConstraints(
-          minHeight: axis == Axis.horizontal ? KitSize.target : 46,
+          minHeight: widget.axis == Axis.horizontal ? KitSize.target : 46,
         ),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         alignment: Alignment.center,
@@ -142,7 +204,7 @@ class KitTrackSwitch<T> extends StatelessWidget {
   Widget _quiet(BuildContext context, String label) {
     final kit = context.kit;
     return KitPressable(
-      onTap: onQuiet,
+      onTap: widget.onQuiet,
       builder: (context, pressed) => Container(
         constraints: const BoxConstraints(minHeight: 46),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),

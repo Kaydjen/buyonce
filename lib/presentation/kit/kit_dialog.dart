@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/theme/kit_tokens.dart';
 import 'kit_buttons.dart';
+import 'kit_still.dart';
 
 /// Shows a centred dialog. Dialogs stack: one may open another and get its
 /// result. A tap on the scrim and the system back close the top one.
@@ -92,57 +93,57 @@ class KitDialog extends StatelessWidget {
       label: title,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 304),
-        child: Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: kit.panel,
-            borderRadius: BorderRadius.circular(KitRadius.dialog),
-            boxShadow: kit.dialogShadow,
-          ),
-          foregroundDecoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(KitRadius.dialog),
-            border: Border.all(color: kit.cardBorder),
-          ),
-          child: Material(
-            type: MaterialType.transparency,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (title case final title?)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(2, 0, 2, 14),
-                      child: ExcludeSemantics(
-                        child: Text(
-                          title,
-                          style: kit.dialogTitle,
-                          textAlign: centerTitle ? TextAlign.center : null,
+        child: KitStillPlate(
+          color: kit.panel,
+          radius: KitRadius.dialog,
+          shadow: kit.dialogShadow,
+          child: Container(
+            width: double.infinity,
+            foregroundDecoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(KitRadius.dialog),
+              border: Border.all(color: kit.cardBorder),
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (title case final title?)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(2, 0, 2, 14),
+                        child: ExcludeSemantics(
+                          child: Text(
+                            title,
+                            style: kit.dialogTitle,
+                            textAlign: centerTitle ? TextAlign.center : null,
+                          ),
                         ),
                       ),
-                    ),
-                  if (content case final content?)
-                    Flexible(
-                      child: SingleChildScrollView(
-                        child: DefaultTextStyle(
-                          style: kit.body,
-                          child: content,
+                    if (content case final content?)
+                      Flexible(
+                        child: SingleChildScrollView(
+                          child: DefaultTextStyle(
+                            style: kit.body,
+                            child: content,
+                          ),
                         ),
                       ),
-                    ),
-                  if (actions.isNotEmpty || sideAction != null) ...[
-                    const SizedBox(height: 16),
-                    if (sideAction case final side?)
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        runSpacing: 8,
-                        children: [side, buttons],
-                      )
-                    else
-                      buttons,
+                    if (actions.isNotEmpty || sideAction != null) ...[
+                      const SizedBox(height: 16),
+                      if (sideAction case final side?)
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          runSpacing: 8,
+                          children: [side, buttons],
+                        )
+                      else
+                        buttons,
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
